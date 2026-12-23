@@ -3,3 +3,9 @@ dist
 .env
 screenshots
 data
+
+# The PSA site's design pack, and anything that names a pupil, is never
+# kept here (psa/CLAUDE.md).
+private/
+*.dc.html
+*.csv

@@ -4,6 +4,8 @@ Quick sports games to play on a phone at the Winter Fayre, with a leaderboard fo
 
 Start with `docs/HANDOVER.md`, then `CLAUDE.md` for the rules.
 
+This repository also holds the PSA's permanent sport website, in `psa/`: a separate service with its own rules. Start with `psa/docs/HANDOVER.md`.
+
 ```bash
 npm install
 npm run dev     # http://localhost:3000
