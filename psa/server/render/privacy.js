@@ -1,0 +1,49 @@
+// What the site does with anything about a visitor: exactly that, and no
+// more. When the site comes to do something new, this page says so in the
+// same piece of work. The PSA approves the wording before launch.
+
+import { html } from '../html.js'
+import { SITE, COLLEGE_PSA_PAGE } from '../site.js'
+import { document, eyebrow, titled } from './layout.js'
+
+export function renderPrivacy(view) {
+  const { locked } = view
+  return document({
+    view,
+    title: titled('Privacy'),
+    description: 'What this site does with anything about you, in plain words.',
+    body: html`<section class="band band-purple">
+  <div class="wrap page-top">
+    <div class="page-words">
+      ${eyebrow('Privacy')}
+      <h1>What this site knows about you</h1>
+      <p class="lede">Very little, and here is all of it.</p>
+    </div>
+  </div>
+</section>
+<section class="band band-cream">
+  <div class="wrap prose">
+    <h2>Who runs it</h2>
+    <p>This site belongs to the ${SITE.charity}, registered charity ${SITE.number}.</p>
+
+    <h2>Looking round</h2>
+    <p>You do not need an account, and this site puts no cookies on your phone or computer${locked ? ', but for the one described under Before it opens' : ''}. There is no advertising and no tracking service. Its pictures, lettering and everything else on a page come from this site itself, so looking round contacts no other website.</p>
+    <p>The site counts how many times its Donate buttons are used in a day. That is a number and nothing else: it cannot tell one person from another.</p>
+    <p>The company that runs the site's computers, Railway, sees each visitor's internet address, as any website's does. It is used to deliver the page and to keep the site safe.</p>
+
+${locked && html`
+    <h2>Before it opens</h2>
+    <p>Until this site opens, it asks for a password. Giving the right one puts a single cookie on your phone or computer, which remembers for 30 days that you gave it. It is the same for everyone, so it cannot tell one person from another. It is not used once the site is open.</p>
+`}
+    <h2>Giving</h2>
+    <p>No money is taken on this site. A Donate button sends you to the PSA's page on JustGiving, which is a different website with its own privacy notice. This site does not tell JustGiving where you came from, and never learns whether you gave, how much, or who you are. JustGiving tells the PSA about gifts made to it, as its own notice explains.</p>
+
+    <h2>Links to other places</h2>
+    <p>The PE Department's Instagram, the College's website and the Charity Commission's register are other websites with their own notices.</p>
+
+    <h2>Asking about it</h2>
+    <p>For any question about privacy, contact the PSA through <a href="${COLLEGE_PSA_PAGE}">its page on the College website</a>. If you are not happy with the answer, you can complain to the Information Commissioner's Office, at <a href="https://ico.org.uk/make-a-complaint/">ico.org.uk</a>.</p>
+  </div>
+</section>`,
+  })
+}

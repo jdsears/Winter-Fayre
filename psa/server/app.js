@@ -1,0 +1,166 @@
+// The site: its routes, in the order they are tried.
+//
+//   /health              whether the service is ready, and how its database is
+//   /assets, /brand      the built files and the PSA's logo, kept for a year
+//   /robots.txt
+//   the lock             everything below asks for the password until launch
+//   /sitemap.xml         the pages that are open
+//   /give, /give/<fund>  counts the tap and sends the visitor to JustGiving
+//   the pages            each that is built and published (server/pages.js)
+//   anything else        not found
+
+import express from 'express'
+import { PAGES } from './pages.js'
+import { JUSTGIVING } from './site.js'
+import { createContent } from './content.js'
+import { createCounts, isMachine } from './counts.js'
+import { stateOf } from './migrate.js'
+import { pageRules, securityHeaders, KEEP_OUT } from './security.js'
+import { createPreview, safeNext } from './preview.js'
+import { readBuilt, readBrand } from './assets.js'
+import { smallest, squeeze } from './small.js'
+import { RENDER } from './render/index.js'
+import { renderNotFound, renderAway, renderUnread, renderLock } from './render/plain.js'
+
+const A_YEAR = 'public, max-age=31536000, immutable'
+
+// db               the database (server/db.js)
+// origin           the site's full address, with no slash at the end
+// production       on Railway: HTTPS only, the stricter headers that go
+//                  with it, and Railway's word for a visitor's address
+// previewPassword  locks the whole site while it is set
+// secret           mixed into what the site signs
+export function createApp({ db, origin = 'http://localhost:3000', production = false, previewPassword = null, secret = '', dist, now = () => Date.now(), log = console }) {
+  const app = express()
+  app.disable('x-powered-by')
+  app.disable('etag')
+
+  const built = readBuilt(dist)
+  if (!built.script) log.warn?.('There is no built script or stylesheet in dist. Run npm run build.')
+  const brand = readBrand()
+  const assets = { built, brand }
+  const content = createContent({ db, built: new Set(RENDER.keys()), now, log })
+  const counts = createCounts({ db, now, log })
+  const preview = createPreview({ password: previewPassword, secret, production, now })
+  const rules = pageRules({ production })
+  // What every page is drawn from (server/render/layout.js).
+  const base = { assets, origin, locked: Boolean(preview), page: null }
+
+  app.use(securityHeaders({ production, locked: Boolean(preview) }))
+
+  async function send(req, res, page, { status = 200, keepOut = false } = {}) {
+    const { bytes, way } = await squeeze(page, smallest(req.get('accept-encoding')))
+    res.status(status)
+    res.set('Content-Security-Policy', rules)
+    res.set('Cache-Control', preview ? 'private, no-store' : 'no-cache')
+    res.set('Vary', 'Accept-Encoding')
+    if (way) res.set('Content-Encoding', way)
+    if (keepOut) res.set('X-Robots-Tag', KEEP_OUT)
+    res.type('text/html; charset=utf-8').send(bytes)
+  }
+
+  // Railway asks this before a new copy takes over from the one running.
+  // Until this copy has once been ready the answer is no, so one that
+  // cannot reach its database, or whose database has not been brought up
+  // to date, never replaces one that works. Railway then goes on asking,
+  // and restarts a copy that keeps saying no. So from then on the answer
+  // is yes, and says how the database is: a restart would not bring a
+  // database back, and would lose the copy of the site being shown.
+  let ready = false
+  app.get('/health', async (req, res) => {
+    let timer
+    const slow = new Promise(resolve => { timer = setTimeout(resolve, 2000, 'away') })
+    const database = await Promise.race([stateOf(db), slow])
+    clearTimeout(timer)
+    ready ||= database === 'ok'
+    res.status(ready ? 200 : 503).set('Cache-Control', 'no-store').json({ ok: ready, database })
+  })
+
+  app.get('/assets/:name', (req, res, next) => {
+    const file = built.files.get(req.params.name)
+    if (!file) return next()
+    res.set('Cache-Control', A_YEAR).type(file.type)
+    if (!file.br || !file.gzip) return res.send(file.bytes)
+    const way = smallest(req.get('accept-encoding'))
+    res.set('Vary', 'Accept-Encoding')
+    if (way) res.set('Content-Encoding', way)
+    res.send(way ? file[way === 'br' ? 'br' : 'gzip'] : file.bytes)
+  })
+  app.get('/brand/:name', (req, res, next) => {
+    const file = brand.files.get(req.params.name)
+    if (!file) return next()
+    // The sharing picture is shown by the places a link is posted.
+    res.set('Cross-Origin-Resource-Policy', 'cross-origin')
+    res.set('Cache-Control', A_YEAR).type(file.type).send(file.bytes)
+  })
+  app.get('/favicon.ico', (req, res) => {
+    res.set('Cache-Control', 'public, max-age=86400').type(brand.icon.type).send(brand.icon.bytes)
+  })
+
+  app.get('/robots.txt', (req, res) => {
+    res.set('Cache-Control', 'public, max-age=300').type('text/plain')
+    res.send(preview ? 'User-agent: *\nDisallow: /\n' : `User-agent: *\nDisallow: /admin\nDisallow: /give$\nDisallow: /give/\n\nSitemap: ${origin}/sitemap.xml\n`)
+  })
+
+  // Until launch, nothing below this is seen without the password.
+  if (preview) {
+    app.post('/preview', express.urlencoded({ extended: false, limit: '4kb', parameterLimit: 5 }), async (req, res) => {
+      const next = safeNext(req.body?.next)
+      const said = preview.try(req)
+      if (said !== 'open') return send(req, res, renderLock(base, { next, said }), { status: said === 'wait' ? 429 : 403 })
+      res.set('Cache-Control', 'no-store').set('Set-Cookie', preview.cookie)
+      res.redirect(303, next)
+    })
+    app.use(async (req, res, next) => {
+      if (preview.isOpenTo(req)) return next()
+      await send(req, res, renderLock(base, { next: safeNext(req.path) }), { status: 403 })
+    })
+  }
+
+  app.get('/sitemap.xml', async (req, res) => {
+    const { open } = await content.get()
+    res.set('Cache-Control', 'public, max-age=300').type('application/xml')
+    res.send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${open.map(p => `<url><loc>${origin}${p.path}</loc></url>`).join('\n')}\n</urlset>\n`)
+  })
+
+  // A gift is made on the PSA's page on JustGiving. This counts the tap,
+  // under a name the site already knows, and sends the visitor on,
+  // telling JustGiving nothing of where they came from. It works with the
+  // database away: the gift matters more than the count.
+  function toJustGiving(req, res, name) {
+    if (!isMachine(req.get('user-agent'))) counts.add(name)
+    res.set('Cache-Control', 'no-store').set('Referrer-Policy', 'no-referrer').set('X-Robots-Tag', KEEP_OUT)
+    res.redirect(302, JUSTGIVING)
+  }
+  app.get('/give', (req, res) => toJustGiving(req, res, 'give'))
+  app.get('/give/:fund', async (req, res, next) => {
+    const { projects } = await content.get()
+    const fund = projects.find(p => p.slug === req.params.fund && p.status !== 'funded')
+    if (!fund) return next()
+    toJustGiving(req, res, `give:${fund.slug}`)
+  })
+
+  for (const page of PAGES) {
+    app.get(page.path, async (req, res, next) => {
+      const site = await content.get()
+      if (!site.isOpen(page.key)) return next()
+      await send(req, res, RENDER.get(page.key)({ ...base, content: site, page }))
+    })
+  }
+
+  app.use(async (req, res) => {
+    await send(req, res, renderNotFound({ ...base, content: await content.get() }), { status: 404, keepOut: true })
+  })
+
+  // Something went wrong. What is written down is the kind of fault and
+  // the page's address without its question mark: never a form, a name or
+  // an email address.
+  app.use(async (err, req, res, next) => {
+    if (res.headersSent) return next(err)
+    const theirs = err.status >= 400 && err.status < 500
+    if (!theirs) log.error?.(`${req.method} ${req.path} failed: ${err.code || err.name}`)
+    await send(req, res, theirs ? renderUnread(base) : renderAway(base), { status: theirs ? err.status : 503, keepOut: true })
+  })
+
+  return Object.assign(app, { forgetContent: () => content.forget() })
+}
