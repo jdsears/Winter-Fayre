@@ -67,5 +67,5 @@ test('a list is written as it would be said', () => {
 })
 
 test('a project has a small letter inside a sentence, unless it is a name', () => {
-  for (const [name, said] of [['Cricket covers', 'cricket covers'], ['Football box goals', 'football box goals'], ['Goalposts', 'goalposts'], ['Sports Day', 'Sports Day'], ['Colours Legacy Fund', 'Colours Legacy Fund'], ['PSA shop', 'PSA shop'], ['1st XI dugouts', '1st XI dugouts'], ['New covers for the AstroTurf', 'new covers for the AstroTurf'], ['Under 13s kit', 'under 13s kit'], ['T-shirts', 'T-shirts']]) assert.equal(inSentence(name), said)
+  for (const [name, said] of [['Cricket covers', 'cricket covers'], ['Football goals', 'football goals'], ['Goalposts', 'goalposts'], ['Sports Day', 'Sports Day'], ['Colours Legacy Fund', 'Colours Legacy Fund'], ['PSA shop', 'PSA shop'], ['1st XI dugouts', '1st XI dugouts'], ['New covers for the AstroTurf', 'new covers for the AstroTurf'], ['Under 13s kit', 'under 13s kit'], ['T-shirts', 'T-shirts']]) assert.equal(inSentence(name), said)
 })

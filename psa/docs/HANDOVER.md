@@ -6,16 +6,16 @@ This file is in a public repository. Names, inboxes and the reasons behind some 
 
 ## Where it stands
 
-**Phase 1 is built, and the first two parts of phase 2** (23 December 2026): the service, its database, the lock, the design, the header and footer, nine pages, and the forms with their email. The pages are Home, About, Privacy, Our Sporting Story, Honours and awards, PSA support for sport, Future projects, Old Wymondhamians and News, where each story can have a page of its own. The forms are the contact form on About and the one to stay in touch on Old Wymondhamians. **It is not on Railway yet.** Its service cannot be made until the arcade has come off `railway.toml`, which Railway stops reading on 1 January 2027. That is done in Railway's settings, by John, before the file is deleted: see "Railway, in this order" below.
+**Phases 1 and 2 are built** (23 December 2026): the service, its database, the lock, the design, the header and footer, all fifteen pages that are open at launch, six forms with their email, two calculators, the terrace, and a pass over the look of all of it, with pictures of the College's own fields and equipment. Only the three pages that stay hidden at launch are not written: they wait for John's answer about the repository (see the end). **It is not on Railway yet.** Its service cannot be made until the arcade has come off `railway.toml`, which Railway stops reading on 1 January 2027. That is done in Railway's settings, by John, before the file is deleted: see "Railway, in this order" below.
 
 | Phase | Work | State |
 | --- | --- | --- |
 | 0 | Protect the arcade | Repository side done. Railway side waiting on John |
 | 1 | Service, database, preview lock, design system, header and footer, Home, About, Privacy | Built and merged (pull request 23). Waiting for its service on Railway |
-| 2 | All other pages, page switches and seed data | Under way. Done: every list in the database and what it starts with, six pages, and the forms. Next: a pass over the look of the whole site (see decision 8), then Events, Give monthly, Double your support, Business supporters, Become a member and Pave the Pavilion. The three hidden pages wait for John (see the end) |
+| 2 | All other pages, page switches and seed data | Built: every list in the database and what it starts with, the other twelve open pages, and a pass over the look of the whole site (see decision 8 and "The look" below). The three hidden pages wait for John (see the end) |
 | 3 | Admin: signing in, roles, every list, photographs, the awards import, the log | |
 | 4 | Forms, giving links and counts, Instagram, film | The forms and the giving links are done, early, because pages of phase 2 end in a form. Instagram and film are left |
-| 5 | Blender models, the 3D story, the terrace, motion | |
+| 5 | Blender models, the 3D story, the terrace, motion | The models are made and every picture on the site comes from them. The 3D story and the terrace that turns are left |
 | 6 | Launch check | |
 
 ## What John has decided
@@ -30,6 +30,15 @@ All on 23 December 2026, in his brief.
 6. The arcade's 3D story reused in the College purple with no snow, and Blender models from the outset, including a 3D terrace for Pave the Pavilion.
 7. The session building it may merge its own pull requests once the checks are green.
 8. It should look really special and premium. (In his own words, while phase 2 was under way, having seen the first pages.) The agreed design sets the words, the order and the colours, and the finish is to go beyond it.
+
+9. The £10,000 project is called "Football goals", as short as that, because the words under it say which goals they are.
+10. The full-sized goals are white box goals held up from posts behind them, and the PSA paid for two 9-a-side goals on wheels as well. Both are shown.
+11. Things are shown at their true size beside each other. A ball beside a full-sized goal looks small.
+12. The balls and the hockey stick are to look real. They carry the PSA's shield and the College's name, and no maker's name.
+
+Those four, and the lie of the land in the evening views, came from John as he saw the pictures being made. What must stay true of them is in `assets/3d/README.md`.
+
+**Two things are as they are only until John says otherwise.** The pavilion is drawn in timber with white railings, and the PSA's shield is on the football, the netball and the rugby ball. He was asked about both on the evening of 23 December 2026 and told that the work would go on as if he had said yes.
 
 ## Railway, in this order
 
@@ -59,15 +68,24 @@ All on 23 December 2026, in his brief.
     - **Sent once.** Someone who presses twice, refreshes, or goes back and presses again sends one email. If Resend takes an email and its answer is lost, trying again does not send a second.
     - **Turned away:** anything from another site; anything sent within three seconds of the form being drawn; anything with something in a box that people cannot see; more than twenty in ten minutes or sixty in a day from one connection, or a hundred in an hour from everyone. A slip in a form is never counted. Someone turned away by mistake is told to press again, and it goes.
     - **No cookie.** Each form carries a stamp, signed by the site, which says when it was drawn.
+- **Two calculators,** on Give monthly and Double your support. The sums are in one place (`shared/giving.js`), so what the server writes and what the script works out are always the same. They only do sums: nothing typed or ticked is sent anywhere, and an empty, negative or enormous figure reads sensibly. With no script each is an example, already worked out.
+- **The terrace,** on Pave the Pavilion, is sixty slabs in the database, six rows of ten, none paid for. Pressing one shows how it would look in gold and is forgotten when the visitor leaves. One is gold for everyone only when it is marked as paid, and its name joins the roll of honour under it. The PSA can change how many there are.
+- **Business supporters** are listed once they are marked as approved, by name and a link and nothing else. What the PSA notes about one is never on a page.
 - **The email** (`server/mail.js`) goes through Resend. Until its three settings are there, no form is shown, the pages lead to the College website instead, and the service names the missing settings as it starts. Resend keeps a copy of an email for 30 days, in the United States, and the privacy page says so.
 
-**The look** (`client/site.css`). Colours are set once at the top and a test refuses one written anywhere else. While the fonts load, one the phone already has is shown at the same width, so nothing jumps. The pages can be printed.
+**The look** (`client/site.css`): golden hour on the College fields, with the finish of an honours board.
+
+- **Four evening views** open the home page (the cricket square and the pavilion), Our Sporting Story (the rugby posts at sunset), Old Wymondhamians (the pavilion close to) and Pave the Pavilion (the pavilion straight on, with its terrace of bare slabs). Each is made twice, tall for a phone and wide. The lock opens on the first of them.
+- **Every project stands on a base with a gold rim,** like a medal laid flat, wherever it is named: the goals, the tables, the posts, the cricket square, the covers, the awards, Sports Day, the Colours tie, the scoreboards, the dugouts and a round of the terrace with one slab in gold. Honours and awards opens on the balls, bat and stick of the College's sports, and Events on tea and cakes under bunting.
+- **They are illustrations,** made for this site in Blender, and the foot of every page says so. The scripts are in `assets/3d/`, with how to run them and what must stay true. A project or story that an admin adds has no picture, and its card closes up round its words.
+- **Figures are in gold leaf,** headings are larger, and pages fade from one to the next where a browser can and movement is welcome.
+- Colours are set once at the top of the stylesheet and a test refuses one written anywhere else, and any style that no page uses. While the fonts load, one the phone already has is shown at the same width, so nothing jumps. The pages can be printed.
 
 **The checks.** `tests/support/invented.js` can fill every list with invented entries, as long as real ones. The tests and `npm run check` use it to see each page both full and as it is when the site is first set up.
 
-**Measured on 23 December 2026:** the home page is 157 KB on a phone (the budget is 250 before 3D and photographs). Lighthouse on a phone: 100 for performance and 100 for accessibility on every page so far.
+**Measured on 23 December 2026:** the home page is 164 KB on a phone (the budget is 250 before 3D and pictures), and the pictures on and near a page's first screen are at most 232 KB (the budget is 400). Nothing jumps as a page loads. Lighthouse on a phone, for Home, Pave the Pavilion, Double your support and Events: 98 to 100 for performance and 100 for accessibility.
 
-**What differs from the design, and why.** The top of the home page has no picture: the design shows the old appeal poster, which is not to be used, and the 3D story takes its place in phase 5. The space for a film or photograph under "Sport is not an extra here" is closed up until there is one. The Instagram pictures come with phase 4. On About, the committee is left out until there are names to show. The privacy page says exactly what the site does today, and grows with it.
+**What differs from the design, and why.** The top of the home page is an evening view of the fields in place of the old appeal poster, which is not to be used. The 3D story takes that place in phase 5, and the view stays as what is seen where 3D will not run. The space for a film or photograph under "Sport is not an extra here" is closed up until there is one. The Instagram pictures come with phase 4. On About, the committee is left out until there are names to show. The privacy page says exactly what the site does today, and grows with it.
 
 On the pages of phase 2, as they are at first:
 
@@ -76,20 +94,30 @@ On the pages of phase 2, as they are at first:
 - **Future projects** names no supplier. Its opening line is worked out from the entries, so it says "already funded" and not "already bought".
 - **News** leaves out the draw. Its stories hold no sums, so that a figure changed in the admin cannot disagree with one typed in a story. The story about the pavilion waits for the pavilion's page.
 - **Old Wymondhamians** says under its form that what is sent is used only to reply, "and to send alumni news if you ask for it", because the form offers that news.
+- **Events** leaves out the draw and the note that dates and ticket links are to come. An event gains its date and its link when they are entered.
+- **Give monthly** leaves out the sentence about a code on a poster. Its button says to choose monthly on JustGiving and enter the amount, because the choice cannot be carried over.
+- **Double your support** leaves out the line on companies' tax and the one on higher rate relief, and the promise that a gift is recorded against a sport. It says to name the sport or project in the JustGiving message.
+- **Business supporters** gives each project's price where there is one, and a form in place of an email address. A business may say its gift is for any project that is being raised for.
+- **Become a member** shows the four subscriptions with no prices, and its form registers interest.
+- **Pave the Pavilion** has no price, no sample gold slabs, no sample names and none of the committee's own checks. It is called an illustration, and says that how the terrace is laid and how many slabs it has will be settled before any are sold. While it is open, the home page, Future projects and News lead to it.
 
 ## Found while reading the brief against the design
 
-To be dealt with as each page is built.
+Dealt with as each page was built.
 
-- **The monthly draw is mentioned on three pages that go live:** Events, News and Pave the Pavilion. While the draw is hidden those words are left out as well. (Done on News. A test reads every page for them.)
-- **Tax wording appears on two pages that go live,** Give Monthly and Double Your Support: relief for higher rate taxpayers, and companies deducting donations. It has had no more checking than the hidden tax page, so those two lines wait for the same check. The plain Gift Aid facts can stay.
-- **An answer on Double Your Support promises that a gift will be recorded against a chosen sport.** How named gifts are recorded is still to be settled by the PSA's treasurer, so the answer waits for that.
-- **Two sentences send people to a code on the appeal poster,** on Give Monthly and News. The poster asks for something already bought, so they are left out. (Done on News.)
+- **The monthly draw is mentioned on three pages that go live:** Events, News and Pave the Pavilion. While the draw is hidden those words are left out as well. (Done. A test reads every page for them.)
+- **Tax wording appears on two pages that go live,** Give Monthly and Double Your Support: relief for higher rate taxpayers, and companies deducting donations. It has had no more checking than the hidden tax page, so those two lines wait for the same check. (Left out. The plain Gift Aid facts are there.)
+- **An answer on Double Your Support promises that a gift will be recorded against a chosen sport.** How named gifts are recorded is still to be settled by the PSA's treasurer, so the answer waits for that. (Left out.)
+- **Two sentences send people to a code on the appeal poster,** on Give Monthly and News. The poster asks for something already bought, so they are left out. (Done.)
 - **The number of teams.** The awards page lists 67 against the 69 stated. Athletics is the one sport with teams and no number beside it, which may be the difference.
 
-## The pavilion, from John's photographs
+## The fields and the pavilion, from John's photographs
 
-John sent two photographs of the cricket pavilion on 23 December 2026, with no one in them. They are not in this repository: photographs reach the site through the admin and its bucket (phase 3). This is what they show, for the 3D terrace in phase 5.
+John sent photographs on 23 December 2026: two of the cricket pavilion with no one in them, one of the fields from further out, one of the goals, and one each of a netball, a rugby ball, a hockey stick and a football. **None is in this repository or on the site.** They are to work from. The one of the fields has pupils in it, and those of the equipment have makers' marks. Photographs reach the site through the admin and its bucket (phase 3).
+
+The lie of the land, looking across the cricket square at the pavilion: a great green tree stands behind the pavilion and a copper beech to its right; a line of tall poplars is far off to the left, and woodland to the right. In season there is a football pitch to the right of the cricket strip. The rugby pitches are far right, beyond the pavilion.
+
+The pavilion itself, which the model in `assets/3d/things.py` follows and the terrace of phase 5 will stand on:
 
 - One long, low building of a single storey, with a dark slate roof running its whole length.
 - In the middle of the front, a small gable faced in timber boards, with a large round clock in it: white face, black rim.
@@ -98,13 +126,14 @@ John sent two photographs of the cricket pavilion on 23 December 2026, with no o
 - A single strip of pale paving runs along the front, level with the mown grass, which comes right up to it. Tall trees stand close behind.
 - The cricket square is out in front. Its stumps are dark blue.
 
-**The two do not agree about the walls.** In one they are honey coloured timber boards, with white railings of turned spindles round the two covered corners. In the other they are brown brick, with no railings to be seen. John has been asked which is how it stands today. The model follows his answer, and is still called an artist's impression, because the new paving has not been laid.
+**The two do not agree about the walls.** In one they are honey coloured timber boards, with white railings of turned spindles round the two covered corners. In the other they are brown brick, with no railings to be seen. John has been asked which is how it stands today. Until he answers, the model is the timber one with its white railings. It is called an artist's impression either way, because the new paving has not been laid.
 
 ## Waiting on John
 
 - The Railway steps above.
 - **The site's email,** which can be done at any time after the service exists. In Resend: verify a domain (a part of one John already runs in Cloudflare will do until the PSA has its own, and Resend adds the records to Cloudflare by itself when asked), then make a key that may only send. In Railway: `RESEND_API_KEY`, `MAIL_FROM` (an address at that domain) and `FORMS_TO` (the PSA's inbox). A free Resend account sends 100 emails a day.
 - Which photograph shows the pavilion as it stands today, and whether both may be shown on the site.
+- **More photographs to work from,** which John has offered: the hockey pitch and the netball court, each from a corner, with a goal and a post straight on, and the ground close up. They would give two of the pages still to come an evening view of their own. A photograph of the real Colours tie would put its true stripes on the one in the picture, which are imagined.
 - Whether the repository should be made private before the hidden pages' words are committed. It is public today, so their words could be read by anyone from the day they are pushed, whatever the site itself shows.
 - Whether the arcade's own appeal, which still names the box goals among the things being raised for, should be brought up to date.
 - Everything in the brief's list for before launch.

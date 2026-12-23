@@ -4,7 +4,8 @@ import { html } from '../html.js'
 import { writer } from '../words.js'
 import { pounds, priceOf, totalOf, inWords, inSentence } from '../figures.js'
 import { document, giveLink, titled } from './layout.js'
-import { pageTop, bandHead, largeSum } from './parts.js'
+import { pageTop, bandHead, largeSum, slab } from './parts.js'
+import { picturesOf } from './pictures.js'
 
 const HOW = [
   ['Raised by the community', 'Events, the PSA shop, membership, giving and sponsorship.'],
@@ -18,12 +19,15 @@ function funded(view) {
   if (!content.funded.length) return ''
   const { paragraphs } = writer(view)
   return html`<section class="band band-cream" aria-label="What the PSA has funded">
-  <ul class="wrap cards cards-wide">${content.funded.map(p => html`
-    <li class="card done rise">
-      <p class="done-sum">${priceOf(p)}</p>
-      <h2 class="done-name">${p.name}</h2>
-      <div class="column muted">${paragraphs(p.details || p.summary)}</div>
-    </li>`)}
+  <ul class="wrap features features-turn">${content.funded.map(p => html`
+    <li class="rise">${slab(view, {
+      shows: picturesOf(p),
+      words: html`
+          <p class="case-sum">${priceOf(p)}</p>
+          <h2 class="feature-name">${p.name}</h2>
+          <div class="column soft">${paragraphs(p.details || p.summary)}</div>
+        `,
+    })}</li>`)}
   </ul>
 </section>`
 }
@@ -51,7 +55,7 @@ ${funded(view)}
 <section class="band band-white" aria-labelledby="how">
   <div class="wrap halves halves-roomy">
     ${bandHead('how', { over: 'How it works', title: 'No separate pot', words: html`<p>Everything raised for sport remains PSA funds, allocated through the PSA as now. This site simply makes that support more visible and gives more people a way to add to it.</p>` })}
-    <ul class="cards cards-small">${HOW.filter(([, , needs]) => !needs || content.to(needs)).map(([name, text]) => html`
+    <ul class="cards cards-small cards-how">${HOW.filter(([, , needs]) => !needs || content.to(needs)).map(([name, text]) => html`
       <li class="how"><h3 class="how-name">${name}</h3><p class="muted small">${text}</p></li>`)}
     </ul>
   </div>

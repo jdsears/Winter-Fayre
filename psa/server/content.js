@@ -25,6 +25,10 @@ const LISTS = {
   awards: 'select year, award, category, detail, winner from awards where published order by position, id',
   quotes: 'select speaker, name, words from quotes where published order by position, id',
   events: 'select name, happens, on_day as "onDay", words, label, link, leads_to as "leadsTo" from events where published order by position, id',
+  // Only a business the College has approved, and never what is noted about it.
+  supporters: 'select name, link from supporters where approved and published order by position, id',
+  // A name is read only with a slab that has been paid for.
+  slabs: "select row_number as row, column_number as column, paid as gold, case when paid then shown_name else '' end as name from slabs order by row_number, column_number",
   stories: 'select slug, title, label, summary, body, leads_to as "leadsTo", published_at as "at" from stories where published_at <= now() order by published_at desc, id',
 }
 
@@ -84,6 +88,8 @@ export function createContent({ db, built, now = () => Date.now(), log = console
       sports: got.sports.map(s => ({ ...s, teams: linesOf(s.teams), alumni: got.alumni.filter(a => a.sportId === s.id) })),
       awards: got.awards,
       quotes: got.quotes,
+      supporters: got.supporters,
+      slabs: got.slabs,
       events,
       stories,
       // Those with a page of their own.

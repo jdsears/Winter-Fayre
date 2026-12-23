@@ -1,18 +1,27 @@
 // The one script on the site's pages. Every page is whole without it.
 // What it adds: the menu opening under the header, a figure that counts
-// up, and a little movement where it is welcome. It sets no cookie,
+// up, sums that can be worked out again, slabs that can be tried in
+// gold, and a little movement where it is welcome. It sets no cookie,
 // keeps nothing on the visitor's device and sends nothing anywhere.
 
 import './site.css'
 import { startMenu } from './menu.js'
 import { startCount } from './count.js'
 import { startRise } from './rise.js'
+import { startMonthly, startDouble, startCopy } from './give.js'
+import { startSlabs } from './slabs.js'
 import { justArrived } from './arrive.js'
 
 const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
+const each = (selector, start) => { for (const el of document.querySelectorAll(selector)) start(el) }
+
 startMenu(document)
-for (const el of document.querySelectorAll('[data-count-up]')) startCount(el, { calm })
+each('[data-count-up]', el => startCount(el, { calm }))
+each('[data-monthly]', startMonthly)
+each('[data-double]', startDouble)
+each('[data-copy]', el => startCopy(el))
+each('[data-slabs]', el => startSlabs(el))
 startRise(document, { calm })
 // One gold shimmer across the shield as someone arrives, and not on the
 // pages they go on to.

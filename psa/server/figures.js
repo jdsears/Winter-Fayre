@@ -1,12 +1,10 @@
 // Sums of money, and what is said of them. Money is whole pence
-// everywhere, and is turned into words only here.
+// everywhere, and is turned into words by pounds().
 
 import { dayAndMonth } from './days.js'
+import { pounds } from '../shared/giving.js'
 
-export const pounds = (pence) => {
-  const whole = pence % 100 === 0
-  return `£${(pence / 100).toLocaleString('en-GB', { minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: 2 })}`
-}
+export { pounds }
 
 // A rough sum for a wish list: to the nearest fifty pounds.
 export const roughly = (pence) => pounds(Math.round(pence / 5000) * 5000)

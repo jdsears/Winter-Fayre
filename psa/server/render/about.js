@@ -10,7 +10,7 @@ import { pageTop } from './parts.js'
 
 export function renderAbout(view) {
   const { content, assets } = view
-  const { logo340, logo680 } = assets.brand
+  const { logo340, logo680, logo960 } = assets.brand
   const blocks = [
     { name: 'How funds are allocated', text: 'Money raised for sport remains PSA funds. The committee agrees projects with the College, and trustees oversee every pound.', to: content.to('support'), words: 'See what we have funded' },
     { name: 'Accounts', text: 'Annual accounts are filed with the Charity Commission and can be viewed on the public register.', to: CHARITY_REGISTER, words: 'Charity Commission register' },
@@ -26,7 +26,7 @@ export function renderAbout(view) {
       over: 'About the PSA',
       title: 'Parents and staff, working together',
       words: html`<p class="soft hero-text">The ${SITE.charity} is a registered charity, number ${SITE.number}. Every parent, carer and member of staff is automatically a free member. We bring the community together through events, run the PSA shop including uniform and sports equipment, and fund equipment and opportunities across the College.</p>`,
-      beside: html`<img class="logo" src="${logo680.src}" srcset="${logo340.src} 340w, ${logo680.src} 680w" sizes="(min-width: 900px) 300px, 260px" width="${logo680.width}" height="${logo680.height}" alt="${SITE.charity}, registered charity ${SITE.number}">`,
+      beside: html`<img class="logo" src="${logo680.src}" srcset="${[logo340, logo680, logo960].map(l => `${l.src} ${l.width}w`).join(', ')}" sizes="(min-width: 900px) 380px, 300px" width="${logo960.width}" height="${logo960.height}" alt="${SITE.charity}, registered charity ${SITE.number}">`,
     })}
 <section class="band band-cream" aria-label="How the PSA works">
   <ul class="wrap cards cards-four">${blocks.map(b => html`

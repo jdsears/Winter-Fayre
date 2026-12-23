@@ -56,9 +56,18 @@ test('only place and see-through move, and only where movement is welcome', () =
   }
   const welcome = /@media \(prefers-reduced-motion: no-preference\) \{([\s\S]*?)\n\}/.exec(css)[1]
   assert.doesNotMatch(css.replace(welcome, ''), /\banimation(?:-name)?:/)
-  for (const [, what] of css.matchAll(/transition: ([^;}]+)/g)) for (const part of what.split(',')) assert.match(part.trim(), /^(transform|opacity|none)\b/)
+  // An easing curve has commas of its own, so those are taken out first.
+  for (const [, what] of css.matchAll(/transition: ([^;}]+)/g)) for (const part of what.replace(/\([^)]*\)/g, '').split(',')) assert.match(part.trim(), /^(transform|opacity|none)\b/)
 })
 
 test('nothing is asked of another site', () => {
   assert.doesNotMatch(css, /https?:|@import|url\((?!'\.\/fonts\/)/)
+})
+
+test('nothing is left in it that no page uses', () => {
+  const names = new Set([...css.replace(/\{[^{}]*\}/g, '{}').matchAll(/\.([a-z][a-z0-9-]*)/g)].map(m => m[1]))
+  assert.ok(names.size > 100)
+  const drawn = ['server/render', 'client'].flatMap(dir => readdirSync(path.join(ROOT, dir)).filter(f => /(?<!\.test)\.js$/.test(f)).map(f => read(`${dir}/${f}`))).join('\n')
+  const words = new Set(drawn.match(/[a-z][a-z0-9-]*/g))
+  assert.deepEqual([...names].filter(n => !words.has(n)), [])
 })

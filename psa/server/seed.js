@@ -36,6 +36,9 @@ const PARTS = {
       )
     }
   },
+  // The pavilion's terrace, none of it bought: six rows of ten, until the
+  // PSA settles how many there are to be.
+  'slabs-1': (client) => client.query('insert into slabs (row_number, column_number) select r, c from generate_series(1, 6) r, generate_series(1, 10) c'),
   // Each a minute older than the one before, so that they stay in order.
   'stories-1': async (client) => {
     for (const [i, s] of STORIES.entries()) {

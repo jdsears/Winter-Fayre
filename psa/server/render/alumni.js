@@ -6,7 +6,8 @@ import { writer } from '../words.js'
 import { COLLEGE_PSA_PAGE } from '../site.js'
 import { formBand } from './form.js'
 import { document, titled } from './layout.js'
-import { pageTop, bandHead } from './parts.js'
+import { duskTop, bandHead } from './parts.js'
+import { sportDisc } from './awards.js'
 
 const PROFILES = [
   ['A recent leaver', "Close to today's players and fluent on social media."],
@@ -28,9 +29,9 @@ function alumni(view) {
   return html`<section class="band band-cream" aria-labelledby="alumni">
   <div class="wrap stack">
     ${bandHead('alumni', { over: 'Sporting alumni', title: 'Celebrating excellence', words: html`<p>From England internationals to professional players and elite pathway athletes, our alumni show what is possible when opportunity, coaching and commitment come together.</p>` })}
-    <ul class="cards cards-alumni">${sports.map(s => html`
-      <li class="edged rise">
-        <h3 class="sport-name">${s.name}</h3>
+    <ul class="cards-packed">${sports.map(s => html`
+      <li class="card alumni-card rise">
+        <div class="sport-head">${sportDisc(s.name)}<h3 class="sport-name">${s.name}</h3></div>
         ${s.alumniWords && html`<p class="muted small">${line(s.alumniWords)}</p>`}
         <ul class="people">${s.alumni.map(a => html`
           <li><span class="sign-name">${a.name}</span> <span class="sign-role">${a.note}</span></li>`)}
@@ -47,16 +48,18 @@ export function renderAlumni(view) {
     view,
     title: titled('Old Wymondhamians'),
     description: 'Sporting alumni of Wymondham College, and how Old Wymondhamians and former parents can help today\'s players.',
-    body: html`${pageTop({
+    over: true,
+    body: html`${duskTop(view, {
+      shows: ['pavilion', 'the cricket pavilion in the last of the light, its white railings and its clock in the sun, and trees behind.'],
       over: 'Old Wymondhamians',
       title: 'Once a player, always part of the team',
-      words: html`<p class="soft hero-text">Old Wymondhamians and former parents carry the College's sporting story out into the world. Share your memories, mentor the next generation, and help today's players have what you had, and more.</p>`,
+      more: html`<p class="soft hero-text">Old Wymondhamians and former parents carry the College's sporting story out into the world. Share your memories, mentor the next generation, and help today's players have what you had, and more.</p>`,
     })}
 <section class="band band-cream" aria-labelledby="ambassadors">
   <div class="wrap stack">
     ${bandHead('ambassadors', { over: 'Ambassadors', title: 'Three to five voices for sport', words: html`<p>We are inviting a small group of Old Wymondhamians and former parents to act as ambassadors and advisers, bringing a mix of generations and experience.</p>` })}
-    <ul class="cards cards-small">${PROFILES.map(([name, text]) => html`
-      <li class="edged rise"><h3 class="profile">${name}</h3><p class="muted small">${text}</p></li>`)}
+    <ul class="lined">${PROFILES.map(([name, text]) => html`
+      <li class="rise"><h3 class="profile">${name}</h3><p class="muted small">${text}</p></li>`)}
     </ul>
   </div>
 </section>

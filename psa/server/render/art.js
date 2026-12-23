@@ -1,5 +1,5 @@
-// The site's own drawings: icons and the gold lines behind a page's
-// top. They are fixed markup, so they are written with raw().
+// The site's own drawings: its icons. They are fixed markup, so they are
+// written with raw().
 
 import { html, raw } from '../html.js'
 
@@ -16,16 +16,17 @@ const SPORTS = [
   ['Netball', 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18'],
   ['Table tennis', 'M10 4a6 6 0 1 1 0 12a6 6 0 1 1 0-12M14.5 14.5L20 20M18 5a1.5 1.5 0 1 0 0.01 0'],
 ]
-export const sportsRow = () => html`<ul class="sports">${SPORTS.map(([name, path]) => html`
-    <li><span class="sport">${icon(28, `<path d="${path}"/>`, { width: 1.6 })}</span>${name}</li>`)}
-  </ul>`
+const OTHERS = [
+  ['Athletics', 'M8 5h8a7 7 0 0 1 0 14h-8a7 7 0 0 1 0-14M8 9h8a3 3 0 0 1 0 6h-8a3 3 0 0 1 0-6M12 15v4'],
+  ['Tennis', 'M9 3a6 6 0 1 0 0 12a6 6 0 1 0 0-12M13.3 13.3L20 20M3.6 7h10.8M3.6 11h10.8M7 3.4v11.2M11 3.4v11.2M19 5a1.5 1.5 0 1 0 0.01 0'],
+]
+const DRAWN = new Map([...SPORTS, ...OTHERS])
 
-// The glow and the three dashed lines behind the home page's top.
-export const heroArt = raw(`<div class="hero-art" aria-hidden="true">
-    <div class="glow"></div>
-    <svg viewBox="0 0 1440 800" preserveAspectRatio="xMidYMid slice" focusable="false">
-      <path class="line line-a" d="M-40 620 C 260 520, 420 760, 760 600 S 1240 420, 1500 520"/>
-      <path class="line line-b" d="M-40 180 C 300 80, 520 300, 820 160 S 1260 40, 1500 120"/>
-      <path class="line line-c" d="M1100 820 C 1180 640, 1380 600, 1500 420"/>
-    </svg>
-  </div>`)
+// A sport's own icon, if it has one.
+export const sportIcon = (name, size = 30) => DRAWN.has(name) && icon(size, `<path d="${DRAWN.get(name)}"/>`, { width: 1.5, cls: 'icon sport' })
+
+export const sportsRow = () => html`<div class="strip">
+  <ul class="wrap sports" aria-label="The sports">${SPORTS.map(([name]) => html`
+    <li>${sportIcon(name)}<span>${name}</span></li>`)}
+  </ul>
+</div>`

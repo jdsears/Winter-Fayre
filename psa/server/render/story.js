@@ -6,9 +6,8 @@ import { html } from '../html.js'
 import { writer } from '../words.js'
 import { whenOf } from '../days.js'
 import { pounds, priceOf, totalOf, inWords, inSentence, listed } from '../figures.js'
-import { document, eyebrow, giveLink, titled } from './layout.js'
-import { heroArt } from './art.js'
-import { bandHead, tiles, fundCard, largeSum, namesIn } from './parts.js'
+import { document, giveLink, titled } from './layout.js'
+import { duskTop, bandHead, tiles, fundCase, largeSum, namesIn } from './parts.js'
 
 const DEAL = [
   ['D', 'Develop', 'We want students to develop a love of physical education and sport.'],
@@ -28,18 +27,15 @@ const INDOORS = ['Swimming pool', 'Sports hall', 'Gym', 'Weights room', 'Squash 
 
 const academiesOf = (content) => namesIn(content.text('sport.academies'))
 
-function hero({ content }) {
+function hero(view) {
+  const { content } = view
   const academies = academiesOf(content).length
-  return html`<section class="band band-purple hero">
-  ${heroArt}
-  <div class="wrap hero-in">
-    <div class="hero-words story-words">
-      ${eyebrow('Our sporting story')}
-      <h1 class="story-title">Play. Belong. <span class="gold">Leave a legacy.</span></h1>
-      <p class="soft">${content.text('sport.teams')} competitive teams, ${inWords(academies).toLowerCase()} ${academies === 1 ? 'academy' : 'academies'} and ${content.text('sport.acres')} acres of sport, for every student, boarding and day.</p>
-    </div>
-  </div>
-</section>`
+  return duskTop(view, {
+    shows: ['rugby', 'the rugby posts as the sun goes down between them, with a ball ready on its tee.'],
+    over: 'Our sporting story',
+    title: html`Play. Belong. <span class="leaf">Leave&nbsp;a legacy.</span>`,
+    first: html`${content.text('sport.teams')} competitive teams, ${inWords(academies).toLowerCase()} ${academies === 1 ? 'academy' : 'academies'} and ${content.text('sport.acres')} acres of sport, for every student, boarding and day.`,
+  })
 }
 
 function welcome(view) {
@@ -56,7 +52,7 @@ function welcome(view) {
   return html`<section class="band band-cream" aria-labelledby="welcome">
   <div class="wrap thirds">
     ${bandHead('welcome', { over: `A welcome from the ${role}`, title: 'Welcome to sport at Wymondham College' })}
-    <div class="welcome">
+    <div class="welcome letter-paper">
       ${words}
       ${links.length > 0 && html`<ul class="links-box">${links.map(([to, label]) => html`<li><a class="more" href="${to}">${label}</a></li>`)}</ul>`}
       ${paragraphs(content.text('welcome.end'))}
@@ -67,12 +63,13 @@ function welcome(view) {
 </section>`
 }
 
-function funds({ content }) {
+function funds(view) {
+  const { content } = view
   if (!content.raising.length) return ''
   return html`<section class="band band-purple" id="funds" aria-labelledby="funds-title">
   <div class="wrap stack">
     ${bandHead('funds-title', { over: 'Play your part', title: 'Funds you can give to today' })}
-    <ul class="cards">${content.raising.map(fundCard)}
+    <ul class="cases cases-four">${content.raising.map(p => fundCase(view, p))}
     </ul>
   </div>
 </section>`
@@ -82,7 +79,7 @@ const values = () => html`<section class="band band-cream" aria-labelledby="deal
   <div class="wrap stack">
     ${bandHead('deal', { over: 'Our values', title: 'The PE DEAL', words: html`<p>To inspire a lifelong passion and interest in physical activity and sport.</p>` })}
     <ul class="deal">${DEAL.map(([letter, name, text]) => html`
-      <li class="card deal-card rise">
+      <li class="deal-part rise">
         <span class="letter" aria-hidden="true">${letter}</span>
         <h3 class="deal-name">${name}</h3>
         <p class="muted small">${text}</p>
@@ -95,7 +92,7 @@ const values = () => html`<section class="band band-cream" aria-labelledby="deal
 function year({ content }) {
   const academies = academiesOf(content)
   return html`<section class="band band-white" aria-labelledby="terms">
-  <div class="wrap stack">
+  <div class="wrap stack stack-wide">
     ${tiles([
       [content.text('sport.teams'), 'Competitive teams'],
       [content.text('sport.acres'), 'Acres of College site'],
@@ -103,8 +100,8 @@ function year({ content }) {
       [content.text('sport.standing'), content.text('sport.standing.words')],
     ])}
     ${bandHead('terms', { over: 'A year of sport', title: 'Major sports by term' })}
-    <ul class="cards">${TERMS.map(([term, boys, girls]) => html`
-      <li class="edged edged-cream rise">
+    <ul class="terms">${TERMS.map(([term, boys, girls]) => html`
+      <li class="term-part rise">
         <h3 class="term">${term}</h3>
         <dl class="term-sports"><dt>Boys</dt><dd>${boys}</dd><dt>Girls</dt><dd>${girls}</dd></dl>
       </li>`)}
@@ -175,7 +172,7 @@ function impact({ content }) {
   <div class="wrap halves halves-roomy">
     <div class="column">
       ${total > 0 && html`<h2 class="eyebrow">PSA impact</h2>
-      ${largeSum(pounds(total), 'huge gold')}
+      ${largeSum(pounds(total), 'huge')}
       <p class="soft">Recent PSA investment in sport${toCome.length ? `, with ${listed(toCome)} to come` : ''}.</p>`}
       ${content.to('support') && html`<p><a class="more more-gold" href="${content.to('support')}">The full story of PSA support</a></p>`}
     </div>
@@ -209,6 +206,7 @@ export function renderStory(view) {
     view,
     title: titled('Our Sporting Story'),
     description: 'Sport at Wymondham College: a welcome from the Director of Sport, the PE DEAL, the year of sport, and the funds you can give to today.',
+    over: true,
     body: html`${hero(view)}
 ${welcome(view)}
 ${funds(view)}

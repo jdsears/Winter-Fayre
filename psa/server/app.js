@@ -2,6 +2,7 @@
 //
 //   /health              whether the service is ready, and how its database is
 //   /assets, /brand      the built files and the PSA's logo, kept for a year
+//   /pictures            and the site's own pictures
 //   /robots.txt
 //   the lock             everything below asks for the password until launch
 //   /sitemap.xml         the pages that are open
@@ -19,7 +20,7 @@ import { createCounts, isMachine } from './counts.js'
 import { stateOf } from './migrate.js'
 import { pageRules, securityHeaders, KEEP_OUT } from './security.js'
 import { createPreview, safeNext } from './preview.js'
-import { readBuilt, readBrand } from './assets.js'
+import { readBuilt, readBrand, readPictures } from './assets.js'
 import { smallest, squeeze } from './small.js'
 import { FORMS, createForms } from './forms.js'
 import { RENDER } from './render/index.js'
@@ -44,7 +45,8 @@ export function createApp({ db, origin = 'http://localhost:3000', production = f
   const built = readBuilt(dist)
   if (!built.script) log.warn?.('There is no built script or stylesheet in dist. Run npm run build.')
   const brand = readBrand()
-  const assets = { built, brand }
+  const pictures = readPictures()
+  const assets = { built, brand, pictures }
   const content = createContent({ db, built: new Set(RENDER.keys()), now, log })
   const counts = createCounts({ db, now, log })
   const preview = createPreview({ password: previewPassword, secret, production, now })
@@ -99,6 +101,11 @@ export function createApp({ db, origin = 'http://localhost:3000', production = f
     if (!file) return next()
     // The sharing picture is shown by the places a link is posted.
     res.set('Cross-Origin-Resource-Policy', 'cross-origin')
+    res.set('Cache-Control', A_YEAR).type(file.type).send(file.bytes)
+  })
+  app.get('/pictures/:name', (req, res, next) => {
+    const file = pictures.files.get(req.params.name)
+    if (!file) return next()
     res.set('Cache-Control', A_YEAR).type(file.type).send(file.bytes)
   })
   app.get('/favicon.ico', (req, res) => {
@@ -156,13 +163,13 @@ export function createApp({ db, origin = 'http://localhost:3000', production = f
     app.get(page.path, async (req, res, next) => {
       const site = await content.get()
       if (!site.isOpen(page.key)) return next()
-      await send(req, res, RENDER.get(page.key)({ ...base, content: site, page, form: hasForm ? forms.fresh(page.key) : null }))
+      await send(req, res, RENDER.get(page.key)({ ...base, content: site, page, form: hasForm ? forms.fresh(page.key, site) : null }))
     })
     if (!hasForm) continue
     app.post(page.path, asForm, async (req, res, next) => {
       const site = await content.get()
       if (!site.isOpen(page.key)) return next()
-      const form = await forms.take(page.key, req)
+      const form = await forms.take(page.key, req, site)
       const status = { sent: 200, wait: 429, failed: 503, elsewhere: 403 }[form.said] || 422
       await send(req, res, RENDER.get(page.key)({ ...base, content: site, page, form }), { status, keepOut: true, kept: false })
     })

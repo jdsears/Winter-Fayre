@@ -12,7 +12,7 @@ const lines = (...all) => all.join('\n')
 
 export const PROJECTS = [
   {
-    slug: 'football-box-goals', status: 'funded', name: 'Football box goals', amount: thousands(10),
+    slug: 'football-goals', status: 'funded', name: 'Football goals', amount: thousands(10),
     summary: 'Just bought: portable goals for training, small-sided games and matchdays.',
     details: "Full-sized box goals and a pair of wheeled 9-a-side box goals: for 1st XI matchdays, the growing girls' football programme and the community partnership with Morley Youth Football Club.",
   },
@@ -154,5 +154,5 @@ export const STORIES = [
   },
   { slug: 'new-table-tennis-tables', label: 'Thank you', title: 'New table tennis tables', leadsTo: 'support', summary: 'PSA funding has transformed training and competition provision.' },
   { slug: 'safer-rugby-pitches', label: 'Thank you', title: 'Safer rugby pitches', leadsTo: 'support', summary: 'Post protectors for safer, better presented fixtures.' },
-  { slug: 'pave-the-pavilion', label: 'First named campaign', title: 'Pave the Pavilion', leadsTo: 'pavilion', summary: 'Buy a slab outside the cricket pavilion and watch the terrace turn gold.' },
+  { slug: 'pave-the-pavilion', label: 'First named campaign', title: 'Pave the Pavilion', leadsTo: 'pavilion', summary: 'Slabs outside the cricket pavilion, each one turned gold as it is bought. You can register your interest now.' },
 ]

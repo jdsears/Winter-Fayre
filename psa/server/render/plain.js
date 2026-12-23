@@ -5,6 +5,7 @@
 import { html } from '../html.js'
 import { SITE } from '../site.js'
 import { document, eyebrow, giveLink, titled } from './layout.js'
+import { dusk } from './pictures.js'
 
 export function renderNotFound(view) {
   return document({
@@ -23,16 +24,20 @@ export function renderNotFound(view) {
   })
 }
 
-// A page that stands by itself. Nothing in it is asked of the database.
+// A page that stands by itself: a card, like an invitation, over the
+// College fields in the evening. Nothing in it is asked of the database.
 const alone = (view, { title, heading, inside }) => document({
   view,
   title,
   bare: true,
-  body: html`<section class="band band-purple lock">
-  <div class="lock-in">
-    <img class="lock-shield" src="${view.assets.brand.shield.src}" width="96" height="96" alt="">
-    <h1 class="lock-title">${heading}</h1>
-    ${inside}
+  body: html`<section class="lock">
+  ${dusk(view, 'fields', { cls: 'lock-picture', alt: 'An artist\'s impression of the College fields on a summer evening, with the cricket pavilion under its trees.' })}
+  <div class="wrap">
+    <div class="lock-in">
+      <img class="lock-shield" src="${view.assets.brand.shield.src}" width="84" height="84" alt="">
+      <h1 class="lock-title">${heading}</h1>
+      ${inside}
+    </div>
   </div>
 </section>`,
 })
@@ -41,7 +46,7 @@ const alone = (view, { title, heading, inside }) => document({
 export const renderAway = (view) => alone(view, {
   title: titled('Back in a moment'),
   heading: 'Back in a moment',
-  inside: html`<p class="soft">The site cannot fetch its pages just now. Please try again in a minute.</p>
+  inside: html`<p class="muted">The site cannot fetch its pages just now. Please try again in a minute.</p>
     <p class="buttons">${giveLink('btn btn-gold', 'Donate on JustGiving')}</p>`,
 })
 
@@ -49,7 +54,7 @@ export const renderAway = (view) => alone(view, {
 export const renderUnread = (view) => alone(view, {
   title: titled('That did not work'),
   heading: 'That did not work',
-  inside: html`<p class="soft">The site could not make sense of that. Please go back and try again, or start from the home page.</p>
+  inside: html`<p class="muted">The site could not make sense of that. Please go back and try again, or start from the home page.</p>
     <p class="buttons"><a class="btn btn-gold" href="/">Go to the home page</a></p>`,
 })
 
@@ -63,7 +68,7 @@ const SAID = {
 export const renderLock = (view, { next = '/', said = null } = {}) => alone(view, {
   title: `${SITE.title}: not open yet`,
   heading: SITE.name,
-  inside: html`<p class="soft">This site is being made ready and is not open yet. If the PSA has given you the password, type it here.</p>
+  inside: html`<p class="muted">This site is being made ready and is not open yet. If the PSA has given you the password, type it here.</p>
     <form class="form" method="post" action="/preview">
       <input type="hidden" name="next" value="${next}">
       ${said && html`<p class="form-said" id="said" role="alert">${SAID[said]}</p>`}

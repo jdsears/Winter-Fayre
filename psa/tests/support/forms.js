@@ -16,17 +16,26 @@ export function standInMail() {
 
 export const TYPED = {
   '/about': { name: 'Ottoline Penhaligon', email: 'ottoline@example.org', message: "I'd like to help with the \"marmalade\" stall.\n\nWho should I ask?" },
+  '/events': { name: 'Ottoline Penhaligon', email: 'ottoline@example.org', help: ['Sports Day', 'Introductions to businesses and sponsors'] },
+  '/become-a-member': { name: 'Peregrine Quill', email: 'peregrine.quill@example.org', subscription: 'Alumni', connection: 'Old Wymondhamian' },
+  '/business-supporters': { business: "Quince & Daughters' Umbrellas", web: 'quince.example.org', name: 'Leocadia Quince', email: 'leocadia@example.org', towards: 'Cricket covers' },
+  '/pave-the-pavilion': { name: 'Leocadia Quince', email: 'leocadia@example.org', slab: 'A team or a House' },
   '/old-wymondhamians': { name: 'Peregrine Quill', email: 'peregrine.quill@example.org', years: '1971 to 1978', wish: 'Share a memory or photograph' },
 }
 
 const plain = (s) => s.replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')
 
-// What is in the boxes of the form on a page, to the letter.
+// What is in the boxes of the form on a page, to the letter. Those that
+// are ticked are a list.
 export function boxesOf(page) {
   const form = page.match(/<form class="form"[\s\S]*?<\/form>/)?.[0]
   if (!form) return null
   const boxes = {}
-  for (const [tag] of form.matchAll(/<input\b[^>]*>/g)) boxes[tag.match(/ name="([^"]*)"/)[1]] = plain(tag.match(/ value="([^"]*)"/)?.[1] ?? '')
+  for (const [tag] of form.matchAll(/<input\b[^>]*>/g)) {
+    const [name, value] = [/ name="([^"]*)"/, / value="([^"]*)"/].map(r => plain(tag.match(r)?.[1] ?? ''))
+    if (!/ type="checkbox"/.test(tag)) boxes[name] = value
+    else boxes[name] = [...boxes[name] || [], ...(/ checked/.test(tag) ? [value] : [])]
+  }
   for (const [, name, words] of form.matchAll(/<textarea\b[^>]* name="([^"]*)"[^>]*>([\s\S]*?)<\/textarea>/g)) boxes[name] = plain(words)
   for (const [, name, inside] of form.matchAll(/<select\b[^>]* name="([^"]*)"[^>]*>([\s\S]*?)<\/select>/g)) {
     const options = [...inside.matchAll(/<option value="([^"]*)"( selected)?>/g)]
@@ -40,7 +49,7 @@ export async function sendForm(site, to, boxes, headers = {}) {
   const res = await site.get(to, {
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded', 'sec-fetch-site': 'same-origin', ...headers },
-    body: new URLSearchParams(boxes).toString(),
+    body: new URLSearchParams(Object.entries(boxes).flatMap(([name, value]) => [value].flat().map(v => [name, v]))).toString(),
   })
   return { res, status: res.status, page: await res.text() }
 }
