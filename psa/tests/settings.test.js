@@ -8,10 +8,10 @@ import { fileURLToPath } from 'node:url'
 import { readSettings } from '../server/settings.js'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const FULL = { NODE_ENV: 'production', PORT: '8080', SITE_ORIGIN: 'https://example.org/', DATABASE_URL: 'postgres://localhost/x', SESSION_SECRET: 'a long random value', PREVIEW_PASSWORD: ' an invented password ' }
+const FULL = { NODE_ENV: 'production', PORT: '8080', SITE_ORIGIN: 'https://example.org/', DATABASE_URL: 'postgres://localhost/x', SESSION_SECRET: 'a long random value', PREVIEW_PASSWORD: ' an invented password ', RESEND_API_KEY: ' re_invented ', MAIL_FROM: 'PSA sport <sport@example.org>', FORMS_TO: 'one@example.org, two@example.org' }
 
 test('settings are read, and tidied where a slip is easy', () => {
-  assert.deepEqual(readSettings(FULL), { production: true, port: 8080, origin: 'https://example.org', databaseUrl: 'postgres://localhost/x', previewPassword: 'an invented password', secret: 'a long random value', problems: [] })
+  assert.deepEqual(readSettings(FULL), { production: true, port: 8080, origin: 'https://example.org', databaseUrl: 'postgres://localhost/x', previewPassword: 'an invented password', secret: 'a long random value', mailKey: 're_invented', mailFrom: 'PSA sport <sport@example.org>', formsTo: ['one@example.org', 'two@example.org'], problems: [] })
 })
 
 test('on Railway the site is as strict as it should be, even if a setting was forgotten', () => {
@@ -34,10 +34,26 @@ test('an empty password is no password, and a short one is remarked on', () => {
   assert.match(readSettings({ ...FULL, PREVIEW_PASSWORD: 'short' }).problems.join(), /PREVIEW_PASSWORD is short/)
 })
 
+test('the site\'s email needs all three of its settings, and says which are not there', () => {
+  const about = (env) => readSettings({ ...FULL, ...env }).problems.join('\n')
+  assert.equal(about({}), '')
+  assert.match(about({ RESEND_API_KEY: '' }), /^The site has no email yet, so its forms are not shown\. Still to be set: RESEND_API_KEY\.$/)
+  assert.match(about({ RESEND_API_KEY: undefined, MAIL_FROM: ' ', FORMS_TO: undefined }), /Still to be set: RESEND_API_KEY, MAIL_FROM, FORMS_TO\.$/)
+  assert.equal(readSettings({ ...FULL, MAIL_FROM: 'sport@example.org' }).mailFrom, 'sport@example.org')
+  for (const slip of ['sport', 'PSA sport sport@example.org', 'PSA <sport@example>', '<a@example.org> <b@example.org>']) {
+    const read = readSettings({ ...FULL, MAIL_FROM: slip })
+    assert.equal(read.mailFrom, null, slip)
+    assert.match(read.problems.join(), /MAIL_FROM is not an email address.*Still to be set: MAIL_FROM\./, slip)
+  }
+  const one = readSettings({ ...FULL, FORMS_TO: 'one@example.org, two' })
+  assert.deepEqual(one.formsTo, ['one@example.org'])
+  assert.match(one.problems.join(), /FORMS_TO has something in it that is not an email address/)
+})
+
 test('a problem is said by the setting\'s name and never with its value', () => {
-  const said = readSettings({ NODE_ENV: 'production', SITE_ORIGIN: 'a wrong value', PREVIEW_PASSWORD: 'tiny' }).problems.join('\n')
-  for (const name of ['SITE_ORIGIN', 'DATABASE_URL', 'SESSION_SECRET', 'PREVIEW_PASSWORD']) assert.ok(said.includes(name), name)
-  assert.doesNotMatch(said, /a wrong value|tiny/)
+  const said = readSettings({ NODE_ENV: 'production', SITE_ORIGIN: 'a wrong value', PREVIEW_PASSWORD: 'tiny', MAIL_FROM: 'a wrong sender', FORMS_TO: 'a wrong inbox' }).problems.join('\n')
+  for (const name of ['SITE_ORIGIN', 'DATABASE_URL', 'SESSION_SECRET', 'PREVIEW_PASSWORD', 'RESEND_API_KEY', 'MAIL_FROM', 'FORMS_TO']) assert.ok(said.includes(name), name)
+  assert.doesNotMatch(said, /a wrong|tiny/)
 })
 
 test('every setting the site reads is in .env.example, by name and with no value', () => {

@@ -6,15 +6,15 @@ This file is in a public repository. Names, inboxes and the reasons behind some 
 
 ## Where it stands
 
-**Phase 1 is built, and the first part of phase 2** (23 December 2026): the service, its database, the lock, the design, the header and footer, and nine pages. They are Home, About, Privacy, Our Sporting Story, Honours and awards, PSA support for sport, Future projects, Old Wymondhamians and News, where each story can have a page of its own. **It is not on Railway yet.** Its service cannot be made until the arcade has come off `railway.toml`, which Railway stops reading on 1 January 2027. That is done in Railway's settings, by John, before the file is deleted: see "Railway, in this order" below.
+**Phase 1 is built, and the first two parts of phase 2** (23 December 2026): the service, its database, the lock, the design, the header and footer, nine pages, and the forms with their email. The pages are Home, About, Privacy, Our Sporting Story, Honours and awards, PSA support for sport, Future projects, Old Wymondhamians and News, where each story can have a page of its own. The forms are the contact form on About and the one to stay in touch on Old Wymondhamians. **It is not on Railway yet.** Its service cannot be made until the arcade has come off `railway.toml`, which Railway stops reading on 1 January 2027. That is done in Railway's settings, by John, before the file is deleted: see "Railway, in this order" below.
 
 | Phase | Work | State |
 | --- | --- | --- |
 | 0 | Protect the arcade | Repository side done. Railway side waiting on John |
 | 1 | Service, database, preview lock, design system, header and footer, Home, About, Privacy | Built and merged (pull request 23). Waiting for its service on Railway |
-| 2 | All other pages, page switches and seed data | Under way. Done: every list in the database and what it starts with, and six pages. Next: Events, Give monthly, Double your support, Business supporters, Become a member and Pave the Pavilion. The three hidden pages wait for John (see the end) |
+| 2 | All other pages, page switches and seed data | Under way. Done: every list in the database and what it starts with, six pages, and the forms. Next: a pass over the look of the whole site (see decision 8), then Events, Give monthly, Double your support, Business supporters, Become a member and Pave the Pavilion. The three hidden pages wait for John (see the end) |
 | 3 | Admin: signing in, roles, every list, photographs, the awards import, the log | |
-| 4 | Forms, giving links and counts, Instagram, film | |
+| 4 | Forms, giving links and counts, Instagram, film | The forms and the giving links are done, early, because pages of phase 2 end in a form. Instagram and film are left |
 | 5 | Blender models, the 3D story, the terrace, motion | |
 | 6 | Launch check | |
 
@@ -29,6 +29,7 @@ All on 23 December 2026, in his brief.
 5. The PE Department's Instagram feed, through Behold.
 6. The arcade's 3D story reused in the College purple with no snow, and Blender models from the outset, including a 3D terrace for Pave the Pavilion.
 7. The session building it may merge its own pull requests once the checks are green.
+8. It should look really special and premium. (In his own words, while phase 2 was under way, having seen the first pages.) The agreed design sets the words, the order and the colours, and the finish is to go beyond it.
 
 ## Railway, in this order
 
@@ -54,6 +55,11 @@ All on 23 December 2026, in his brief.
 - **The lock** (`server/preview.js`). One cookie, the same for everyone, for 30 days. Changing the password shuts everyone out again. Ten tries in ten minutes for one connection, two hundred for everyone.
 - **Pages are sent squeezed** by the service itself (`server/small.js`), because Railway does not do it.
 - **Giving.** `/give` and `/give/<fund>` count the tap and send the visitor to JustGiving, which is not told where they came from.
+- **The forms** (`server/forms.js`, `server/render/form.js`) are written down once each: what they ask, how long each answer may be, and what to say when something is missing. A form is sent to its own page's address and answered with the same page, so it works with no script. Whatever happens, the visitor is told in plain words, and unless it was sent everything they typed is still there.
+    - **Sent once.** Someone who presses twice, refreshes, or goes back and presses again sends one email. If Resend takes an email and its answer is lost, trying again does not send a second.
+    - **Turned away:** anything from another site; anything sent within three seconds of the form being drawn; anything with something in a box that people cannot see; more than twenty in ten minutes or sixty in a day from one connection, or a hundred in an hour from everyone. A slip in a form is never counted. Someone turned away by mistake is told to press again, and it goes.
+    - **No cookie.** Each form carries a stamp, signed by the site, which says when it was drawn.
+- **The email** (`server/mail.js`) goes through Resend. Until its three settings are there, no form is shown, the pages lead to the College website instead, and the service names the missing settings as it starts. Resend keeps a copy of an email for 30 days, in the United States, and the privacy page says so.
 
 **The look** (`client/site.css`). Colours are set once at the top and a test refuses one written anywhere else. While the fonts load, one the phone already has is shown at the same width, so nothing jumps. The pages can be printed.
 
@@ -61,7 +67,7 @@ All on 23 December 2026, in his brief.
 
 **Measured on 23 December 2026:** the home page is 157 KB on a phone (the budget is 250 before 3D and photographs). Lighthouse on a phone: 100 for performance and 100 for accessibility on every page so far.
 
-**What differs from the design, and why.** The top of the home page has no picture: the design shows the old appeal poster, which is not to be used, and the 3D story takes its place in phase 5. The space for a film or photograph under "Sport is not an extra here" is closed up until there is one. The Instagram pictures come with phase 4. On About, the committee is left out until there are names to show, and the contact form comes with the site's email in phase 4: until then the page links to the PSA on the College website. The privacy page says exactly what the site does today, and grows with it.
+**What differs from the design, and why.** The top of the home page has no picture: the design shows the old appeal poster, which is not to be used, and the 3D story takes its place in phase 5. The space for a film or photograph under "Sport is not an extra here" is closed up until there is one. The Instagram pictures come with phase 4. On About, the committee is left out until there are names to show. The privacy page says exactly what the site does today, and grows with it.
 
 On the pages of phase 2, as they are at first:
 
@@ -69,7 +75,7 @@ On the pages of phase 2, as they are at first:
 - **Honours and awards** shows each sport's success and teams. The tables of winners appear once John loads the awards file in the admin.
 - **Future projects** names no supplier. Its opening line is worked out from the entries, so it says "already funded" and not "already bought".
 - **News** leaves out the draw. Its stories hold no sums, so that a figure changed in the admin cannot disagree with one typed in a story. The story about the pavilion waits for the pavilion's page.
-- **Old Wymondhamians** leads to the College website where its form will be, until the forms are built.
+- **Old Wymondhamians** says under its form that what is sent is used only to reply, "and to send alumni news if you ask for it", because the form offers that news.
 
 ## Found while reading the brief against the design
 
@@ -97,6 +103,7 @@ John sent two photographs of the cricket pavilion on 23 December 2026, with no o
 ## Waiting on John
 
 - The Railway steps above.
+- **The site's email,** which can be done at any time after the service exists. In Resend: verify a domain (a part of one John already runs in Cloudflare will do until the PSA has its own, and Resend adds the records to Cloudflare by itself when asked), then make a key that may only send. In Railway: `RESEND_API_KEY`, `MAIL_FROM` (an address at that domain) and `FORMS_TO` (the PSA's inbox). A free Resend account sends 100 emails a day.
 - Which photograph shows the pavilion as it stands today, and whether both may be shown on the site.
 - Whether the repository should be made private before the hidden pages' words are committed. It is public today, so their words could be read by anyone from the day they are pushed, whatever the site itself shows.
 - Whether the arcade's own appeal, which still names the box goals among the things being raised for, should be brought up to date.

@@ -3,6 +3,7 @@
 
 import { createApp } from './app.js'
 import { createDb } from './db.js'
+import { createMail } from './mail.js'
 import { readSettings } from './settings.js'
 
 const settings = readSettings()
@@ -16,6 +17,8 @@ const app = createApp({
   production: settings.production,
   previewPassword: settings.previewPassword,
   secret: settings.secret,
+  mail: createMail({ key: settings.mailKey, from: settings.mailFrom }),
+  formsTo: settings.formsTo,
 })
 const server = app.listen(settings.port, () => {
   console.log(`The PSA's sport website is listening on port ${settings.port}, at ${settings.origin}`)

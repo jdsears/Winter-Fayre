@@ -39,16 +39,19 @@ Node 22, Express, pages drawn on the server, Vite for the page script, three.js 
 server/       index.js starts it, app.js has the routes, pages.js the list of pages, content.js reads the
               database (a few seconds' copy, and the last good one if it goes away), texts.js the passages
               an admin may change, words.js and typeset.js what an editor typed made into a page,
-              figures.js the money, days.js the dates, awards.js the winners in tables, migrate.js,
+              figures.js the money, days.js the dates, awards.js the winners in tables, forms.js what the
+              forms ask and what becomes of what is sent, mail.js the site's email, migrate.js,
               seed.js and starting.js the database and what it starts with, preview.js the lock,
               security.js the browser rules and limits, counts.js the anonymous totals, assets.js and
-              small.js the files and how they are sent, render/ the pages (parts.js has what they share)
+              small.js the files and how they are sent, render/ the pages (parts.js has what they share,
+              form.js draws a form)
 client/       site.css and main.js: the menu, the figure that counts up, headings and cards that rise;
               fonts/ with their licences
 migrations/   the database, one numbered file at a time
 assets/brand/ the logo and shield
 tests/        node:test against a real Postgres, and a word search of the whole repository;
-              support/invented.js fills every list with invented entries, for the tests and the check
+              support/invented.js fills every list with invented entries, for the tests and the check;
+              support/forms.js has a stand-in for the email: no test or check ever sends one
 tools/        check.mjs (npm run check), migrate.js, names.mjs (see above)
 ```
 
@@ -132,9 +135,10 @@ At `/admin`, `noindex` and never cached. The people using it are volunteers on p
 ## Forms and email
 
 - Each form sends one plain email to `FORMS_TO` through Resend, with the visitor's address as the reply address and the form's name in the subject.
+- A form is an entry in `FORMS` (`server/forms.js`) and a `formBand` on its page. Nothing else is needed for it to be sent, limited, checked and tested. While the site has no email there is no form, and the page must read well without one.
 - **Nothing from a form is written to the database or the logs.** If the email cannot be sent, the page says so, keeps what was typed and offers another try. Never show a thank you for a message that was not sent.
 - A hidden trap field, a minimum time, rate limits, length limits and a cross-site token. No outside captcha.
-- Under each form: "We use this only to reply to you", with a link to the privacy page.
+- Under each form: "We use this only to reply to you", with a link to the privacy page. If a form is for more than that, it says what (`use`).
 
 ## Giving
 

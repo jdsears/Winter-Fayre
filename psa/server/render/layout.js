@@ -7,6 +7,8 @@
 //   origin    the site's full address
 //   locked    whether it is still behind the preview password
 //   page      the page being drawn (server/pages.js), or null
+//   form      the form on it as it stands (server/forms.js), or null
+//   forms     whether the site has any forms
 
 import { html, raw } from '../html.js'
 import { typeset } from '../typeset.js'
@@ -27,10 +29,13 @@ function head({ view, title, description }) {
   const { assets, origin, page } = view
   const { built, brand } = assets
   const address = `${origin}${page ? page.path : '/'}`
+  // Someone listening to the page hears its title first, so that is where
+  // they learn what became of a form they sent.
+  const became = view.form?.said ? (view.form.said === 'sent' ? 'Sent: ' : 'Not sent: ') : ''
   return html`<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${title}</title>
+<title>${became}${title}</title>
 ${description ? html`<meta name="description" content="${description}">` : ''}
 ${page ? html`<link rel="canonical" href="${address}">
 <meta property="og:type" content="website">

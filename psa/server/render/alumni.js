@@ -1,9 +1,10 @@
-// Old Wymondhamians: the ambassadors the PSA is looking for, and the
-// College's sporting alumni. The form comes with the site's email.
+// Old Wymondhamians: the ambassadors the PSA is looking for, the College's
+// sporting alumni, and a form to stay in touch.
 
 import { html } from '../html.js'
 import { writer } from '../words.js'
 import { COLLEGE_PSA_PAGE } from '../site.js'
+import { formBand } from './form.js'
 import { document, titled } from './layout.js'
 import { pageTop, bandHead } from './parts.js'
 
@@ -69,14 +70,12 @@ export function renderAlumni(view) {
   </div>
 </section>
 ${alumni(view)}
-<section class="band band-deep" aria-labelledby="involved">
-  <div class="wrap halves">
-    <h2 class="rise" id="involved">Stay involved</h2>
-    <div class="column">
-      <p class="soft">Tell us when you were at the College and how you would like to help. A memory or a photograph is just as welcome.</p>
-      <p><a class="more more-gold" href="${COLLEGE_PSA_PAGE}">The PSA on the College website</a></p>
-    </div>
-  </div>
-</section>`,
+${formBand(view, {
+      title: 'Stay involved',
+      words: html`<p class="soft">Tell us when you were at the College and how you would like to help. We will send alumni news and the date of the next sport reunion.</p>
+      <p class="saying">Share a memory or a photograph and it could feature on Our Sporting Story.</p>`,
+      without: html`<p class="soft">Tell us when you were at the College and how you would like to help. A memory or a photograph is just as welcome.</p>
+      <p><a class="more more-gold" href="${COLLEGE_PSA_PAGE}">The PSA on the College website</a></p>`,
+    })}`,
   })
 }

@@ -80,24 +80,41 @@ export function connectionOf(req, { behind = false } = {}) {
 }
 
 // How many tries someone may have in a while, by a key that is kept in
-// memory only and never written down.
+// memory only, never written down, and forgotten when the while is over.
 export function createLimit({ tries, within, most = 20000, now = () => Date.now() }) {
+  // The oldest first.
   const seen = new Map()
+  let due = null
+  function forget() {
+    clearTimeout(due)
+    due = null
+    const t = now()
+    for (const [key, { from }] of seen) {
+      if (t - from < within) {
+        due = setTimeout(forget, from + within - t).unref()
+        return
+      }
+      seen.delete(key)
+    }
+  }
   return {
     // True while there is a try left, and uses it.
     take(key) {
       const t = now()
       const entry = seen.get(key)
       if (!entry || t - entry.from >= within) {
+        seen.delete(key)
         // A flood of new keys must not fill the memory.
-        if (seen.size >= most) for (const [k, e] of seen) if (t - e.from >= within) seen.delete(k)
+        if (seen.size >= most) forget()
         if (seen.size >= most) return false
         seen.set(key, { from: t, used: 1 })
+        if (!due) forget()
         return true
       }
       entry.used += 1
       return entry.used <= tries
     },
     clear(key) { seen.delete(key) },
+    get size() { return seen.size },
   }
 }
