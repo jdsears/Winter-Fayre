@@ -30,16 +30,76 @@ const EMAIL = { id: 'email', kind: 'email', label: 'Email', fills: 'email', most
 //   name      what the PSA sees in the email's subject
 //   at        the part of its page that it is in
 //   fields    what it asks (below)
+//   heads     the field that the email's subject ends with, if it is not
+//             the sender's name
 //   button    what its button says
 //   thanks    what a visitor is told once it has gone
 //   use       what is done with it, if it is more than replying
 // Each field:
-//   kind      line (the usual), email, words (several lines) or choice
-//   options   what there is to choose from
+//   kind      line (the usual), email, words (several lines), choice (one
+//             of a list) or ticks (as many of a list as someone likes)
+//   options   the list: or what makes it, from the site as it is now
 //   fills     what a phone may fill in by itself, in a browser's words
+//   keys      which keys a phone puts up for it, if not the usual ones
 //   most      how many letters it may have
 //   ask       what to say when it is empty. Without one it may be.
 export const FORMS = {
+  events: {
+    name: 'Volunteering',
+    at: 'volunteer',
+    fields: [
+      NAME,
+      EMAIL,
+      { id: 'help', kind: 'ticks', label: 'I could help with', options: ['Saturday refreshments', 'Sports Day', 'PSA events and the shop', 'Photography and stories', 'Introductions to businesses and sponsors'] },
+    ],
+    button: 'Count me in',
+    thanks: 'Your offer is on its way to the PSA, and a committee member will be in touch.',
+  },
+  member: {
+    name: 'Supporter subscriptions',
+    at: 'interest',
+    fields: [
+      { ...NAME, label: 'Full name' },
+      EMAIL,
+      { id: 'subscription', kind: 'choice', label: 'The subscription for me', options: ['Individual', 'Family', 'Alumni', 'Supporter'] },
+      { id: 'connection', kind: 'choice', label: 'My connection to the College', options: ['Current parent or carer', 'Staff', 'Old Wymondhamian', 'Former parent', 'Local business or friend'] },
+    ],
+    button: 'Register my interest',
+    thanks: 'Your message is on its way to the PSA, which will write to you when subscriptions open.',
+    use: 'We use this only to write to you about subscriptions.',
+  },
+  business: {
+    name: 'Business supporters',
+    at: 'your-gift',
+    fields: [
+      { id: 'business', label: 'Business name', fills: 'organization', most: 160, ask: 'Please give the name of your business.' },
+      { id: 'web', label: 'Website address for your listing', fills: 'url', keys: 'url', most: 300 },
+      { ...NAME, label: 'Contact name' },
+      EMAIL,
+      {
+        id: 'towards',
+        kind: 'choice',
+        label: 'Your gift is for',
+        options: ({ raising, wish, text, to }) => [...new Set(['Sport as a whole', ...raising.map(p => p.name), wish.length && text('wish.name'), to('pavilion') && 'Pave the Pavilion'].filter(Boolean))],
+      },
+    ],
+    heads: 'business',
+    button: 'Send',
+    thanks: 'Your message is on its way to the PSA, and someone will reply about your listing.',
+    use: 'We use this only to reply to you, and for your listing on this site.',
+  },
+  pavilion: {
+    name: 'Pave the Pavilion',
+    at: 'interest',
+    fields: [
+      NAME,
+      EMAIL,
+      { id: 'slab', kind: 'choice', label: 'My slab would be for', options: ['My family', 'A player, past or present', 'A team or a House', 'Old Wymondhamians', 'A business', 'I have not decided'] },
+    ],
+    button: 'Tell me when it opens',
+    thanks: 'Your message is on its way to the PSA, which will write to you when there are slabs to buy.',
+    use: 'We use this only to write to you about Pave the Pavilion.',
+  },
   alumni: {
     name: 'Old Wymondhamians',
     at: 'involved',
@@ -66,6 +126,9 @@ export const FORMS = {
   },
 }
 
+// A page's form, with whatever there is to choose from as the site is now.
+export const formOf = (page, content) => ({ ...FORMS[page], fields: FORMS[page].fields.map(f => (typeof f.options === 'function' ? { ...f, options: f.options(content) } : f)) })
+
 // The box that only a machine would find.
 export const TRAP = 'leave_empty'
 
@@ -81,6 +144,7 @@ function tidy(value, kind) {
 const EMAIL_LIKE = /^[\w!#$%&'*+/=?^`{|}~-]+(?:\.[\w!#$%&'*+/=?^`{|}~-]+)*@(?:[a-z\d](?:[a-z\d-]{0,61}[a-z\d])?\.)+[a-z][a-z\d-]{0,61}[a-z\d]$/i
 
 function wrongWith(f, value) {
+  if (f.kind === 'ticks') return null
   if (f.kind === 'choice') return f.options.includes(value) ? null : 'Please choose one of these.'
   if (!value) return f.ask || null
   if (value.length > f.most) return `Please keep this to ${f.most.toLocaleString('en-GB')} letters or fewer.`
@@ -88,12 +152,14 @@ function wrongWith(f, value) {
   return null
 }
 
-// What someone typed, tidied, and what is wrong with it by field.
+// What someone typed, tidied, and what is wrong with it by field. Of what
+// is ticked, only what there was to tick is read.
 export function readForm(form, body) {
   const values = {}
   const errors = {}
   for (const f of form.fields) {
-    values[f.id] = tidy(body?.[f.id], f.kind)
+    const given = body?.[f.id]
+    values[f.id] = f.kind === 'ticks' ? f.options.filter(o => [given].flat().includes(o)) : tidy(given, f.kind)
     const wrong = wrongWith(f, values[f.id])
     if (wrong) errors[f.id] = wrong
   }
@@ -105,11 +171,12 @@ export function readForm(form, body) {
 // for Resend to see that it has had it already.
 export function emailOf(form, values, address) {
   const said = form.fields.map((f) => {
+    if (f.kind === 'ticks') return `${f.label}: ${values[f.id].join(', ') || 'Nothing ticked'}`
     const value = values[f.id] || 'Nothing typed'
     return f.kind === 'words' ? `\n${f.label}:\n${value}` : `${f.label}: ${value}`
   })
   return {
-    subject: `${form.name}: ${values.name}`,
+    subject: `${form.name}: ${values[form.heads || 'name']}`,
     text: `${form.name}, from the PSA's sport website\n\n${said.join('\n')}\n\nSent from ${address}\nReply to this email and it goes to the address above.\n`,
   }
 }
@@ -152,8 +219,8 @@ export function createForms({ mail, to, secret, origin, behind = false, now = ()
   }
 
   return {
-    // A form as a page first draws it.
-    fresh: (page) => ({ ...FORMS[page], stamp: stamp(page), said: null, values: {}, errors: {} }),
+    // A form as a page first draws it. content is the site as it is now.
+    fresh: (page, content) => ({ ...formOf(page, content), stamp: stamp(page), said: null, values: {}, errors: {} }),
 
     // Takes what was sent, and gives back the form as the page should now
     // draw it. said is:
@@ -163,9 +230,9 @@ export function createForms({ mail, to, secret, origin, behind = false, now = ()
     //   wait        too many have come
     //   failed      the email could not be sent
     //   elsewhere   it did not come from this site, so nothing of it is kept
-    async take(page, req) {
-      const form = FORMS[page]
-      if (!fromHere(req)) return { ...this.fresh(page), said: 'elsewhere' }
+    async take(page, req, content) {
+      const form = formOf(page, content)
+      if (!fromHere(req)) return { ...this.fresh(page, content), said: 'elsewhere' }
 
       const { values, errors } = readForm(form, req.body)
       const given = req.body?.stamp

@@ -13,21 +13,27 @@
 //   (a link inside a sentence aside);
 //   no words under 14 pixels, and none of the page's own under 16;
 //   words stand out from what is really behind them, measured from the
-//   picture the browser draws: 4.5 to 1, or 3 to 1 for large ones;
+//   picture the browser draws: 4.5 to 1, or 3 to 1 for large ones, and
+//   gold leaf by the darkest gold in it;
+//   every picture arrives, in its own shape;
 //   nothing is asked of any other site, nothing fails to load, and the
 //   browser has nothing to complain of.
 //
 // Then: the menu, by finger and by keyboard; each form, with a slip in it,
-// when the email will not go, and sent; the same words with no script;
+// when the email will not go, and sent; the calculators, whatever is
+// typed in them, and the slabs; the same words with no script;
 // nothing moving where movement is not wanted, and everything on show once
-// it has moved; nothing jumping as the page loads; and how much a phone
-// has to fetch.
+// it has moved; one page fading into the next; nothing jumping as the page
+// loads; and how much a phone has to fetch.
 //
 // It starts the site itself, on a corner of the database in
 // TEST_DATABASE_URL, and takes the corner away afterwards. Run it after
 // a build (npm run check does both). Pictures go to CHECK_SCREENSHOTS
-// (./screenshots, which git ignores). It uses the Playwright installed on
-// the machine, which is not one of the site's dependencies.
+// (./screenshots, which git ignores). CHECK_ONLY names a few parts to run
+// while something is being put right (pages, first, menu, forms, used,
+// script, moving, loading, fading, lock): a push needs them all. It uses
+// the Playwright installed on the machine, which is not one of the site's
+// dependencies.
 
 import { createRequire } from 'node:module'
 import { once } from 'node:events'
@@ -48,8 +54,10 @@ const SHOTS = path.resolve(process.env.CHECK_SCREENSHOTS || path.join(ROOT, 'scr
 const DATABASE = process.env.TEST_DATABASE_URL || 'postgres://psa:psa@127.0.0.1:5432/psa_test'
 const WIDTHS = { 320: 568, 360: 740, 375: 667, 390: 844, 512: 700, 720: 560, 768: 1024, 1024: 768, 1440: 900 }
 const PASSWORD = 'an invented password'
-// A phone's first load, in bytes, before any photograph or 3D.
+// A phone's first load, in bytes, before any photograph or 3D, and what
+// the pictures on and near the first screen may add to it.
 const MOST_BYTES = 250 * 1024
+const MOST_PICTURES = 400 * 1024
 const AT_ONCE = Number(process.env.CHECK_AT_ONCE) || 4
 
 const problems = []
@@ -94,7 +102,7 @@ const locked = await start({ db: fresh, previewPassword: PASSWORD })
 const listed = PAGES.filter(p => RENDER.has(p.key) && p.starts).map(p => ({ name: p.key, path: p.path }))
 const pages = [...listed.map(p => ({ ...p, base: open })), { name: 'news-story', path: `/news/${STORY.slug}`, base: open }]
 const everywhere = [...pages, { name: 'not-found', path: '/nothing-here', base: open, status: 404 }, { name: 'lock', path: '/', base: locked, status: 403 }]
-const atFirst = ['story', 'awards', 'projects', 'news', 'alumni', 'about'].map(key => ({ ...listed.find(p => p.name === key), name: `${key}-at-first`, base: asSetUp }))
+const atFirst = ['story', 'awards', 'projects', 'news', 'alumni', 'about', 'events', 'business', 'pavilion'].map(key => ({ ...listed.find(p => p.name === key), name: `${key}-at-first`, base: asSetUp }))
 
 const browser = await chromium.launch()
 
@@ -107,7 +115,10 @@ async function visit(where, { base, path: to, status = 200 }, options, work, ans
   const page = await context.newPage()
   page.on('pageerror', e => problem(where, `the script failed: ${e.message}`))
   page.on('console', m => { if (['error', 'warning'].includes(m.type()) && !meant.test(m.text())) problem(where, `the browser complained: ${m.text()}`) })
-  page.on('requestfailed', r => problem(where, `did not load: ${r.url()}`))
+  // Taking a picture of a whole page makes the window tiny for an instant,
+  // and the browser may ask for a phone's picture and then think better of
+  // it. One that is wanted and does not come is found in look().
+  page.on('requestfailed', r => { if (r.failure()?.errorText !== 'net::ERR_ABORTED' || !new URL(r.url()).pathname.startsWith('/pictures/')) problem(where, `did not load: ${r.url()}`) })
   page.on('request', r => { if (!r.url().startsWith(base) && !r.url().startsWith('data:')) problem(where, `asked another site: ${r.url()}`) })
   try {
     const res = await page.goto(base + to, { waitUntil: 'load' })
@@ -149,14 +160,18 @@ function look(within = 'body') {
     const size = parseFloat(style.fontSize)
     // How tall the letters are: capitals leave the foot of their line empty.
     const tall = style.textTransform === 'uppercase' ? size * 0.8 : size
-    runs.push({ el, node: n, words: n.data.replace(/\s+/g, ' ').trim().slice(0, 40), boxes, size, tall, bold: Number(style.fontWeight) >= 700, colour: style.color })
+    // Gold leaf is several golds, and is as clear as the darkest of them. A
+    // shadow of its own would be drawn over it and dull it.
+    if (style.backgroundClip === 'text' && style.textShadow !== 'none') found.push(`a shadow drawn over gold leaf: "${n.data.trim().slice(0, 40)}"`)
+    const colours = style.backgroundClip === 'text' ? style.backgroundImage.match(/rgba?\([^)]*\)/g) : [style.color]
+    runs.push({ el, node: n, words: n.data.replace(/\s+/g, ' ').trim().slice(0, 40), boxes, size, tall, bold: Number(style.fontWeight) >= 700, colours })
     if (size < 14) found.push(`words of ${size}px: "${n.data.trim().slice(0, 40)}"`)
     if (size < 16 && el.closest('main p:not(.badge, .place), main dd, main td, main th, main input, main label, main a.btn, .small')) found.push(`the page's own words are ${size}px: "${n.data.trim().slice(0, 40)}"`)
   }
   for (const r of runs) for (const b of r.boxes) if (b.left < -0.5 || b.right > wide + 0.5) { found.push(`cut off at the side: "${r.words}"`); break }
   // Words that spill out of the box that should hold them.
   for (const r of runs) {
-    const box = r.el.closest('.btn, .badge, .card, .deep-card, .way, .sum, .sum-box, .total-box, .total-panel, .appeal-card, .date-box, .spirit > div, .form, .home, li, td, th, .field')
+    const box = r.el.closest('.btn, .badge, .card, .case, .feature, .slab, .sum-box, .box, .tile, .total-panel, .letter-paper, .form, .home, li, td, th, .field, .amount, .preset, .money, .calc-sum, .calc-total, .slab-said')
     if (!box) continue
     const b = box.getBoundingClientRect()
     if (r.boxes.some(x => x.left < b.left + scrollX - 1 || x.right > b.right + scrollX + 1 || x.top < b.top + scrollY - 1 || x.bottom > b.bottom + scrollY + 1)) found.push(`spills out of ${say(box)}: "${r.words}"`)
@@ -172,15 +187,25 @@ function look(within = 'body') {
     if (run && !(run.boxes[0].left - edge >= 6)) found.push(`${before.content} runs into "${run.words}"`)
   }
 
+  // Pictures: each has come, and none is squeezed or stretched.
+  for (const img of part.querySelectorAll('img')) {
+    if (!shown(img)) continue
+    const { width, height } = img.getBoundingClientRect()
+    if (!img.complete || !img.naturalWidth) found.push(`a picture that did not come: ${img.currentSrc || img.src}`)
+    else if (getComputedStyle(img).objectFit !== 'cover' && Math.abs(width / height / (img.naturalWidth / img.naturalHeight) - 1) > 0.02) found.push(`a picture out of shape, ${Math.round(width)} by ${Math.round(height)}: ${img.currentSrc}`)
+  }
+
   // A phone zooms in on a box with smaller letters than this.
+  const isTick = (el) => el.matches('[type=checkbox], [type=radio]')
   for (const el of part.querySelectorAll('input:not([type=hidden]), select, textarea')) {
-    if (!shown(el)) continue
-    if (parseFloat(getComputedStyle(el).fontSize) < 16) found.push(`a box with letters of ${getComputedStyle(el).fontSize}: ${say(el)}`)
+    if (!shown(isTick(el) && el.labels[0] || el)) continue
+    if (!isTick(el) && parseFloat(getComputedStyle(el).fontSize) < 16) found.push(`a box with letters of ${getComputedStyle(el).fontSize}: ${say(el)}`)
     if (!el.labels.length) found.push(`a box with no label: ${say(el)}`)
   }
 
-  // Things to tap.
-  const targets = [...part.querySelectorAll('a[href], button, input:not([type=hidden]), select, textarea, summary, [role=button]')].filter(shown).map((el) => {
+  // Things to tap. A box to tick is as large as its label, all of which
+  // can be pressed.
+  const targets = [...part.querySelectorAll('a[href], button, input:not([type=hidden]), select, textarea, summary, [role=button]')].map(el => (isTick(el) && el.labels[0]) || el).filter(shown).map((el) => {
     const r = el.getBoundingClientRect()
     // A link in the run of a sentence is as tall as its line, and may be.
     const inSentence = el.tagName === 'A' && getComputedStyle(el).display === 'inline' && el.closest('p') && el.closest('p').textContent.trim() !== el.textContent.trim()
@@ -210,7 +235,7 @@ function look(within = 'body') {
   }
 
   // For measuring how words stand out: where each is, and its colour.
-  return { found, runs: runs.map(({ words, boxes, size, bold, colour }) => ({ words, boxes, large: size >= 24 || (bold && size >= 18.66), colour })), high: document.documentElement.scrollHeight }
+  return { found, runs: runs.map(({ words, boxes, size, bold, colours }) => ({ words, boxes, large: size >= 24 || (bold && size >= 18.66), colours })), high: document.documentElement.scrollHeight }
 }
 
 // How well words stand out from what is really behind them. The page is
@@ -219,7 +244,13 @@ function look(within = 'body') {
 // is the colour behind nine tenths of it.
 const measurer = await (await browser.newContext()).newPage()
 async function standOut(where, page, runs) {
-  await page.evaluate(() => { for (const el of document.querySelectorAll('main *, header *, footer *')) if (!(el instanceof SVGElement)) el.style.setProperty('-webkit-text-fill-color', 'transparent', 'important') })
+  await page.evaluate(() => {
+    for (const el of document.querySelectorAll('main *, header *, footer *')) {
+      if (el instanceof SVGElement) continue
+      if (getComputedStyle(el).backgroundClip === 'text') el.style.setProperty('background-image', 'none', 'important')
+      el.style.setProperty('-webkit-text-fill-color', 'transparent', 'important')
+    }
+  })
   const picture = (await page.screenshot({ fullPage: true, type: 'png' })).toString('base64')
   const poor = await measurer.evaluate(async ({ picture: data, runs: all }) => {
     const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob())
@@ -229,8 +260,8 @@ async function standOut(where, page, runs) {
     const part = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 }
     const light = (r, g, b) => 0.2126 * part(r) + 0.7152 * part(g) + 0.0722 * part(b)
     const out = []
-    for (const run of all) {
-      const [r, g, b, alpha = 1] = run.colour.match(/[\d.]+/g).map(Number)
+    for (const run of all) for (const colour of run.colours) {
+      const [r, g, b, alpha = 1] = colour.match(/[\d.]+/g).map(Number)
       let worst = Infinity
       for (const box of run.boxes) {
         const x = Math.max(0, Math.floor(box.left)), y = Math.max(0, Math.floor(box.top))
@@ -256,8 +287,14 @@ async function standOut(where, page, runs) {
 async function eachPage({ page: at, width }) {
   const where = `${at.name} at ${width}`
   await visit(where, at, { viewport: { width, height: WIDTHS[width] } }, async (page) => {
-    // What is folded away is looked at too.
-    await page.evaluate(() => { for (const d of document.querySelectorAll('details')) d.open = true })
+    // What is folded away is looked at too, and pictures further down are
+    // not waited for until someone gets there.
+    await page.evaluate(async () => {
+      for (const d of document.querySelectorAll('details')) d.open = true
+      const images = [...document.images]
+      for (const i of images) i.loading = 'eager'
+      await Promise.all(images.map(i => i.decode().catch(() => {})))
+    })
     const { found, runs } = await page.evaluate(look)
     for (const f of found) problem(where, f)
     await page.screenshot({ path: path.join(SHOTS, `${at.name}-${width}.png`), fullPage: true })
@@ -269,12 +306,19 @@ async function eachPage({ page: at, width }) {
 async function formOn({ page: at, width, script = true }) {
   const where = `the form on ${at.name} at ${width}${script ? '' : ' with no script'}`
   const { fields, thanks, at: part } = FORMS[at.name]
+  // A site of its own, since only so many are taken from one connection.
+  const base = await start({ db: full, mail, formsTo: ['psa@example.org'] })
+  // What is typed in one of its boxes marks each email as this one: the
+  // first that is not for a name or an address, or the name if there is none.
+  const words = fields.find(f => !['name', 'email'].includes(f.id) && [undefined, 'line', 'words'].includes(f.kind))?.id || 'name'
+  const first = fields.find(f => f.ask).id
+  const slips = fields.filter(f => f.ask && f.id !== words).length + (words === 'name')
+  const ticks = fields.find(f => f.kind === 'ticks')
   const height = WIDTHS[width]
-  await visit(where, at, { viewport: { width, height }, javaScriptEnabled: script }, async (page) => {
+  await visit(where, { ...at, base }, { viewport: { width, height }, javaScriptEnabled: script }, async (page) => {
     const opened = Date.now()
     const expect = async (what, ok) => { if (!await ok) problem(where, what) }
     const box = id => page.locator(`form.form [name="${id}"]`)
-    const words = fields.find(f => !['name', 'email'].includes(f.id) && f.kind !== 'choice').id
     const send = () => Promise.all([page.waitForNavigation({ waitUntil: 'load' }), page.locator('form.form button').click()])
     // What is said is on the screen that comes back, and is where someone
     // listening to the page starts.
@@ -294,24 +338,28 @@ async function formOn({ page: at, width, script = true }) {
 
     // The browser itself stops one with nothing in it.
     await page.locator('form.form button').click()
-    await expect('sends itself with nothing in it', page.evaluate(() => document.activeElement.name === 'name' && !document.querySelector('.form-said, .form-sent')))
+    await expect('sends itself with nothing in it', page.evaluate(id => document.activeElement.name === id && !document.querySelector('.form-said, .form-sent'), first))
 
     // One the browser lets through is looked at by the site.
     await page.evaluate(() => { document.querySelector('form.form').noValidate = true })
     await box('email').fill('ottoline')
-    await box(words).fill(`Marmalade. ${WILL_NOT_GO}`)
+    if (words !== 'name') await box(words).fill(`Marmalade. ${WILL_NOT_GO}`)
+    if (ticks) await page.getByText(ticks.options[1], { exact: true }).last().click()
     await send()
     await answered('slips', 'Not sent: ')
-    if (await page.locator('.field-wrong').count() !== 2) problem(where, 'does not name both slips')
-    await expect('loses what was typed', box(words).inputValue().then(v => v === `Marmalade. ${WILL_NOT_GO}`))
+    if (await page.locator('.field-wrong').count() !== slips) problem(where, 'does not name every slip')
+    await expect('loses what was typed', box('email').inputValue().then(v => v === 'ottoline'))
+    if (words !== 'name') await expect('loses what was typed', box(words).inputValue().then(v => v === `Marmalade. ${WILL_NOT_GO}`))
+    if (ticks) await expect('loses what was ticked', page.locator(`form.form [name="${ticks.id}"]:checked`).evaluateAll((all, one) => all.length === 1 && all[0].value === one, ticks.options[1]))
 
     // Put right, and the email will not go.
     await page.waitForTimeout(Math.max(0, 3300 - (Date.now() - opened)))
-    await box('name').fill('Ottoline Penhaligon')
+    const name = words === 'name' ? `Ottoline Penhaligon. ${WILL_NOT_GO}` : 'Ottoline Penhaligon'
+    await box('name').fill(name)
     await box('email').fill('ottoline@example.org')
     await send()
     if (/thank you/i.test(await answered('failed', 'Not sent: '))) problem(where, 'thanks someone for a message that did not go')
-    await expect('loses what was typed when the email fails', box('name').inputValue().then(v => v === 'Ottoline Penhaligon'))
+    await expect('loses what was typed when the email fails', box('name').inputValue().then(v => v === name))
 
     // Then it will. A refresh afterwards does not send it again.
     const text = `Marmalade, ${at.name} ${width} ${script}.`
@@ -325,8 +373,110 @@ async function formOn({ page: at, width, script = true }) {
   }, [422, 503])
 }
 
-// The words on a page, for comparing it with and without its script.
-const wordsShown = (page) => page.evaluate(() => [...document.querySelectorAll('main, footer')].map(e => e.innerText.replace(/\s+/g, ' ').trim()).join(' | '))
+// Someone listens to a page while it is used: from here on nothing is
+// asked of any server, this one included, but another size of a picture.
+const sendsNothing = (where, page) => page.on('request', r => { if (!/^\/pictures\/[a-z0-9.-]+$/.test(new URL(r.url()).pathname) || new URL(r.url()).search) problem(where, `sent something: ${r.url()}`) })
+
+// The two calculators, with sums no one would type and some they would.
+async function monthly(width) {
+  const where = `the monthly calculator at ${width}`
+  await visit(where, pages.find(p => p.name === 'monthly'), { viewport: { width, height: WIDTHS[width] }, hasTouch: width < 700 }, async (page) => {
+    sendsNothing(where, page)
+    const says = async (when, ...sums) => {
+      const [each, year, enter] = await page.evaluate(() => ['each', 'year', 'enter'].map(k => document.querySelector(`[data-${k}]`).textContent))
+      if ([each, year, enter].join() !== sums.join()) problem(where, `${when}: says ${each}, ${year} and ${enter}, not ${sums.join(', ')}`)
+    }
+    await says('to begin with', '£12.50', '£150', '£10')
+    await page.locator('.amount', { hasText: '£25' }).click()
+    await says('£25', '£31.25', '£375', '£25')
+    await page.getByLabel(/I am a UK taxpayer/).click()
+    await says('£25 with no Gift Aid', '£25', '£300', '£25')
+    // By keyboard, as any set of choices is.
+    await page.locator('.amount input:checked').focus()
+    await page.keyboard.press('ArrowRight')
+    await says('the next one along', '£50', '£600', '£50')
+    const { found, runs } = await page.evaluate(look, 'main')
+    for (const f of found) problem(where, f)
+    await page.screenshot({ path: path.join(SHOTS, `calculator-monthly-${width}.png`) })
+    await standOut(where, page, runs)
+  })
+}
+
+async function double(width) {
+  const where = `the gift calculator at ${width}`
+  await visit(where, pages.find(p => p.name === 'double'), { viewport: { width, height: WIDTHS[width] }, hasTouch: width < 700, permissions: ['clipboard-read', 'clipboard-write'] }, async (page) => {
+    sendsNothing(where, page)
+    const typed = page.getByLabel('Your gift', { exact: true })
+    const read = () => page.evaluate(() => ({ ...Object.fromEntries(['gift', 'aid', 'match'].map(k => [k, document.querySelector(`[data-part=${k}]`).textContent])), total: document.querySelector('[data-total]').textContent, bars: [...document.querySelectorAll('[data-bar]')].map(b => new DOMMatrix(getComputedStyle(b).transform).a) }))
+    for (const [words, gift, aid, match, total] of [
+      ['1,000', '£1,000', '£250', '£1,000', '£2,250'],
+      ['', '£0', '£0', '£0', '£0'],
+      ['-50', '£0', '£0', '£0', '£0'],
+      ['ten', '£0', '£0', '£0', '£0'],
+      ['0.01', '£0.01', '£0', '£0.01', '£0.02'],
+      ['999999999', '£999,999,999', '£249,999,999.75', '£999,999,999', '£2,249,999,997.75'],
+    ]) {
+      await typed.fill(words)
+      await page.waitForTimeout(50)
+      const said = await read()
+      if ([said.gift, said.aid, said.match, said.total].join() !== [gift, aid, match, total].join()) problem(where, `of "${words}" it says ${JSON.stringify(said)}`)
+      const whole = said.bars.reduce((a, b) => a + b, 0)
+      if (said.bars.some(b => !(b >= 0 && b <= 1)) || Math.abs(whole - (total === '£0' ? 0 : 1)) > 0.01) problem(where, `of "${words}" its bars are ${said.bars.join(', ')}`)
+      for (const f of (await page.evaluate(look, 'main')).found) problem(`${where}, with "${words}"`, f)
+      if (words.length > 8) await page.screenshot({ path: path.join(SHOTS, `calculator-double-${width}.png`) })
+    }
+    await page.getByRole('button', { name: '£100', exact: true }).click()
+    await page.getByLabel(/My employer matches/).click()
+    const { total } = await read()
+    if (total !== '£125' || await typed.inputValue() !== '100') problem(where, `£100 with Gift Aid alone comes to ${total}`)
+    // The ready-made email, copied as it reads.
+    const copy = page.getByRole('button', { name: 'Copy the words' })
+    await copy.click()
+    await page.getByRole('button', { name: 'Copied' }).waitFor()
+    const copied = await page.evaluate(() => navigator.clipboard.readText())
+    if (!/^Hello,\n\nI have made a donation .*\n\nThank you\.$/s.test(copied)) problem(where, `copies this: ${copied}`)
+  })
+}
+
+// The terrace: one slab at a time in gold, and what is said of it.
+async function slabs(width) {
+  const where = `the slabs at ${width}`
+  await visit(where, pages.find(p => p.name === 'pavilion'), { viewport: { width, height: WIDTHS[width] }, hasTouch: width < 700 }, async (page) => {
+    sendsNothing(where, page)
+    const across = await page.locator('.paving-slabs').first().evaluate(row => new Set([...row.children].map(s => Math.round(s.getBoundingClientRect().left))).size)
+    if (across !== (width < 600 ? 5 : 10)) problem(where, `has ${across} across`)
+    const slab = (row, column) => page.locator(`[data-slab="Row ${row}, slab ${column}"]`)
+    const said = async (when, name, words) => {
+      const [n, w] = await page.evaluate(() => ['name', 'words'].map(k => document.querySelector(`[data-slab-${k}]`).textContent))
+      if (n !== name || !words.test(w)) problem(where, `${when}: says "${n}", "${w}"`)
+    }
+    await slab(1, 2).click()
+    await said('one slab', 'Row 1, slab 2', /with your mark on it/)
+    await slab(6, 9).focus()
+    await page.keyboard.press('Enter')
+    await said('another, by keyboard', 'Row 6, slab 9', /with your mark on it/)
+    const pressed = await page.locator('.slab[aria-pressed=true]').evaluateAll(all => all.map(s => s.dataset.slab).join())
+    if (pressed !== 'Row 6, slab 9') problem(where, `has these in gold: ${pressed}`)
+    const { found, runs } = await page.evaluate(look, 'main')
+    for (const f of found) problem(where, f)
+    await page.screenshot({ path: path.join(SHOTS, `slabs-${width}.png`), fullPage: true })
+    await slab(2, 4).click()
+    await said('one that is bought', 'Row 2, slab 4', /^Gold already: The Quince family\.$/)
+    await slab(6, 9).click()
+    await slab(6, 9).click()
+    await said('the same one twice', 'Pick a slab', /how yours would look/)
+    if (await page.locator('.slab[aria-pressed=true]').count()) problem(where, 'one is still in gold')
+    await slab(6, 9).click()
+    await standOut(where, page, runs)
+  })
+}
+
+// The words on a page, for comparing it with and without its script. What
+// belongs to the script, and what stands in for it, is left out.
+const wordsShown = (page) => page.evaluate(() => {
+  for (const e of document.querySelectorAll('.with-script, .without-script')) e.remove()
+  return [...document.querySelectorAll('main, footer')].map(e => e.innerText.replace(/\s+/g, ' ').trim()).join(' | ')
+})
 
 async function menu({ width, height }) {
   const where = `the menu at ${width} by ${height}`
@@ -371,6 +521,10 @@ async function withoutScript(at) {
   const where = `${at.name} with no script`
   const shown = await visit(where, at, {}, wordsShown)
   await visit(where, at, { javaScriptEnabled: false }, async (page) => {
+    // Nothing is shown that would do nothing.
+    const [controls, instead] = await page.evaluate(() => ['.with-script', '.without-script'].map(q => [...document.querySelectorAll(q)].filter(e => e.checkVisibility()).length))
+    if (controls || instead !== await page.locator('.without-script').count()) problem(where, `shows ${controls} things that need one, and ${instead} instead of them`)
+    if (at.name === 'monthly') await page.screenshot({ path: path.join(SHOTS, 'calculator-monthly-no-script.png') })
     if (await wordsShown(page) !== shown) problem(where, 'its words are not the same')
     if (at.status === 403) return
     await page.getByRole('link', { name: 'Menu', exact: true }).click()
@@ -407,8 +561,10 @@ async function loading(at) {
   const page = await context.newPage()
   const wire = await context.newCDPSession(page)
   await wire.send('Network.enable')
-  let bytes = 0
-  wire.on('Network.loadingFinished', e => { bytes += e.encodedDataLength })
+  let [bytes, pictures] = [0, 0]
+  const isPicture = new Set()
+  wire.on('Network.requestWillBeSent', e => { if (new URL(e.request.url).pathname.startsWith('/pictures/')) isPicture.add(e.requestId) })
+  wire.on('Network.loadingFinished', e => { if (isPicture.has(e.requestId)) pictures += e.encodedDataLength; else bytes += e.encodedDataLength })
   // A slow phone signal, so that fonts and pictures arrive after the words.
   await wire.send('Network.emulateNetworkConditions', { offline: false, latency: 150, downloadThroughput: 200 * 1024, uploadThroughput: 90 * 1024 })
   await page.addInitScript(() => { window.jumped = 0; new PerformanceObserver(l => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.jumped += e.value }).observe({ type: 'layout-shift', buffered: true }) })
@@ -417,8 +573,23 @@ async function loading(at) {
   const jumped = await page.evaluate(() => window.jumped)
   if (jumped > 0.05) problem(where, `things jump about (${jumped.toFixed(3)})`)
   if (bytes > MOST_BYTES) problem(where, `${Math.round(bytes / 1024)} KB, over ${MOST_BYTES / 1024}`)
-  console.log(`  ${at.name}: ${Math.round(bytes / 1024)} KB on a phone, layout movement ${jumped.toFixed(3)}`)
+  if (pictures > MOST_PICTURES) problem(where, `${Math.round(pictures / 1024)} KB of pictures before anyone has scrolled, over ${MOST_PICTURES / 1024}`)
+  console.log(`  ${at.name}: ${Math.round(bytes / 1024)} KB on a phone and ${Math.round(pictures / 1024)} KB of pictures, layout movement ${jumped.toFixed(3)}`)
   await context.close()
+}
+
+// One page fades into the next where movement is welcome, and not where it
+// is not. Either way the next page is there.
+async function fading(reducedMotion) {
+  const where = `from page to page, ${reducedMotion === 'reduce' ? 'still' : 'moving'}`
+  await visit(where, pages[0], { reducedMotion }, async (page) => {
+    await page.addInitScript(() => window.addEventListener('pagereveal', e => { window.faded = Boolean(e.viewTransition) }))
+    await page.goto(open + pages[0].path, { waitUntil: 'load' })
+    await page.getByRole('contentinfo').getByRole('link', { name: 'About the PSA' }).click()
+    await page.waitForURL('**/about')
+    const faded = await page.evaluate(() => window.faded)
+    if (faded !== (reducedMotion !== 'reduce')) problem(where, faded ? 'pages fade' : 'pages do not fade')
+  })
 }
 
 async function lock() {
@@ -438,16 +609,22 @@ async function lock() {
   })
 }
 
-const jobs = [
-  ...everywhere.flatMap(p => Object.keys(WIDTHS).map(w => () => eachPage({ page: p, width: Number(w) }))),
-  ...atFirst.flatMap(p => [360, 1440].map(width => () => eachPage({ page: p, width }))),
-  ...[[320, 568], [360, 740], [390, 300], [768, 1024], [1440, 900]].map(([width, height]) => () => menu({ width, height })),
-  ...pages.filter(p => FORMS[p.name]).flatMap(p => [[320], [390], [1440], [360, false]].map(([width, script]) => () => formOn({ page: p, width, script }))),
-  ...everywhere.map(p => () => withoutScript(p)),
-  ...everywhere.map(p => () => movement(p)),
-  ...everywhere.map(p => () => loading(p)),
-  lock,
-]
+const parts = {
+  // The forms wait for their seconds to pass, so they start first.
+  forms: pages.filter(p => FORMS[p.name]).flatMap(p => [[320], [390], [1440], [360, false]].map(([width, script]) => () => formOn({ page: p, width, script }))),
+  pages: everywhere.flatMap(p => Object.keys(WIDTHS).map(w => () => eachPage({ page: p, width: Number(w) }))),
+  first: atFirst.flatMap(p => [360, 1440].map(width => () => eachPage({ page: p, width }))),
+  menu: [[320, 568], [360, 740], [390, 300], [768, 1024], [1440, 900]].map(([width, height]) => () => menu({ width, height })),
+  used: [320, 390, 1440].flatMap(width => [() => monthly(width), () => double(width), () => slabs(width)]),
+  script: everywhere.map(p => () => withoutScript(p)),
+  moving: everywhere.map(p => () => movement(p)),
+  loading: everywhere.map(p => () => loading(p)),
+  fading: ['reduce', 'no-preference'].map(wish => () => fading(wish)),
+  lock: [lock],
+}
+const only = (process.env.CHECK_ONLY || '').split(',').filter(Boolean)
+for (const part of only) if (!parts[part]) { console.error(`There is no part called ${part}.`); process.exit(1) }
+const jobs = Object.entries(parts).flatMap(([part, list]) => (!only.length || only.includes(part) ? list : []))
 const began = Date.now()
 try {
   const queue = [...jobs]

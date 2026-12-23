@@ -6,7 +6,8 @@ import { writer } from '../words.js'
 import { dayOf, fullDay } from '../days.js'
 import { pounds, totalOf } from '../figures.js'
 import { document, eyebrow, giveLink, titled } from './layout.js'
-import { pageTop, instagramBand } from './parts.js'
+import { pageTop, instagramBand, slab, caseOf } from './parts.js'
+import { pictureFor } from './pictures.js'
 
 function figures({ content }) {
   const total = totalOf(content.funded)
@@ -20,30 +21,34 @@ function figures({ content }) {
 
 // Where a story leads. The story's name goes with it for anyone hearing
 // the links one after another.
-function lead(story) {
+function lead(story, looks = 'more more-gold') {
   if (!story.path) return ''
   const named = html`<span class="unseen">: ${story.title}</span>`
-  return html`<p>${story.path === '/give' ? giveLink('more', html`Give to the appeal${named}`) : html`<a class="more" href="${story.path}">Read more${named}</a>`}</p>`
+  return html`<p>${story.path === '/give' ? giveLink(looks, html`Give to the appeal${named}`) : html`<a class="${looks}" href="${story.path}">Read more${named}</a>`}</p>`
 }
 
-function stories({ content }) {
-  const [first, ...rest] = content.stories
+function stories(view) {
+  const [first, ...rest] = view.content.stories
   if (!first) return ''
   return html`<section class="band band-cream" aria-label="Stories">
   <div class="wrap stack stack-close">
-    <article class="card lead-story rise">
-      ${first.label && html`<p class="badge">${first.label}</p>`}
-      <h2 class="lead-name">${first.title}</h2>
-      <p class="muted lead-words">${first.summary}</p>
-      ${lead(first)}
-    </article>
-    ${rest.length > 0 && html`<ul class="cards">${rest.map(s => html`
-      <li class="card story-card rise">
-        ${s.label && html`<p class="badge badge-plain">${s.label}</p>`}
-        <h3 class="block-name">${s.title}</h3>
-        <p class="muted small">${s.summary}</p>
-        ${lead(s)}
-      </li>`)}
+    <article class="rise">${slab(view, {
+      shows: [pictureFor(first)].filter(Boolean),
+      words: html`
+        ${first.label && html`<p class="badge">${first.label}</p>`}
+        <h2 class="feature-name">${first.title}</h2>
+        <p class="soft">${first.summary}</p>
+        ${lead(first, 'btn btn-gold')}
+      `,
+    })}</article>
+    ${rest.length > 0 && html`<ul class="cases cases-news">${rest.map(s => caseOf(view, {
+      top: s.label && html`<p class="badge">${s.label}</p>`,
+      shows: pictureFor(s),
+      sizes: '(min-width: 1000px) 560px, (min-width: 760px) 50vw, 100vw',
+      name: s.title,
+      words: s.summary,
+      foot: lead(s),
+    }))}
     </ul>`}
   </div>
 </section>`

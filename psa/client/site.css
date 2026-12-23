@@ -44,8 +44,19 @@
   --field: #8f7689;
   --gold-edge: #d6b36a59;
   --white-edge: #ffffff80;
-  --glow: #d6b36a47;
+  /* Light and shade on purple: the lamp in a cabinet, the dusk at the foot
+   * of a band, and what lies over a picture so that words can be read. */
+  --lamp: #87506f;
+  --night: #36152d;
+  --over: #36152dd9;
+  --over-less: #36152d8c;
+  /* Gold leaf: the light and the dark of it, either side of the gold. */
+  --leaf: #f3e2b6;
+  --leaf-dark: #bd9348;
   --none: #d6b36a00;
+  /* The terrace before it is gold. */
+  --stone: #cfc2ad;
+  --stone-dark: #b5a58c;
   --shade: #2a0f2233;
   --wrong: #a11d2f;
   --wrong-back: #fdeff0;
@@ -83,19 +94,19 @@ main:focus { outline: none }
 /* Bands of colour across the page. */
 .band { padding-block: var(--room) }
 .band-slim { padding-block: var(--room-slim) }
-.band-purple { background: var(--purple); color: var(--white) }
-.band-deep { background: var(--deep); color: var(--white) }
+.band-purple { background: radial-gradient(120% 100% at 78% -16%, var(--panel), var(--purple) 50%, var(--deep)) var(--purple); color: var(--white) }
+.band-deep { background: linear-gradient(var(--deep), var(--night)) var(--deep); color: var(--white) }
 .band-cream { background: var(--cream) }
 .band-white { background: var(--white) }
-.band-gold { background: var(--gold) }
+.band-gold { background: radial-gradient(90% 180% at 84% -30%, var(--leaf), transparent 62%) var(--gold) }
 .band-tall { min-height: 60vh; display: flex; align-items: center }
 
 /* Headings. */
 h1, h2 { font-family: var(--display); font-weight: 800; text-transform: uppercase; text-wrap: balance }
 p { text-wrap: pretty }
-h1 { font-size: clamp(44px, 7vw, 84px); line-height: .95 }
-h2 { font-size: clamp(36px, 5vw, 56px); line-height: 1 }
-.band-slim h2 { font-size: clamp(33px, 4.4vw, 50px) }
+h1 { font-size: clamp(46px, 7.6vw, 100px); line-height: .92 }
+h2 { font-size: clamp(40px, 5.6vw, 72px); line-height: .95 }
+.band-slim h2 { font-size: clamp(36px, 4.6vw, 56px) }
 h3 { font-family: var(--display); font-weight: 700; font-size: 24px; line-height: 1.1 }
 .eyebrow { font: 700 16px/1.3 var(--display); letter-spacing: .2em; text-transform: uppercase }
 .eyebrow-line { display: flex; align-items: center; gap: 14px; color: var(--gold); letter-spacing: .28em }
@@ -106,6 +117,16 @@ h3 { font-family: var(--display); font-weight: 700; font-size: 24px; line-height
 .lede { font-size: clamp(19px, 2.2vw, 24px); line-height: 1.35; color: var(--pale) }
 .saying { font-size: 20px }
 .saying-large { font-size: 24px; line-height: 1.35 }
+/* Figures in gold leaf. The colour is there for a browser that cannot
+ * paint letters with a picture of light. */
+.leaf, .band-purple .huge, .case-sum, .sum-box-sum, .box-figure, .total-panel dd, .date { color: var(--gold) }
+@supports (-webkit-background-clip: text) or (background-clip: text) {
+  .leaf, .band-purple .huge, .case-sum, .sum-box-sum, .box-figure, .total-panel dd, .date { background: linear-gradient(176deg, var(--leaf) 12%, var(--gold) 52%, var(--leaf-dark)); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent }
+  /* On an evening sky only the light end of it can be read. A shadow of
+   * the letters' own would be drawn over the gold, so this one is made
+   * from the whole of it, and lies behind. */
+  .hero .leaf { background-image: linear-gradient(176deg, var(--leaf) 20%, var(--pale)); text-shadow: none; filter: drop-shadow(0 2px 14px var(--over-less)) }
+}
 .soft { color: var(--soft) }
 .muted { color: var(--muted) }
 .small { font-size: 16px }
@@ -133,10 +154,11 @@ h3 { font-family: var(--display); font-weight: 700; font-size: 24px; line-height
 /* Buttons. */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 48px; padding: 12px 25px; border: 1.5px solid transparent; border-radius: 999px; background: none; font: 700 19px/1.15 var(--display); letter-spacing: .04em; text-transform: uppercase; text-align: center; text-decoration: none; cursor: pointer; transition: transform .2s ease; -webkit-tap-highlight-color: transparent }
 .btn:active { transform: scale(.97) }
-.btn-gold { background: var(--gold); color: var(--purple); font-weight: 800 }
+.btn-gold { background: linear-gradient(176deg, var(--leaf), var(--gold) 58%) var(--gold); color: var(--deep); font-weight: 800; box-shadow: 0 10px 24px -14px var(--night) }
 .btn-purple { background: var(--purple); color: var(--white) }
 .btn-line { border-color: var(--gold); color: var(--white) }
 .btn-quiet { border-color: var(--white-edge); color: var(--white) }
+.btn-outline { border-color: var(--purple); color: var(--purple) }
 .btn-small { min-height: 46px; padding: 11px 22px; font-size: 18px }
 /* A button that says a name is written as the name is. */
 .btn-plain { font-family: var(--body); font-size: 16px; letter-spacing: 0; text-transform: none }
@@ -158,6 +180,10 @@ h3 { font-family: var(--display); font-weight: 700; font-size: 24px; line-height
 .btn-top { min-height: 44px; padding: 8px 12px; font-size: 17px }
 .btn-menu { min-height: 44px; padding: 8px 11px; gap: 5px; font: 600 15px/1.15 var(--body); letter-spacing: 0; text-transform: none }
 
+/* Over the picture at the top of a page, until the menu is open. */
+.top-over { position: absolute; left: 0; right: 0; border-bottom: 0; background: linear-gradient(var(--over), var(--over-less) 55%, transparent) }
+.top-over:has([aria-expanded='true']) { background: var(--menu) }
+
 /* The menu: full width, and it scrolls inside itself on a small screen. */
 .menu { position: absolute; left: 0; right: 0; top: 100%; background: var(--menu); border-top: 1px solid var(--gold-edge); box-shadow: 0 24px 40px var(--shade); max-height: calc(100vh - 73px); max-height: calc(100dvh - 73px); overflow-y: auto; overscroll-behavior: contain }
 .menu[hidden] { display: none }
@@ -169,66 +195,77 @@ h3 { font-family: var(--display); font-weight: 700; font-size: 24px; line-height
 [aria-current='page'] { text-decoration: underline; text-decoration-color: var(--gold); text-decoration-thickness: 2px; text-underline-offset: 6px }
 .home[aria-current='page'] { text-decoration: none }
 
-/* The home page's top. */
-.hero { position: relative; padding-block: clamp(40px, 6vw, 88px) 48px }
-.hero > .wrap { position: relative }
-.hero-art { position: absolute; inset: 0; overflow: hidden; pointer-events: none }
-.hero-art svg { position: absolute; inset: 0; width: 100%; height: 100% }
-/* Up in the corner on a phone, clear of the words, and nearer in where there is room beside them. */
-.glow { position: absolute; width: 70vmax; height: 70vmax; right: -44vmax; top: -44vmax; border-radius: 50%; background: radial-gradient(circle, var(--glow) 0%, var(--none) 60%) }
-.line { fill: none; stroke: var(--gold); stroke-width: 2; stroke-dasharray: 10 14 }
-.line-a { stroke-opacity: .55 }
-.line-b { stroke-opacity: .35 }
-.line-c { stroke: var(--pale); stroke-opacity: .3; stroke-width: 1.5; stroke-dasharray: 6 12 }
-.hero-words, .page-words { display: grid; gap: 20px; justify-items: start; max-width: 760px }
+/* The College fields as the sun goes down, at the top of a page. On a
+ * phone it is a poster. The words stand on the sky, the fields are under
+ * them, and the rest is below on purple. However large the letters are
+ * made, the words push the fields down and never cover them. */
+.hero { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 74vw auto; overflow: clip; background: linear-gradient(var(--deep), var(--purple)); color: var(--white) }
+.hero-picture { grid-area: 1 / 1 / 3 / 2; align-self: end; position: relative; overflow: clip }
+.hero-picture img { width: 100% }
+.hero-picture::after { content: ''; position: absolute; inset: 0; background: linear-gradient(var(--deep), var(--over-less) 36%, transparent 67%, transparent 88%, var(--over-less)) }
+.hero-words, .hero-more { position: relative; display: grid; justify-items: start; align-content: start }
+.hero-words { grid-area: 1 / 1; gap: 16px; padding-top: 108px }
+.hero-words h1 { max-width: 11em; font-size: clamp(46px, 15.4vw, 84px); line-height: .88; text-shadow: 0 2px 30px var(--over-less) }
+.hero-more .lede { max-width: 22em }
+.hero-more { grid-area: 3 / 1; gap: 18px; padding-block: 28px 40px }
 .hero-text { max-width: 580px }
-.hero-words .buttons { margin-top: 6px }
-.sports { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; margin-top: 48px }
-.sports li { display: grid; justify-items: center; gap: 8px; width: 92px; font: 700 14px/1.3 var(--display); letter-spacing: .12em; text-transform: uppercase; text-align: center }
-.sport { display: grid; place-items: center; width: 60px; height: 60px; border: 1.5px solid var(--gold); border-radius: 50%; color: var(--gold) }
+.page-words { display: grid; gap: 20px; justify-items: start; max-width: 760px }
+
+/* The sports, in a strip under it. */
+.strip { background: var(--night); color: var(--white); border-top: 1px solid var(--gold-edge) }
+.sports { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding-block: 10px }
+.sports li { display: grid; justify-items: center; align-content: center; gap: 8px; min-height: 92px; padding: 12px 4px; font: 700 15px/1.2 var(--display); letter-spacing: .12em; text-transform: uppercase; text-align: center }
+.sport { color: var(--gold) }
 
 /* The top of any other page. */
 .page-top { display: grid; gap: 32px 56px; align-items: end }
 .page-words { max-width: 920px }
-.logo { width: min(260px, 100%); justify-self: center; align-self: center }
-.sum-box { display: grid; gap: 6px; padding: 24px; border: 1.5px solid var(--gold); border-radius: 18px }
-.sum-box-over { color: var(--pale); font-weight: 600; font-size: 16px }
-.sum-box-sum { font: 800 clamp(64px, 9vw, 100px)/.95 var(--display); color: var(--gold) }
-.boxes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px }
-.box { display: grid; gap: 4px; align-content: start; padding: 16px; border: 1.5px solid var(--gold); border-radius: 14px; font-size: 16px; line-height: 1.4 }
-.box-figure { font: 800 52px/1 var(--display); color: var(--gold) }
-.totals { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px }
-/* With an odd number of them, the first has a row to itself. */
-.totals > :first-child:nth-last-child(odd) { grid-column: 1 / -1 }
-.total-panel { display: flex; flex-direction: column; justify-content: space-between; gap: 4px; padding: 18px; border: 1px solid var(--gold-edge); border-radius: 14px; background: var(--panel) }
-.total-panel dt { color: var(--pale); font-weight: 600; font-size: 16px; line-height: 1.35 }
-.total-panel dd { font: 800 44px/1 var(--display) }
-.total-panel:first-child dd { color: var(--gold) }
+.page-below { min-width: 0 }
+.top-picture { width: calc(100% + 2 * var(--side)); max-width: none; margin: -8px calc(-1 * var(--side)) -20px }
+/* The logo stands on its own purple, as supplied, in a frame like a plaque. */
+.logo { width: min(300px, 100%); justify-self: center; align-self: center; border: 1px solid var(--gold-edge); border-radius: 20px; box-shadow: 0 30px 60px -30px var(--night) }
+.sum-box { display: grid; gap: 14px; padding: 28px 24px; border: 1px solid var(--gold-edge); border-radius: 20px; background: linear-gradient(160deg, var(--panel), transparent) }
+.sum-box-over { color: var(--pale); font: 700 16px/1.3 var(--display); letter-spacing: .16em; text-transform: uppercase }
+/* Figures in a line, with a gold hair between them. */
+.boxes, .totals, .tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-block: 1px solid var(--gold-edge) }
+.box, .total-panel, .tile { display: grid; gap: 6px; align-content: start; padding: 22px 16px 22px 0; font-size: 16px; line-height: 1.4 }
+:is(.box, .total-panel, .tile):nth-child(even) { padding-left: 16px; border-left: 1px solid var(--gold-edge) }
+:is(.box, .total-panel, .tile):nth-child(n + 3) { border-top: 1px solid var(--gold-edge) }
+.box-figure, .tile-figure, .total-panel dd { justify-self: start; font: 800 clamp(40px, 12.5vw, 72px)/.95 var(--display); font-variant-numeric: tabular-nums }
+.total-panel { align-content: space-between }
+.total-panel dt { color: var(--pale); font-weight: 600 }
 
 /* Cards. */
 .cards { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--least, 260px)), 1fr)) }
-.cards-two { --least: 270px }
 .cards-small { --least: 210px }
-.cards-sports, .cards-alumni { --least: 300px }
-.cards-alumni { align-items: start }
+/* Cards of very different heights are packed down each column in turn, so
+ * that none leaves a hole beside it. */
+.cards-packed { display: block; columns: 320px; column-gap: 16px }
+.cards-packed > * { break-inside: avoid; margin-bottom: 16px }
 .cards-lists { gap: 36px 32px }
-.stack-close { gap: 22px }
-.card { display: grid; align-content: start; gap: 8px; padding: 24px; border-radius: 14px; background: var(--white); box-shadow: 0 1px 0 var(--edge) }
-.card-roomy { padding: 26px; gap: 10px; grid-template-rows: auto 1fr }
-.card-sum { font: 800 40px/1 var(--display) }
-.block-name { font-size: 28px; line-height: 1.05; text-transform: none }
+.stack-close { gap: 20px }
+.stack-wide { gap: clamp(40px, 5vw, 64px) }
+.card { display: grid; align-content: start; gap: 8px; padding: 26px 24px; border-radius: 20px; background: var(--white); box-shadow: 0 1px 0 var(--edge), 0 24px 48px -40px var(--shade) }
+.card-roomy { padding: 28px; gap: 10px; grid-template-rows: auto 1fr }
+.block-name { font-size: 30px; line-height: 1.02; text-transform: none }
+/* A list with a line over each of its parts, as in a programme. */
+.lined { display: grid; gap: 0 32px }
+.lined > li { display: grid; gap: 6px; align-content: start; padding: 20px 0 24px; border-top: 1px solid var(--gold) }
 .split { display: grid; gap: 40px }
 .split-side { display: grid; gap: 14px; align-content: start }
 .split-side .eyebrow { font-size: 16px; line-height: 1.3 }
-.huge { position: relative; font: 800 clamp(72px, 11vw, 132px)/.9 var(--display); font-variant-numeric: tabular-nums }
-.sum-long { font-size: clamp(56px, 7.4vw, 86px) }
+/* A sum written as large as its place allows: by the width of that place,
+ * and not of the screen. */
+.sum-in { container-type: inline-size; justify-self: stretch }
+.huge, .sum-box-sum { position: relative; width: max-content; max-width: 100%; font: 800 72px/.86 var(--display); font-size: min(29cqi, 168px); font-variant-numeric: tabular-nums; letter-spacing: -.015em }
+.huge.sum-long, .sum-box-sum.sum-long { font-size: min(25cqi, 168px) }
+.story-band { display: grid; gap: 28px }
+.story-picture { width: calc(100% + 2 * var(--side)); max-width: none; margin-inline: calc(-1 * var(--side)) }
 .title-row { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px 40px }
 .title-row h2 { max-width: 700px }
 .title-row-middle { align-items: center; gap: 24px 48px }
 .fixtures-words { display: grid; gap: 10px; flex: 1 1 320px }
-.deep-card { display: flex; flex-direction: column; gap: 10px; height: 100%; min-height: 190px; padding: 26px; border: 1px solid var(--gold-edge); border-radius: 14px; background: var(--purple); text-decoration: none }
-.tag { font: 700 14px/1.4 var(--display); letter-spacing: .18em; text-transform: uppercase; color: var(--gold) }
-.deep-name { font: 800 30px/1.05 var(--display) }
+.tag { font: 700 15px/1.4 var(--display); letter-spacing: .16em; text-transform: uppercase; color: var(--gold) }
 .cards-ways { gap: 18px }
 .way { display: grid; grid-template-rows: auto 1fr auto; gap: 12px; padding: 28px; border: 1.5px solid var(--edge); border-radius: 16px }
 .way-name { font-weight: 800; font-size: 30px; line-height: 1.05 }
@@ -239,58 +276,77 @@ h3 { font-family: var(--display); font-weight: 700; font-size: 24px; line-height
 .sum dt { font-size: 16px; color: var(--pale) }
 .sum dd { margin-top: 4px; font: 800 44px/1 var(--display) }
 
-/* A card with a line of colour along its top. */
-.edged { display: flex; flex-direction: column; gap: 10px; padding: 24px; border-radius: 16px; border-top: 4px solid var(--gold); background: var(--white) }
-.edged-cream { background: var(--cream) }
-.edged-purple { border-top-color: var(--purple) }
+/* The cabinet: what the PSA has funded and hopes to, each lit from above.
+ * The sums, the pictures and the names line up across a row, and every
+ * picture stands on the same shelf. */
+.cases { display: grid; gap: 20px; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--least, 290px)), 1fr)) }
+.cases-four { --least: 270px }
+.cases-news { grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)) }
+.cases-news .picture { display: block; max-width: 440px; margin-inline: auto }
+.case, .feature { overflow: clip; border: 1px solid var(--gold-edge); border-radius: 20px; background: radial-gradient(76% 46% at 50% 44%, var(--lamp), var(--purple) 62%, var(--deep)) var(--purple); color: var(--white) }
+.case { display: grid; grid-row: span 3; grid-template-rows: auto 1fr auto; grid-template-rows: subgrid; row-gap: 0 }
+.case-footed { grid-row: span 4; grid-template-rows: auto 1fr auto auto; grid-template-rows: subgrid }
+.case-top { padding: 22px 24px 0; min-height: 24px }
+.case-sum { justify-self: start; width: max-content; font: 800 clamp(46px, 5vw, 60px)/1 var(--display) }
+.case-shows { align-self: end; margin-top: 8px }
+.picture { width: 100% }
+.case-words { display: grid; gap: 8px; align-content: start; padding: 4px 24px 28px }
+.case-words::before { content: ''; width: 44px; height: 2px; margin-bottom: 6px; background: var(--gold) }
+.case-name { font-weight: 800; font-size: 28px; line-height: 1.02 }
+.case-footed .case-words { padding-bottom: 16px }
+.case-foot { display: grid; gap: 14px; padding: 0 24px 26px; color: var(--soft) }
+.case .place { color: var(--pale) }
+.place { font: 700 14px/1.4 var(--display); letter-spacing: .14em; text-transform: uppercase }
 
-/* A figure and what it counts. */
-.tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-content: start }
-.tile { display: grid; gap: 6px; align-content: start; padding: 18px; border-radius: 16px; background: var(--purple); color: var(--white) }
-.tile-figure { font: 800 clamp(34px, 11vw, 56px)/1 var(--display); color: var(--gold) }
-.tile-words { font-weight: 600; font-size: 16px; line-height: 1.4 }
+/* The same for one thing by itself: words to one side, and it to the
+ * other. In a list they take turns. */
+.features { display: grid; gap: 20px }
+.feature { display: grid; align-content: space-between; height: 100%; background: radial-gradient(70% 80% at 72% 60%, var(--lamp), var(--purple) 58%, var(--deep)) var(--purple); text-decoration: none }
+.feature-words { display: grid; gap: 12px; align-content: center; justify-items: start; padding: 30px 24px 4px }
+.feature-name { font: 800 clamp(38px, 5vw, 64px)/.96 var(--display); text-transform: none }
+.feature-shows { display: block; min-width: 0 }
+.feature-two { display: grid }
 
 /* A word or two in a rounded box. */
 .pills { display: flex; flex-wrap: wrap; gap: 8px }
-.pill { padding: 7px 14px; border-radius: 16px; background: var(--white); font-weight: 600; font-size: 15px; line-height: 1.4 }
+.pill { padding: 7px 14px; border-radius: 16px; background: var(--white); font-weight: 600; font-size: 16px; line-height: 1.4 }
 .pill-gold { background: var(--gold) }
 .pill-cream { background: var(--cream) }
-.badge { justify-self: start; align-self: start; padding: 6px 12px; border-radius: 999px; background: var(--gold); font: 700 14px/1.3 var(--display); letter-spacing: .14em; text-transform: uppercase }
-.badge-plain { background: var(--edge); color: var(--deep) }
+.badge { justify-self: start; align-self: start; padding: 6px 12px; border-radius: 999px; background: var(--gold); color: var(--deep); font: 700 14px/1.3 var(--display); letter-spacing: .14em; text-transform: uppercase }
 
-/* A fund that can be given to, on purple. */
-.panel { display: flex; flex-direction: column; gap: 10px; padding: 24px; border: 1px solid var(--gold-edge); border-radius: 16px; background: var(--panel) }
-.panel-name { font-weight: 800; font-size: 26px; line-height: 1.05 }
-.panel-sum { font: 800 40px/1 var(--display); color: var(--gold) }
-.panel-text { flex: 1; color: var(--soft) }
+/* What a fund has raised, and giving to it. */
 .raised { display: grid; gap: 6px }
-.bar { appearance: none; display: block; width: 100%; height: 12px; border: 0; border-radius: 999px; overflow: hidden; background: var(--edge) }
-.bar::-webkit-progress-bar { background: var(--edge) }
+.raised { width: 100% }
+.bar { appearance: none; display: block; width: 100%; height: 10px; border: 0; border-radius: 999px; overflow: hidden; background: var(--night) }
+.bar::-webkit-progress-bar { background: var(--night) }
 .bar::-webkit-progress-value { border-radius: 999px; background: var(--gold) }
 .bar::-moz-progress-bar { border-radius: 999px; background: var(--gold) }
-.panel .bar { background: var(--deep) }
-.panel .bar::-webkit-progress-bar { background: var(--deep) }
 .give { display: grid; gap: 8px; justify-items: start }
-.panel .give { justify-items: stretch; color: var(--soft) }
+.case .give { justify-items: stretch }
 
 /* Our Sporting Story. */
-.story-words { max-width: 1000px }
-.story-title { font-size: clamp(50px, 9vw, 108px); line-height: .92 }
 .welcome { display: grid; gap: 16px; max-width: 760px }
-.welcome > p:first-child { font-size: 20px; line-height: 1.5 }
-.links-box { display: flex; flex-wrap: wrap; gap: 8px 24px; padding: 14px 18px; border-radius: 14px; background: var(--white) }
-.deal { display: grid; gap: 12px }
-.deal-card { gap: 10px }
-.letter { justify-self: start; padding-bottom: 4px; border-bottom: 4px solid var(--gold); font: 800 64px/.9 var(--display) }
-.deal-name, .term { font-weight: 800; font-size: 30px; line-height: 1 }
+/* The welcome is a letter, and looks like one. */
+.letter-paper { padding: clamp(28px, 5vw, 64px) clamp(22px, 5vw, 64px) }
+.letter-paper, .sheet { border-top: 4px solid var(--gold); border-radius: 4px; background: var(--white); box-shadow: 0 30px 60px -44px var(--shade) }
+.welcome > p:first-child { font: italic 500 clamp(21px, 2.2vw, 27px)/1.45 var(--serif) }
+.links-box { display: flex; flex-wrap: wrap; gap: 8px 24px; padding-block: 10px; border-block: 1px solid var(--edge) }
+/* The PE DEAL, spelled out across the page. */
+.deal { display: grid; gap: 28px 24px }
+.deal-part { display: grid; gap: 10px; align-content: start; padding-top: 18px; border-top: 2px solid var(--gold) }
+.letter { font: 800 clamp(120px, 34vw, 230px)/.74 var(--display); padding-block: .02em .06em }
+.deal-name, .term { font-weight: 800; font-size: 34px; line-height: 1 }
+.terms { display: grid; gap: 32px }
+.term-part { display: grid; gap: 14px; align-content: start; padding-top: 18px; border-top: 2px solid var(--gold) }
 .term-sports { display: grid; gap: 2px }
 .term-sports dt { font-weight: 700; font-size: 14px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted) }
-.term-sports dd { font-weight: 600 }
+.term-sports dd { font-weight: 600; font-size: 18px }
 .term-sports dd + dt { margin-top: 10px }
-.places-name { font: 700 17px/1.4 var(--body) }
-.places { display: grid; gap: 8px; margin-top: 8px; font-size: 16px }
+.places-name { font: 700 16px/1.3 var(--display); letter-spacing: .16em; text-transform: uppercase; color: var(--muted) }
+.places { margin-top: 12px }
+.places li { padding: 12px 0; border-top: 1px solid var(--edge); font-weight: 600; line-height: 1.35 }
 .date-box { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 18px 20px; border: 1px solid var(--gold-edge); border-radius: 14px; background: var(--purple); font-weight: 600 }
-.date { font: 800 34px/1 var(--display); color: var(--gold) }
+.date { font: 800 34px/1 var(--display) }
 .voice { gap: 16px; align-content: space-between }
 .voice blockquote { margin: 0 }
 .voice-who { display: grid }
@@ -302,48 +358,39 @@ h3 { font-family: var(--display); font-weight: 700; font-size: 24px; line-height
 .moment-note { font-size: 16px; color: var(--soft) }
 
 /* What has been funded, and what is next. */
-.cards-wide { --least: 420px; gap: 20px }
-.done { gap: 10px; padding: clamp(24px, 4vw, 44px); border-radius: 18px }
-.done-sum { font: 800 52px/1 var(--display) }
-.done-name { font-size: 34px; line-height: 1.05; text-transform: none }
-.how { display: grid; gap: 6px; align-content: start; padding: 22px; border-radius: 14px; background: var(--cream) }
-.how-name { font-weight: 800; font-size: 22px }
-.appeal { display: grid; gap: 24px }
-.appeal-card { display: grid; gap: 16px; align-content: start; padding: clamp(24px, 4vw, 44px); border-radius: 20px; background: var(--white) }
-.appeal-name { font-size: clamp(38px, 5vw, 58px) }
+.cards-how { gap: 4px 32px }
+.how { display: grid; gap: 6px; align-content: start; padding: 20px 0; border-top: 1px solid var(--gold) }
+.how-name { font-weight: 800; font-size: 26px }
+.appeal-name { font-size: clamp(44px, 6vw, 80px) }
 .appeal-first { font-size: 19px }
-.appeal-target { display: grid; gap: 10px }
-.appeal-target > p { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px }
-.appeal-sum { font: 800 44px/1 var(--display) }
-.appeal .tile-figure { font-size: clamp(32px, 9.4vw, 44px) }
+.appeal-target { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px }
 .total-box { display: grid; gap: 2px; padding: 14px 20px; border: 1.5px solid var(--gold); border-radius: 14px }
 .total-words { font-weight: 600; font-size: 16px; color: var(--muted) }
 .total { font: 800 40px/1 var(--display) }
-.place { font: 700 14px/1.4 var(--display); letter-spacing: .14em; text-transform: uppercase; color: var(--muted) }
-.wish-name { font-weight: 800; font-size: 26px; line-height: 1.05 }
-.wish-text { flex: 1 }
-.wish-sum { font: 800 32px/1 var(--display) }
 .ways { padding-top: 28px; border-top: 1px solid var(--edge) }
 
 /* Honours and awards. */
-.sport-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px }
+.sport-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px }
+.disc { display: grid; place-items: center; flex: none; width: 52px; height: 52px; border-radius: 50%; background: radial-gradient(circle at 50% 30%, var(--lamp), var(--purple) 70%) }
 .sport-name { font-weight: 800; font-size: 34px; line-height: 1 }
-.sport-teams { font: 800 18px/1.2 var(--display); color: var(--muted) }
-.sport-card { gap: 12px }
+.sport-teams { margin-left: auto; font: 800 18px/1.2 var(--display); color: var(--muted) }
+.sport-card { gap: 16px }
 .award-name { font-weight: 800; font-size: 30px }
-/* Each row is a card with its years down the side, until there is room
- * for a table. */
+/* The boards in a school hall, with the winners in gold. On a phone each
+ * row is a card with its years down the side, until there is room for a
+ * table. */
 .awards, .awards tbody, .awards tr, .awards th, .awards td { display: block }
-.awards { width: 100%; font-size: 16px }
+.awards { width: 100%; font-size: 17px; color: var(--white) }
 .awards thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
-.awards tr + tr { margin-top: 10px }
-.awards tbody tr { padding: 14px 18px; border: 1px solid var(--edge); border-radius: 14px; background: var(--white) }
-.awards tbody th { font: 700 20px/1.2 var(--display); text-align: left }
+.awards tr + tr { margin-top: 12px }
+.awards tbody tr { padding: 18px 20px; border: 1px solid var(--gold-edge); border-radius: 16px; background: linear-gradient(var(--purple), var(--deep)) }
+.awards tbody th { font: 700 22px/1.2 var(--display); color: var(--gold); text-align: left }
 .awards td { padding: 0 }
-.award-detail { margin: 2px 0 6px; color: var(--muted) }
-.awards .winner { display: flex; gap: 14px; line-height: 1.75 }
+.award-detail { margin: 2px 0 6px; color: var(--soft) }
+.awards .winner { display: flex; gap: 14px; line-height: 1.8; font-weight: 600 }
+.awards .winner.muted { font-weight: 400; color: var(--dim) }
 .awards th + .winner { margin-top: 4px }
-.winner::before { content: attr(data-year); content: attr(data-year) / ''; flex: none; min-width: 2.6em; font-weight: 600; color: var(--muted) }
+.winner::before { content: attr(data-year); content: attr(data-year) / ''; flex: none; min-width: 2.6em; font-weight: 400; color: var(--pale) }
 .earlier summary { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; cursor: pointer }
 .earlier .stack { margin-top: 12px }
 .spirit-words { flex-basis: 420px }
@@ -351,11 +398,12 @@ h3 { font-family: var(--display); font-weight: 700; font-size: 24px; line-height
 .spirit > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px }
 .spirit dt { color: var(--pale); font-weight: 600; font-size: 16px }
 .spirit dd { font: 800 22px/1.2 var(--display) }
-.spirit > div:first-child { display: grid; gap: 4px; padding: 20px 28px; border: 1.5px solid var(--gold); border-radius: 16px }
+.spirit > div:first-child { display: grid; gap: 4px; padding: 20px 28px; border: 1px solid var(--gold); border-radius: 20px }
 .spirit > div:first-child dd { font-size: 40px; line-height: 1 }
 
 /* Old Wymondhamians. */
-.profile { font-weight: 800; font-size: 24px }
+.profile { font-weight: 800; font-size: 26px; line-height: 1.05 }
+.alumni-card { gap: 14px }
 .list-name { font-size: 34px; line-height: 1.02 }
 .dots { display: grid; gap: 10px; font-size: 16px }
 .dots li { position: relative; padding-left: 20px }
@@ -364,10 +412,6 @@ h3 { font-family: var(--display); font-weight: 700; font-size: 24px; line-height
 .people li:last-child { padding-bottom: 0 }
 
 /* News. */
-.lead-story { gap: 12px; padding: clamp(24px, 4vw, 40px); border-radius: 18px }
-.lead-name { max-width: 760px; font-size: clamp(30px, 3.6vw, 42px); line-height: 1.02; text-transform: none }
-.lead-words { max-width: 760px }
-.story-card { gap: 10px; padding: 26px; grid-template-rows: auto auto 1fr auto }
 .story-heading { font-size: clamp(38px, 6vw, 68px); line-height: 1 }
 
 /* Pages that are mostly words. */
@@ -378,6 +422,108 @@ h3 { font-family: var(--display); font-weight: 700; font-size: 24px; line-height
 .prose-first { font-size: 20px; line-height: 1.5 }
 .back { margin-top: 28px }
 
+/* What a gift comes to. The boxes and buttons are the script's: without
+ * it they are not there, and the sums are an example. */
+.calc { display: grid; gap: 20px; width: 100%; padding: clamp(22px, 3vw, 34px); border-top: 4px solid var(--gold); border-radius: 6px; background: var(--white); color: var(--purple); box-shadow: 0 34px 70px -34px var(--night) }
+.calc-part { display: grid; gap: 14px; min-width: 0; margin: 0; padding: 0; border: 0 }
+.calc-name { padding: 0; font: 700 22px/1.2 var(--display) }
+.without-script { display: none }
+.amounts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-block: 12px 14px }
+.amount { position: relative }
+.amount input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer }
+.amount span, .preset { display: grid; place-items: center; min-height: 58px; border: 1.5px solid var(--field); border-radius: 12px; font: 800 26px/1 var(--display) }
+.amount :checked + span { border-color: var(--deep); background: radial-gradient(90% 120% at 50% 0, var(--lamp), var(--deep) 78%); color: var(--pale) }
+.amount :focus-visible + span { outline: 3px solid var(--purple); outline-offset: 2px }
+.calc-sums { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px }
+.calc-sum { container-type: inline-size; display: grid; align-content: space-between; gap: 8px; padding: 16px; border-radius: 12px; background: var(--cream); font-size: 16px; line-height: 1.3 }
+.calc-sum dd { justify-self: start; font: 800 min(32cqi, 48px)/1 var(--display); font-variant-numeric: tabular-nums }
+.calc-sum-main, .calc-total { background: radial-gradient(110% 130% at 80% 0, var(--lamp), var(--purple) 46%, var(--deep)); color: var(--soft) }
+.calc .give { justify-items: stretch; text-align: center }
+.money { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; padding-left: 16px; border: 1.5px solid var(--field); border-radius: 12px; font: 800 34px/1 var(--display) }
+.money input { width: 100%; min-height: 62px; padding: 6px 16px 6px 6px; border: 0; border-radius: 12px; background: none; font: inherit }
+.presets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px }
+.preset { min-height: 46px; background: none; font-size: 20px; cursor: pointer }
+.shares { display: grid; gap: 14px }
+.share { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 16px; font-size: 16px; line-height: 1.3 }
+.share-sum { font: 800 22px/1.25 var(--display); font-variant-numeric: tabular-nums }
+.share-bar { flex: none; width: 100%; height: 10px; border-radius: 999px; background: var(--edge); fill: var(--deep) }
+.share-aid .share-bar { fill: var(--leaf-dark) }
+.share-match .share-bar { fill: var(--gold) }
+.calc-total { container-type: inline-size; display: grid; gap: 6px; padding: 18px 20px 20px; border-radius: 12px }
+.calc-total output { justify-self: start; font: 800 60px/1 var(--display); font-variant-numeric: tabular-nums }
+.calc-total [data-size='long'] { font-size: min(17cqi, 60px) }
+.calc-total [data-size='longest'] { font-size: min(11.5cqi, 60px) }
+.card-edged { border-top: 4px solid var(--gold); border-radius: 6px }
+.amount-name { font-weight: 800; font-size: 60px; line-height: .9 }
+.comes { align-self: end; font: 700 22px/1.2 var(--display) }
+.note { padding: 18px 22px; border-left: 4px solid var(--gold); border-radius: 4px; background: var(--white) }
+/* The same boards as the winners are on, and narrow enough for a phone. */
+.sums-table { width: 100%; table-layout: fixed; border-spacing: 0; border: 1px solid var(--gold-edge); border-radius: 16px; overflow: clip; background: linear-gradient(var(--purple), var(--deep)); color: var(--white); text-align: left; font-variant-numeric: tabular-nums }
+.sums-table th, .sums-table td { padding: 16px 4px 16px clamp(10px, 3vw, 32px); border-bottom: 1px solid var(--gold-edge); font: 800 clamp(21px, 5.8vw, 34px)/1.1 var(--display) }
+.sums-table thead th { border-bottom-color: var(--gold); color: var(--gold); font: 700 clamp(17px, 2vw, 20px)/1.15 var(--display); vertical-align: bottom }
+.sums-table tbody tr:last-child > * { border-bottom: 0 }
+.sums-table tbody th { color: var(--pale) }
+.ready { display: grid; gap: 16px; width: 100%; padding: clamp(22px, 3vw, 32px) }
+.ready-subject { padding-bottom: 16px; border-bottom: 1px solid var(--edge); font-weight: 600 }
+.ready-words { display: grid; gap: 14px }
+.asked { width: 100%; border-bottom: 1px solid var(--gold) }
+.question { padding-block: 4px; border-top: 1px solid var(--gold) }
+.question summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 60px; font-weight: 700; cursor: pointer; list-style: none }
+.question summary::-webkit-details-marker { display: none }
+.question summary::after { content: ''; flex: none; width: 10px; height: 10px; margin: -4px 6px 0 0; border: solid currentColor; border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); transition: transform .25s ease }
+.question[open] summary::after { transform: translateY(5px) rotate(225deg) }
+.question p { padding-bottom: 20px }
+
+/* The PSA's year, as a card of fixtures. */
+.event { display: grid; gap: 10px; justify-items: start; padding: 24px clamp(20px, 3vw, 40px) 26px }
+.event + .event { border-top: 1px solid var(--edge) }
+.event-when { font: 700 20px/1.1 var(--display); letter-spacing: .06em; text-transform: uppercase; color: var(--muted) }
+.event-words { display: grid; gap: 6px }
+.event-name { font-weight: 800; font-size: 32px; line-height: 1 }
+.dots-roomy { gap: 14px; color: var(--soft) }
+.dots-roomy strong { color: var(--white) }
+
+/* Businesses: three steps, what there is to give to, and who has. */
+.steps { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none }
+.step { display: grid; gap: 10px; align-content: start; justify-items: start; padding: 28px 26px 30px; border: 1px solid var(--gold-edge); border-radius: 20px; background: radial-gradient(80% 90% at 88% 0, var(--lamp), var(--purple) 56%, var(--deep)); color: var(--white) }
+.step-number { font: 800 92px/.8 var(--display); padding-bottom: 6px }
+.prices { align-self: center; border-bottom: 1px solid var(--gold) }
+.price { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 14px 0; border-top: 1px solid var(--gold) }
+.price-name { display: grid; font-weight: 600; font-size: 18px; line-height: 1.3 }
+.price .place { color: var(--muted) }
+.price-sum { flex: none; font: 800 28px/1 var(--display) }
+.plaque { display: grid; border-radius: 8px; background: linear-gradient(160deg, var(--leaf), var(--gold) 46%, var(--leaf-dark)); box-shadow: 0 20px 36px -28px var(--night); color: var(--deep) }
+.plaque-name { display: grid; place-items: center; min-height: 112px; margin: 6px; padding: 16px 18px; border: 1px solid var(--leaf-dark); border-radius: 4px; font: 700 26px/1.1 var(--display); text-align: center; text-decoration: none }
+
+/* The four subscriptions, each under the shield. */
+.type { display: grid; grid-template-rows: auto 1fr; border-radius: 16px; overflow: clip; background: var(--white); box-shadow: 0 24px 48px -36px var(--shade) }
+.type-top { display: grid; align-content: space-between; gap: 34px; padding: 20px 22px 18px; border-bottom: 4px solid var(--gold); background: var(--purple); color: var(--white) }
+.type-shield { width: 56px; height: 56px }
+.type-name { justify-self: start; font-weight: 800; font-size: 46px; line-height: .95 }
+.type-words { display: grid; gap: 16px; align-content: start; padding: 20px 22px 26px }
+.ticked { display: grid; gap: 10px; font-size: 16px; line-height: 1.4 }
+.ticked li { position: relative; padding-left: 28px }
+.ticked li::before { content: ''; position: absolute; left: 4px; top: 3px; width: 7px; height: 13px; border: solid var(--leaf-dark); border-width: 0 2.5px 2.5px 0; transform: rotate(42deg) }
+
+/* The terrace in front of the pavilion. Five across on a phone, so that
+ * each is large enough to press, and ten where there is room. */
+.terrace { display: grid; gap: 36px 56px }
+.terrace-words { display: grid; gap: 18px; align-content: center; justify-items: start }
+.terrace-words .bar { max-width: 420px }
+.slab-said { display: grid; gap: 2px; align-content: center; width: 100%; min-height: 92px; padding: 14px 20px; border-left: 4px solid var(--gold); border-radius: 4px; background: var(--panel) }
+.slab-name { font: 800 28px/1.1 var(--display) }
+.paving { display: grid; gap: 14px }
+.paving-side { color: var(--pale); font: 700 16px/1.3 var(--display); letter-spacing: .16em; text-transform: uppercase; text-align: center }
+.paving-row { display: grid; gap: 6px }
+.paving-row-name { color: var(--soft); font: 700 16px/1.2 var(--display); letter-spacing: .06em }
+.paving-slabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px }
+.slab { position: relative; width: 100%; min-width: 0; min-height: 48px; aspect-ratio: 1.25; padding: 0; border: 0; border-radius: 3px; background: linear-gradient(168deg, var(--stone), var(--stone-dark)); color: var(--deep); font: 700 18px/1 var(--display); cursor: pointer; box-shadow: inset 0 1px 0 var(--white-edge), inset 0 -2px 0 var(--shade) }
+.slab:nth-child(3n + 2) { background: linear-gradient(200deg, var(--stone), var(--stone-dark) 120%) }
+.slab:nth-child(4n + 3) { background: linear-gradient(140deg, var(--stone-dark), var(--stone)) }
+.slab[aria-pressed='true'], .slab-gold, .slab-gold:nth-child(n) { background: linear-gradient(160deg, var(--leaf), var(--gold) 48%, var(--leaf-dark)); box-shadow: 0 0 34px -4px var(--gold) }
+.roll { columns: 240px; column-gap: 32px }
+.roll li { padding: 10px 0; border-bottom: 1px solid var(--gold); font: 700 20px/1.2 var(--display); break-inside: avoid }
+
 /* Forms: one column, the label over the field. */
 .form { display: grid; gap: 14px; width: 100%; padding: clamp(22px, 3vw, 34px); border-radius: 18px; background: var(--white); color: var(--purple); text-align: left }
 .field { display: grid; gap: 6px; font-weight: 600; font-size: 16px }
@@ -385,6 +531,10 @@ h3 { font-family: var(--display); font-weight: 700; font-size: 24px; line-height
 .field textarea { display: block; min-height: 118px; resize: vertical }
 .field [aria-invalid] { border-color: var(--wrong) }
 .field-note { font-weight: 400; color: var(--muted) }
+.ticks { gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0 }
+.ticks legend { padding: 0 }
+.tick { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; min-height: 46px; font-weight: 400; font-size: 16px; line-height: 1.35; cursor: pointer }
+.tick input, .field .tick input { width: 24px; height: 24px; min-height: 0; margin: 0; padding: 0; accent-color: var(--purple); cursor: pointer }
 .field-wrong { color: var(--wrong) }
 .form-said { padding: 12px 14px; border-left: 4px solid var(--wrong); border-radius: 6px; background: var(--wrong-back); color: var(--wrong); font-weight: 600; font-size: 16px }
 .form-sent { gap: 8px; border-top: 6px solid var(--gold) }
@@ -394,11 +544,15 @@ h3 { font-family: var(--display); font-weight: 700; font-size: 24px; line-height
 .form-said, .form-sent { scroll-margin-top: 72px }
 .form-said:focus, .form-sent:focus { outline: none; box-shadow: none }
 
-/* A page that stands by itself: the lock, and the site being away. */
-.lock { display: grid; place-items: center; min-height: 100vh; min-height: 100dvh }
-.lock-in { display: grid; justify-items: center; gap: 18px; width: 100%; max-width: 460px; padding-inline: var(--side); text-align: center }
-.lock-shield { width: 96px; height: 96px }
-.lock-title { font-size: clamp(38px, 10vw, 54px) }
+/* A page that stands by itself, such as the lock: a card over the fields.
+ * On a phone it is towards the top, and the pavilion shows below it. */
+.lock { position: relative; display: grid; align-items: start; min-height: 100vh; min-height: 100dvh; padding-block: clamp(20px, 7vh, 80px); overflow: clip; background: var(--deep) }
+.lock-picture { position: absolute; inset: 0 }
+.lock-picture img { width: 100%; height: 100%; object-fit: cover; object-position: 60% 100% }
+.lock-in { position: relative; display: grid; gap: 16px; justify-items: center; width: 100%; max-width: 420px; margin-inline: auto; padding: 30px 24px 26px; border-top: 4px solid var(--gold); border-radius: 6px; background: var(--white); color: var(--purple); text-align: center; box-shadow: 0 30px 60px -30px var(--night) }
+.lock-shield { width: 84px; height: 84px; border-radius: 18px }
+.lock-title { font-size: clamp(36px, 9.6vw, 48px) }
+.lock-in .form { width: 100%; padding: 0; background: none; box-shadow: none; text-align: left }
 .lock-in .buttons { justify-content: center }
 
 /* The footer. */
@@ -429,26 +583,36 @@ h3 { font-family: var(--display); font-weight: 700; font-size: 24px; line-height
 @media (min-width: 375px) {
   .foot-links { grid-template-columns: repeat(2, minmax(0, 1fr)) }
   .deal { grid-template-columns: repeat(2, minmax(0, 1fr)) }
-  .deal-card { padding: 20px 16px }
 }
 @media (min-width: 480px) {
   .home-name { max-width: none }
 }
 @media (min-width: 600px) {
   .menu-groups { grid-template-columns: repeat(2, minmax(0, 1fr)) }
-  .sports { gap: 14px 28px }
   .sums { grid-template-columns: repeat(2, minmax(0, 1fr)) }
-  .deal-card { padding: 26px }
-  .awards { display: table; border-spacing: 0; border-radius: 14px; overflow: clip; background: var(--white) }
+  .lined { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .awards { display: table; border-spacing: 0; border: 1px solid var(--gold-edge); border-radius: 16px; overflow: clip; background: linear-gradient(var(--purple), var(--deep)) }
   .awards thead { position: static; display: table-header-group; clip-path: none }
   .awards tbody { display: table-row-group }
-  .awards tr, .awards tbody tr { display: table-row; border: 0 }
-  .awards th, .awards td, .awards .winner { display: table-cell; margin: 0; padding: 12px 16px; border-bottom: 1px solid var(--edge); text-align: left; vertical-align: top; line-height: 1.5 }
-  .awards thead th { border-bottom: 0; background: var(--purple); color: var(--white); font: 700 18px/1.4 var(--display); letter-spacing: .04em }
-  .awards tbody th { font: 600 16px/1.5 var(--body) }
+  .awards tr, .awards tbody tr { display: table-row; border: 0; background: none }
+  .awards th, .awards td, .awards .winner { display: table-cell; margin: 0; padding: 14px 20px; border-bottom: 1px solid var(--gold-edge); text-align: left; vertical-align: top; line-height: 1.5 }
+  .awards thead th { padding-block: 18px 14px; border-bottom-color: var(--gold); color: var(--gold); font: 700 20px/1.3 var(--display); letter-spacing: .08em }
+  .awards tbody th { color: var(--white); font: 700 20px/1.3 var(--display) }
   .awards tbody tr:last-child > * { border-bottom: 0 }
   .award-detail { color: inherit }
   .winner::before { content: none }
+}
+@media (min-width: 600px) {
+  .hero { grid-template-rows: auto 40vw auto }
+  .year { display: grid; grid-template-columns: minmax(130px, 3fr) minmax(0, 11fr) auto }
+  .event { grid-column: 1 / -1; grid-template-columns: subgrid; gap: 12px 28px; align-items: center }
+  .event-label { text-align: center }
+  .paving-row { grid-template-columns: 58px minmax(0, 1fr); align-items: center }
+  .paving-slabs { grid-template-columns: repeat(10, minmax(0, 1fr)) }
+  .paving-side { padding-left: 64px }
+  .steps { grid-template-columns: repeat(3, minmax(0, 1fr)) }
+  .sports { grid-template-columns: repeat(6, minmax(0, 1fr)) }
+  .sports li + li { border-left: 1px solid var(--gold-edge) }
 }
 @media (min-width: 720px) {
   .top-row { min-height: 84px; gap: 20px }
@@ -462,53 +626,113 @@ h3 { font-family: var(--display); font-weight: 700; font-size: 24px; line-height
   .menu { max-height: calc(100vh - 85px); max-height: calc(100dvh - 85px) }
 }
 @media (min-width: 900px) {
-  .glow { right: -20vmax; top: -25vmax }
+  /* The words beside the pavilion, and the picture behind everything. */
+  .hero { grid-template-rows: 1fr auto auto; min-height: clamp(620px, 56vw, 880px) }
+  .hero-picture { grid-area: 1 / 1 / -1 / -1; position: absolute; inset: 0; align-self: auto }
+  .hero-picture img { height: 100%; object-fit: cover; object-position: 62% 72% }
+  .hero-picture::after { background: linear-gradient(90deg, var(--over), var(--over-less) 34%, transparent 62%), linear-gradient(transparent 70%, var(--over-less)) }
+  .hero-words { grid-area: 2 / 1; padding-top: 128px }
+  .hero-words h1 { max-width: 7em; font-size: clamp(72px, 7.6vw, 118px) }
+  .hero-narrow h1 { max-width: 5em }
+  .hero-more .hero-text { max-width: min(580px, 42vw) }
+  .hero-more { padding-block: 22px clamp(40px, 5vw, 72px) }
+  .lock { align-items: center }
+  .lock-in { margin-inline: 0 }
+  .feature { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); align-content: center; align-items: center }
+  .feature-words { padding: 40px 0 40px clamp(28px, 4vw, 56px) }
+  /* Every other one is the other way round, and its lamp with it. */
+  .features-turn > :nth-child(even) .feature { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); background: radial-gradient(70% 80% at 28% 60%, var(--lamp), var(--purple) 58%, var(--deep)) var(--purple) }
+  .features-turn > :nth-child(even) .feature-words { order: 2; padding: 40px clamp(28px, 4vw, 56px) 40px 0 }
   .top-link { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 10px; font-weight: 600; font-size: 16px; text-decoration: none }
   .top-link:hover { text-decoration: underline; text-underline-offset: 6px }
   .menu-groups, .foot-links { grid-template-columns: repeat(4, minmax(0, 1fr)) }
-  .page-top-two { grid-template-columns: minmax(0, 1fr) 360px }
-  .logo { width: 300px }
-  .totals { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)) }
-  .totals > :first-child:nth-last-child(odd) { grid-column: auto }
-  .tiles, .deal { grid-template-columns: repeat(4, minmax(0, 1fr)) }
+  .page-top-two { grid-template-columns: minmax(0, 8fr) minmax(0, 5fr) }
+  .top-picture { width: calc(100% + 60px); margin: -40px -40px -30px -20px }
+  .logo { width: 380px }
+  .boxes, .totals, .tiles { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr) }
+  :is(.box, .total-panel, .tile):not(:first-child) { padding-left: 28px; border-left: 1px solid var(--gold-edge) }
+  :is(.box, .total-panel, .tile):nth-child(n + 3) { border-top: 0 }
+  .box-figure, .tile-figure, .total-panel dd { font-size: clamp(56px, 6vw, 84px) }
+  .deal { grid-template-columns: repeat(4, minmax(0, 1fr)) }
+  .letter { font-size: clamp(170px, 19vw, 260px) }
+  .terms { grid-template-columns: repeat(3, minmax(0, 1fr)) }
   .thirds { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr) }
-  .appeal { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 32px }
-  .appeal .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .page-below { grid-column: 1 / -1 }
 }
 @media (min-width: 1000px) {
   .halves { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .terrace { grid-template-columns: minmax(0, 5fr) minmax(0, 8fr) }
+  .lined { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)) }
   .halves-form { grid-template-columns: minmax(0, 526fr) minmax(0, 674fr); gap: 40px; align-items: start }
-  .split { grid-template-columns: minmax(0, 7fr) minmax(0, 12fr) }
+  .split { grid-template-columns: minmax(0, 8fr) minmax(0, 13fr); gap: 56px }
+  /* The figure stays beside the cabinet as it goes by. */
+  .split-side { position: sticky; top: 40px; align-self: start }
+  .story-band { grid-template-columns: minmax(0, 11fr) minmax(0, 10fr); gap: 56px; align-items: center }
+  .story-picture { width: 100%; margin-inline: 0 }
   .double { grid-template-columns: minmax(0, 11fr) minmax(0, 12fr) auto; gap: 28px 48px; align-items: center }
+}
+
+@media (max-width: 899px) {
+  /* Two by two, and an odd one out takes the first line to itself. */
+  :is(.box, .total-panel, .tile):first-child:nth-last-child(odd) { grid-column: 1 / -1 }
+  :is(.box, .total-panel, .tile):first-child:nth-last-child(odd) ~ * { border-top: 1px solid var(--gold-edge) }
+  :is(.box, .total-panel, .tile):first-child:nth-last-child(odd) ~ :nth-child(even) { padding-left: 0; border-left: 0 }
+  :is(.box, .total-panel, .tile):first-child:nth-last-child(odd) ~ :nth-child(odd) { padding-left: 16px; border-left: 1px solid var(--gold-edge) }
 }
 
 @media (hover: hover) {
   .btn:hover { transform: translateY(-2px) }
-  .deep-card[href]:hover { border-color: var(--gold) }
+  .feature[href] .picture { transition: transform .7s cubic-bezier(.16, .8, .24, 1) }
+  .feature[href]:hover { border-color: var(--gold) }
+  .feature[href]:hover .picture { transform: scale(1.03) }
+  .slab:hover { transform: translateY(-2px) }
+  .plaque-name[href]:hover { text-decoration: underline; text-underline-offset: 5px }
 }
 
 /* Movement: only where it is welcome, and only of place and see-through. */
 @media (prefers-reduced-motion: no-preference) {
-  .glow { animation: glow 9s ease-in-out infinite }
+  .hero-picture img { animation: settle 2.6s cubic-bezier(.16, .8, .24, 1) both }
+  .slab[aria-pressed='true'], .rise-now .slab-gold { animation: gild .5s cubic-bezier(.2, .8, .3, 1.3) both }
+  .share-bar rect { transition: transform .45s cubic-bezier(.2, .8, .3, 1) }
   .shimmer .home-shield::after { content: ''; position: absolute; top: 0; left: 0; width: 45%; height: 100%; background: linear-gradient(90deg, var(--none), var(--pale), var(--none)); opacity: .75; transform: translateX(-130%) skewX(-18deg); animation: shimmer 1.6s ease-out .5s 1 both }
   /* What is still below the screen, until it is seen (client/rise.js). */
   .rise-wait { opacity: 0; transform: translateY(28px) }
   .rise-now { opacity: 1; transform: none; transition: opacity .6s ease, transform .6s ease }
+  /* One page fades into the next, and the bar at the top stays put. */
+  @view-transition { navigation: auto }
+  .top { view-transition-name: top }
+  /* On a wide screen the evening falls back a little as the page goes by. */
+  @media (min-width: 900px) {
+    @supports (animation-timeline: scroll()) {
+      .hero-picture { animation: drift linear both; animation-timeline: scroll(root); animation-range: 0 100vh }
+    }
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto }
-  .btn { transition: none }
-  .btn:hover { transform: none }
+  .btn, .feature[href] .picture, .question summary::after { transition: none }
+  .btn:hover, .feature[href]:hover .picture { transform: none }
+}
+/* With no script, what only the script can do is not offered. */
+@media (scripting: none) {
+  .with-script { display: none }
+  .without-script { display: block }
 }
 @keyframes shimmer { from { transform: translateX(-130%) skewX(-18deg) } to { transform: translateX(230%) skewX(-18deg) } }
-@keyframes glow { 0%, 100% { opacity: .7; transform: scale(1) } 50% { opacity: 1; transform: scale(1.08) } }
+@keyframes gild { from { opacity: .3; transform: scale(.86) } to { opacity: 1; transform: none } }
+@keyframes settle { from { transform: scale(1.07) } to { transform: scale(1) } }
+@keyframes drift { from { transform: none } to { transform: translateY(9%) } }
 
-/* On paper: words on white, and no furniture. */
+/* Where someone has chosen their own colours, gold leaf is theirs too. */
+@media (forced-colors: active) {
+  * { -webkit-text-fill-color: currentcolor }
+}
+
 /* On paper, which is white, and where a browser leaves out what is behind
  * the words. */
 @media print {
-  .top-nav, .menu, .foot-act, .foot-links, .hero-art, .skip { display: none }
-  .site, .site * { background: none !important; color: var(--deep) !important }
+  .top-nav, .menu, .foot-act, .foot-links, .hero-picture, .strip, .skip { display: none }
+  .site, .site * { background: none !important; color: var(--deep) !important; -webkit-text-fill-color: currentcolor !important }
   .rise-wait { opacity: 1; transform: none }
   .band { padding-block: 24px }
   li, tr, blockquote, dl > div { break-inside: avoid }

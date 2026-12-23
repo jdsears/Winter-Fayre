@@ -13,7 +13,7 @@ import { JUSTGIVING } from '../server/site.js'
 import { KEPT_FOR_MS } from '../server/content.js'
 import { TEXTS } from '../server/texts.js'
 import { corner, startSite, wordsOf } from './support/site.js'
-import { fillWithInvented, AWARDS, INVENTED, STORY } from './support/invented.js'
+import { fillWithInvented, AWARDS, INVENTED, NOTED, SLABS, STORY, SUPPORTERS } from './support/invented.js'
 
 // The site as it is first set up, and one with something in every list.
 let site
@@ -103,7 +103,7 @@ test('every link leads somewhere', async () => {
     }
     for (const from of [...EVERY().filter(([at]) => at === start).map(([, path]) => path), '/nothing-here']) {
       for (const link of linksIn(await start.page(from))) {
-        if (!/^[/#]/.test(link)) { assert.match(link, /^https:\/\/[a-z.-]+\//, `${from} links to ${link}`); continue }
+        if (!/^[/#]/.test(link)) { assert.match(link, /^(https:\/\/[a-z.-]+\/|mailto:\?subject=)/, `${from} links to ${link}`); continue }
         const [path, id] = link.split('#')
         const { status, ids } = await answer(path || from)
         assert.ok([200, 302].includes(status) || (from === '/nothing-here' && !path), `${from} links to ${link}`)
@@ -176,7 +176,7 @@ test('a list with nothing in it is left out, and the page closes up', async (t) 
   assert.doesNotMatch(wordsOf(page), /£0|Already funded|Now raising|Wish list|In recent years/)
   assert.match(wordsOf(page), /This is the permanent home for that story/)
   // Nor is there an empty list, or a space where words should be, on any page.
-  for (const table of ['alumni', 'sports', 'events', 'stories']) await change(at, `delete from ${table}`)
+  for (const table of ['alumni', 'sports', 'events', 'stories', 'slabs', 'supporters']) await change(at, `delete from ${table}`)
   await change(at, "insert into texts (key, value) values ('welcome.words', '')")
   for (const p of OPEN) {
     const bare = await at.page(p.path)
@@ -200,6 +200,9 @@ test('markup typed into any field comes out as plain text', async (t) => {
   await change(at, 'update awards set winner = $1, category = category || $1, detail = detail || $1', [planted])
   await change(at, 'update quotes set name = $1, speaker = $1, words = $1', [planted])
   await change(at, "update events set name = 'Sports Day', happens = $1, words = $1, label = $1", [planted])
+  await change(at, "update events set link = 'https://example.org/' || $1 where link <> ''", [planted])
+  await change(at, "update supporters set name = $1, link = 'https://example.org/' || $1", [planted])
+  await change(at, 'update slabs set shown_name = $1, paid = true', [planted])
   await change(at, 'update stories set title = $1, label = $1, summary = $1, body = case when body = $2 then $2 else $1 end', [planted, ''])
   for (const path of [...OPEN.map(p => p.path), STORY_PATH]) {
     const res = await at.get(path)
@@ -207,7 +210,7 @@ test('markup typed into any field comes out as plain text', async (t) => {
     const page = await res.text()
     assert.doesNotMatch(page, /<img src=x|<script>|<b>|\sonerror=(?!alert\(1\)&gt;)/, path)
   }
-  for (const path of ['/', '/our-sporting-story', '/honours-and-awards', '/old-wymondhamians', '/news', STORY_PATH]) assert.ok((await at.page(path)).includes('&lt;img src=x onerror=alert(1)&gt;&lt;script&gt;'), path)
+  for (const path of ['/', '/our-sporting-story', '/honours-and-awards', '/old-wymondhamians', '/news', '/events', '/business-supporters', '/pave-the-pavilion', STORY_PATH]) assert.ok((await at.page(path)).includes('&lt;img src=x onerror=alert(1)&gt;&lt;script&gt;'), path)
 })
 
 test('a gift goes to the PSA\'s page on JustGiving, counted, with nothing said of the visitor', async (t) => {
@@ -227,7 +230,7 @@ test('a gift goes to the PSA\'s page on JustGiving, counted, with nothing said o
   // A day, a name from the code and a number: that is all there is.
   assert.deepEqual(Object.keys(await at.db.one('select * from counts limit 1')).sort(), ['day', 'name', 'total'])
   // Only a fund that is being raised for, and never a name from outside.
-  for (const to of ['/give/football-box-goals', '/give/evil', '/give/https:%2F%2Felsewhere.example', '/give/%3Cscript%3E']) assert.equal((await at.get(to)).status, 404, to)
+  for (const to of ['/give/football-goals', '/give/evil', '/give/https:%2F%2Felsewhere.example', '/give/%3Cscript%3E']) assert.equal((await at.get(to)).status, 404, to)
   // A machine is sent on like anyone else, and not counted.
   assert.equal((await at.get('/give', { headers: { 'user-agent': 'WhatsApp/2.0' } })).status, 302)
   await new Promise(r => setTimeout(r, 60))
@@ -302,7 +305,7 @@ test('a link an editor types is drawn while it leads to a page that is open, and
   const at = await startSite({ t, origin: 'https://example.org' })
   await fillWithInvented(at.db)
   const typed = ['/about', '/about/', '/about#contact', '/', '/give', '/give/sports-day', STORY_PATH, 'https://example.org/news']
-  const not = ['/monthly-draw', '/admin', '/give/football-box-goals', '/give/nothing', '/news/nothing', '/aboutus']
+  const not = ['/monthly-draw', '/admin', '/give/football-goals', '/give/nothing', '/news/nothing', '/aboutus']
   await change(at, "insert into texts (key, value) values ('wish.words', $1)", [[...typed, ...not].map((to, i) => `[number ${i}](${to})`).join('\n')])
   const page = await at.page('/future-projects')
   for (const [i, to] of typed.entries()) assert.match(page, new RegExp(`<a href="[^"]+"[^>]*>number ${i}</a>`), to)
@@ -349,9 +352,11 @@ test('a story has a page of its own when it has more to say, and only while News
 test('a story or an event about a hidden page goes with the page', async (t) => {
   const at = await startSite({ t })
   assert.match(wordsOf(await at.page('/news')), /New table tennis tables/)
-  assert.doesNotMatch(wordsOf(await at.page('/news')), /Pave the Pavilion/)
   await change(at, "update pages set published = false where key = 'support'")
   assert.doesNotMatch(wordsOf(await at.page('/news')), /New table tennis tables|Safer rugby pitches/)
+  for (const path of ['/news', '/', '/future-projects', '/our-sporting-story']) assert.match(wordsOf(await at.page(path)), /Pave the Pavilion/, path)
+  await change(at, "update pages set published = false where key = 'pavilion'")
+  for (const path of ['/news', '/', '/future-projects', '/our-sporting-story']) assert.doesNotMatch(wordsOf(await at.page(path)), /Pave the Pavilion|slab/i, path)
   assert.match(wordsOf(await at.page('/our-sporting-story')), /19 June Sports Day, the highlight of the summer/)
   await change(at, "update events set leads_to = 'support' where name = 'Sports Day'")
   assert.doesNotMatch(wordsOf(await at.page('/our-sporting-story')), /19 June/)
@@ -366,12 +371,78 @@ test('an event that is over is no longer spoken of', async (t) => {
   assert.doesNotMatch(wordsOf(await at.page('/our-sporting-story')), /19 June/)
 })
 
+test('an event says when it is and where there is more about it', async () => {
+  const page = await full.page('/events')
+  assert.match(wordsOf(page), /14 March An invented quiz night in aid of cricket .* Find out more about An invented quiz night in aid of cricket Tickets/)
+  assert.match(page, /<a class="more" href="https:\/\/tickets\.example\.org\/quiz" rel="noopener">/)
+  assert.match(page, /<a class="more" href="\/old-wymondhamians">Old Wymondhamians<\/a>/)
+  // Nothing on the first page anyone sees is waiting to be written.
+  assert.doesNotMatch(wordsOf(await site.page('/events')), /find out more|dates and ticket/i)
+})
+
+test('a business is listed once the College has approved it, by its name and a link and nothing else', async () => {
+  assert.doesNotMatch(wordsOf(await site.page('/business-supporters')), /Our business supporters|approved by the College before/)
+  const page = await full.page('/business-supporters')
+  const list = /<h2[^>]*id="supporters">[\s\S]*?<ul[^>]*>([\s\S]*?)<\/ul>/.exec(page)[1]
+  assert.deepEqual(wordsOf(list.replace(/<\/li>/g, ' | ')).split(' | ').map(s => s.replace(/ ?\|$/, '')).filter(Boolean), SUPPORTERS.filter(s => s.approved && s.published !== false).map(s => s.name))
+  assert.deepEqual([...list.matchAll(/<a\b[^>]*>/g)].map(m => m[0]), ['https://quince.example.org/', 'https://marmalade.example.org/'].map(to => `<a class="plaque-name" href="${to}" rel="sponsored noopener">`))
+  // Who is waiting, who has gone, and what is noted about any of them is nowhere.
+  for (const [at, path] of EVERY()) {
+    const all = await at.page(path)
+    for (const hidden of ['Waiting to be Approved', 'waiting.example', 'No Longer Listed', 'gone.example', NOTED, 'umbrellas</']) assert.ok(!all.includes(hidden), `${hidden} on ${path}`)
+  }
+})
+
+test('the terrace is as the database has it, and a slab is gold once it has been paid for', async () => {
+  const slabsOf = (page) => [...page.matchAll(/<button class="slab([^"]*)" type="button" data-slab="([^"]*)"([^>]*) disabled>([\s\S]*?)<\/button>/g)].map(([, look, name, more, inside]) => ({ gold: look === ' slab-gold', name, more: more.trim(), words: wordsOf(inside) }))
+  const first = slabsOf(await site.page('/pave-the-pavilion'))
+  assert.equal(first.length, 60)
+  for (const s of first) assert.deepEqual([s.gold, s.more], [false, 'aria-pressed="false"'], s.name)
+  assert.equal(new Set(first.map(s => s.words)).size, 60, 'each is told from the rest by someone listening')
+  assert.equal(first[13].words, 'Row 2, slab 4')
+  const before = wordsOf(await site.page('/pave-the-pavilion'))
+  assert.match(before, /60 slabs, waiting for gold/)
+  assert.doesNotMatch(before, /\b0 of|slabs gold|of 60/)
+  assert.match(before, /This is an illustration\. How the terrace is laid, and how many slabs it has, will be settled before any are sold\./)
+
+  const page = await full.page('/pave-the-pavilion')
+  const gold = slabsOf(page).filter(s => s.gold)
+  assert.deepEqual(gold.map(s => [s.name, s.words]), [['Row 2, slab 4', 'Row 2, slab 4 , gold: The Quince family'], ['Row 3, slab 7', 'Row 3, slab 7 , gold']])
+  assert.match(wordsOf(page), /2 of 60 slabs gold/)
+  assert.match(page, /<progress class="bar" max="60" value="2" aria-label="Slabs that are gold"><\/progress>/)
+  assert.match(page, /<ul class="roll"><li>The Quince family<\/li><\/ul>/)
+  for (const [, , name, paid] of SLABS) if (!paid) assert.ok(!page.includes(name), name)
+})
+
+test('nothing is priced that the PSA has not put a price on, or said to be on sale', async () => {
+  for (const path of ['/become-a-member', '/pave-the-pavilion']) {
+    for (const at of [site, full]) assert.doesNotMatch(wordsOf(await at.page(path)), /£|\bpence\b|\bcosts?\b/, path)
+  }
+  assert.match(wordsOf(await site.page('/pave-the-pavilion')), /Slabs are not on sale yet\./)
+  assert.match(wordsOf(await site.page('/become-a-member')), /Subscriptions are not open yet\./)
+})
+
+test('a page with a calculator is whole before anyone touches it, and says to choose again on JustGiving', async () => {
+  const monthly = wordsOf(await site.page('/give-monthly'))
+  assert.match(monthly, /Sport receives each month £12\.50 Over a year £150 Give monthly on JustGiving Choose monthly on JustGiving and enter £10 \./)
+  for (const [gift, year] of [['£5', '£75'], ['£10', '£150'], ['£25', '£375'], ['£50', '£750']]) assert.ok(monthly.includes(`${gift} a month ${year} a year with Gift Aid`), gift)
+  const double = wordsOf(await site.page('/double-your-support'))
+  assert.match(double, /Your gift £100 Gift Aid £25 Employer £100 Sport receives £225/)
+  assert.match(double, /You give With Gift Aid Employer matched Both £10 £12\.50 £20 £22\.50 £100 £125 £200 £225 £1,000 £1,250 £2,000 £2,250/)
+  // The ready-made email says who the gift was to, and nothing of who is asking.
+  const [mailto] = linksIn(await site.page('/double-your-support')).filter(to => to.startsWith('mailto:'))
+  const email = new URL(mailto)
+  assert.equal(email.pathname, '')
+  assert.equal(email.searchParams.get('subject'), 'Matched giving request for Wymondham College PSA')
+  assert.match(email.searchParams.get('body'), /^Hello,\r\n\r\nI have made a donation to the Wymondham College Parent Staff Association \(registered charity 273057\) .*\r\n\r\nThank you\.$/s)
+})
+
 test('what John decided about the cricket covers', async () => {
   const words = wordsOf(await site.page('/future-projects'))
   assert.match(words, /Three quotes have been obtained\./)
   assert.match(words, /Up to 10 teams/)
   assert.doesNotMatch(words, /supplier|at most/i)
-  assert.match(words, /Now raising £2,500 for cricket covers, with football box goals already funded\./)
+  assert.match(words, /Now raising £2,500 for cricket covers, with football goals already funded\./)
   assert.match(words, /Indicative total about £4,750/)
 })
 

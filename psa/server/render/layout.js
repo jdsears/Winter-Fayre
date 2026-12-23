@@ -61,7 +61,8 @@ ${built.fonts.map(f => html`<link rel="preload" href="${f}" as="font" type="font
 
 const shield = (brand, size, cls) => html`<img class="${cls}" src="${brand.shield.src}" width="${size}" height="${size}" alt="">`
 
-function header(view) {
+// over   whether it lies over the picture at the top of the page
+function header(view, over) {
   const { content, assets, page } = view
   const link = (key, label, cls = '') => {
     const to = content.to(key)
@@ -70,7 +71,7 @@ function header(view) {
   const groups = GROUPS.map(g => ({ ...g, pages: content.open.filter(p => p.group === g.key) })).filter(g => g.pages.length)
   // With no script, Menu goes to the links at the foot of the page. The
   // script makes it a button that opens the panel under it.
-  return html`<header class="top" data-top>
+  return html`<header class="top${over ? ' top-over' : ''}" data-top>
   <div class="wrap top-row">
     <a class="home" href="/"${page?.key === 'home' ? raw(' aria-current="page"') : ''}>
       <span class="home-shield" data-shield>${shield(assets.brand, 56, 'shield')}</span>
@@ -135,6 +136,7 @@ function footer(view) {
     <div class="foot-end">
       <p class="foot-charity">${SITE.charity} · Registered charity ${SITE.number}</p>
       <p>Funds raised remain PSA funds, allocated by the PSA as now.</p>
+      <p>The pictures of the fields and equipment are illustrations.</p>
       ${content.to('privacy') && html`<p><a href="${content.to('privacy')}"${page?.key === 'privacy' ? raw(' aria-current="page"') : ''}>Privacy</a></p>`}
     </div>
   </div>
@@ -144,13 +146,15 @@ function footer(view) {
 // title         the words in a browser's tab
 // description   one plain sentence, for search engines and shared links
 // body          the page's own words
-export function document({ view, title, description = '', body, bare = false }) {
+// over          whether the page starts with a picture that goes to the
+//               top of the screen, with the header over it
+export function document({ view, title, description = '', body, bare = false, over = false }) {
   return typeset(`<!doctype html>\n${html`<html lang="en-GB">
 ${head({ view, title, description })}
 <body>
 <a class="skip" href="#words">Skip to the page</a>
 <div class="site">
-${bare ? '' : header(view)}
+${bare ? '' : header(view, over)}
 <main id="words" tabindex="-1">
 ${body}
 </main>

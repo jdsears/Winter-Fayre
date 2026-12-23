@@ -18,11 +18,21 @@ const SAID = {
   elsewhere: () => 'Please fill in the form here.',
 }
 
+// A box to tick and the words beside it, all of which can be pressed.
+export const tick = (words, inside, ticked) => html`<label class="tick"><input type="checkbox" ${inside}${ticked && html` checked`}><span>${words}</span></label>`
+
+const ticks = (form, f) => html`<fieldset class="field ticks">
+        <legend>${f.label} <span class="field-note">(as many as you like)</span></legend>
+        ${f.options.map(o => tick(o, html`name="${f.id}" value="${o}"`, form.values[f.id]?.includes(o)))}
+      </fieldset>
+      `
+
 function field(form, f) {
+  if (f.kind === 'ticks') return ticks(form, f)
   const id = `${form.at}-${f.id}`
   const value = form.values[f.id] || ''
   const wrong = form.errors[f.id]
-  const shared = html`id="${id}" name="${f.id}"${f.most && html` maxlength="${f.most}"`}${f.ask && html` required`}${f.fills && html` autocomplete="${f.fills}"`}${wrong && html` aria-invalid="true" aria-describedby="${id}-wrong"`}`
+  const shared = html`id="${id}" name="${f.id}"${f.most && html` maxlength="${f.most}"`}${f.ask && html` required`}${f.fills && html` autocomplete="${f.fills}"`}${f.keys && html` inputmode="${f.keys}"`}${wrong && html` aria-invalid="true" aria-describedby="${id}-wrong"`}`
   const box = {
     line: () => html`<input ${shared} value="${value}">`,
     email: () => html`<input type="email" ${shared} value="${value}">`,

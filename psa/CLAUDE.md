@@ -36,6 +36,7 @@ Node 22, Express, pages drawn on the server, Vite for the page script, three.js 
 - Colours are set once, at the top of `client/site.css`. A test refuses a colour written anywhere else.
 
 ```
+shared/       giving.js: the sums of the calculators, read by the server and the page script alike
 server/       index.js starts it, app.js has the routes, pages.js the list of pages, content.js reads the
               database (a few seconds' copy, and the last good one if it goes away), texts.js the passages
               an admin may change, words.js and typeset.js what an editor typed made into a page,
@@ -46,9 +47,10 @@ server/       index.js starts it, app.js has the routes, pages.js the list of pa
               small.js the files and how they are sent, render/ the pages (parts.js has what they share,
               form.js draws a form)
 client/       site.css and main.js: the menu, the figure that counts up, headings and cards that rise;
-              fonts/ with their licences
+              give.js the calculators, slabs.js the terrace; fonts/ with their licences
 migrations/   the database, one numbered file at a time
-assets/brand/ the logo and shield
+assets/       brand/ the logo and shield, pictures/ the fields and the equipment at each size they are
+              shown, 3d/ the Blender scripts that make those pictures (its README.md says how)
 tests/        node:test against a real Postgres, and a word search of the whole repository;
               support/invented.js fills every list with invented entries, for the tests and the check;
               support/forms.js has a stand-in for the email: no test or check ever sends one
@@ -60,6 +62,7 @@ npm install
 npm run dev          # build, bring the database up to date, serve on http://localhost:3000
 npm test             # the server's tests, then the page script's
 npm run check        # build, then every page in a real browser from 320 to 1440 wide
+                     # (CHECK_ONLY=forms,used runs a few parts of it while something is put right)
 npm run migrate      # bring the database in DATABASE_URL up to date
 ```
 
@@ -152,14 +155,20 @@ The server fetches the Behold feed once an hour, keeps the last good copy, and f
 
 ## Look, motion and 3D
 
+The look is **golden hour on the College fields, with the finish of an honours board**: the evening views at the tops of pages, each project on a base with a gold rim like a medal, large figures in gold leaf. John asked for it to be "really special and premium" (23 December 2026). The agreed design sets the words, their order and the colours; the finish may go beyond it. New pages are built in the same style, from what is in `server/render/parts.js`.
+
 - Colours, set once: purple `#633053`, deep `#4d2341`, footer `#45213b`, raised panel `#6e3a5e`, gold `#d6b36a`, pale gold `#e8cf95`, cream `#f7f3ee`, muted text `#574454`. **Gold is for text on purple only.** On white or cream it cannot be read.
 - The logo and shield are shown as supplied, on their own purple. Do not redraw or recolour them.
+- **The pictures** (`assets/pictures/`, `server/render/pictures.js`) are illustrations made in Blender, and the foot of every page says so. None may look like, or be described as, a photograph of a real event, and nobody is in any of them. An evening view carries "An artist's impression of" in its alt text. `assets/3d/README.md` holds what must stay true of them: one scale on each base, the College's own things in their own colours, the fields laid out as they are, and no maker's name, league's mark or union's mark.
+- **The photographs John sends are to work from.** None goes on the site or into the repository unless he has said that one may, and never one with a pupil in it but through the admin.
+- On an evening sky stand only the line over the heading and the heading itself. On a phone everything else is below the picture. `npm run check` measures words against what is really behind them.
+- Gold leaf (`.leaf`) is for figures, and for a heading's last words. It takes no `text-shadow`: a browser draws that over the gold and dulls it.
 - WCAG 2.2 AA: visible focus, a skip link, labelled fields, one main heading a page, tables with proper headers.
 - Animate only `transform` and `opacity`. Never take over scrolling. No sound anywhere.
 - **The home page's 3D story** starts from the arcade's (`client/story/`): the words are the story and are never covered, the picture's room is in the page from the start so nothing jumps, and drawing eases off on a slow phone. The setting is a summer evening on the College fields in purple dusk and gold light: no snow, Christmas trees, snowmen, presents, stars or fayre boards. Captions and amounts come from the database.
-- **The pavilion terrace** takes its slabs from the database. The grid of buttons beside it is the real control, and the 3D follows it. Until photographs of the real pavilion arrive, it is a plain one, described as an artist's impression.
+- **The pavilion terrace** takes its slabs from the database. The grid of buttons beside it is the real control, and the 3D follows it. It follows John's photographs of the pavilion (`assets/3d/things.py`), and is described as an artist's impression.
 - **Blender models** are scripts in `assets/3d/`, committed with the GLB they export: real sizes in metres, no maker's names. Blender itself is never part of the build.
-- Budgets: first load on a phone under 250 KB before 3D and photographs, with three.js not in it. Models under 1.5 MB on the home page and 1 MB on the pavilion page, fetched as the section nears the screen. 30 frames a second on a mid-range phone, pixel ratio 2 at most, no drawing out of view. Lighthouse on mobile: 90 for performance and 95 for accessibility on the home page.
+- Budgets: first load on a phone under 250 KB before 3D and pictures, with three.js not in it, and under 400 KB of pictures before anyone scrolls. Models under 1.5 MB on the home page and 1 MB on the pavilion page, fetched as the section nears the screen. 30 frames a second on a mid-range phone, pixel ratio 2 at most, no drawing out of view. Lighthouse on mobile: 90 for performance and 95 for accessibility on the home page.
 - With reduced motion, no WebGL, no script or data saving on: a still picture from the same scene, the final figures, and the film's poster with a play button.
 
 ## Phones first

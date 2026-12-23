@@ -1,8 +1,8 @@
-// The files a page needs: the built script and styles (Vite's, in dist/)
-// and the PSA's logo and shield (assets/brand/). Each is served by a
-// name with a piece of its own fingerprint in it, so a browser may keep
-// it for a year and a change is always a new name. They are small, so
-// all of them are held in memory.
+// The files a page needs: the built script and styles (Vite's, in dist/),
+// the PSA's logo and shield (assets/brand/) and the site's own pictures
+// (assets/pictures/). Each is served by a name with a piece of its own
+// fingerprint in it, so a browser may keep it for a year and a change is
+// always a new name. They are small, so all of them are held in memory.
 
 import crypto from 'node:crypto'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
@@ -55,22 +55,53 @@ const BRAND = {
   shield: { file: 'shield.webp', width: 216, height: 216 },
   logo340: { file: 'logo-340.webp', width: 340, height: 283 },
   logo680: { file: 'logo-680.webp', width: 680, height: 565 },
+  logo960: { file: 'logo-960.webp', width: 960, height: 798 },
   icon: { file: 'icon.png', width: 96, height: 96 },
   touch: { file: 'touch-icon.png', width: 180, height: 180 },
   share: { file: 'share.jpg', width: 1200, height: 630 },
+}
+
+// A file as it is kept, and the name it is asked for by.
+function kept(folder, file) {
+  const bytes = readFileSync(path.join(folder, file))
+  const mark = crypto.createHash('sha256').update(bytes).digest('hex').slice(0, 10)
+  const ext = path.extname(file)
+  return { name: `${path.basename(file, ext)}.${mark}${ext}`, made: { bytes, type: typeOf(file) } }
 }
 
 export function readBrand(folder = path.join(ROOT, 'assets', 'brand')) {
   const files = new Map()
   const brand = {}
   for (const [key, { file, width, height }] of Object.entries(BRAND)) {
-    const bytes = readFileSync(path.join(folder, file))
-    const mark = crypto.createHash('sha256').update(bytes).digest('hex').slice(0, 10)
-    const ext = path.extname(file)
-    const name = `${path.basename(file, ext)}.${mark}${ext}`
-    const made = { bytes, type: typeOf(file) }
+    const { name, made } = kept(folder, file)
     files.set(name, made)
     brand[key] = { src: `/brand/${name}`, width, height, ...made }
   }
   return { files, ...brand }
+}
+
+// How large a WebP picture is, as the file itself says.
+export function sizeOf(bytes) {
+  const kind = bytes.toString('latin1', 0, 4) === 'RIFF' && bytes.toString('latin1', 8, 16)
+  if (kind === 'WEBPVP8X') return { width: bytes.readUIntLE(24, 3) + 1, height: bytes.readUIntLE(27, 3) + 1 }
+  if (kind === 'WEBPVP8 ') return { width: bytes.readUInt16LE(26) & 0x3fff, height: bytes.readUInt16LE(28) & 0x3fff }
+  throw new Error('Not a WebP picture this can read.')
+}
+
+// The site's own pictures, by name. Each is there at a few widths, which
+// its files are named for: goals-480.webp and goals-960.webp. The widest
+// is last.
+export function readPictures(folder = path.join(ROOT, 'assets', 'pictures')) {
+  const files = new Map()
+  const pictures = new Map()
+  for (const file of readdirSync(folder)) {
+    const named = /^([a-z]+(?:-[a-z]+)*)-\d+\.webp$/.exec(file)
+    if (!named) continue
+    const { name, made } = kept(folder, file)
+    files.set(name, made)
+    if (!pictures.has(named[1])) pictures.set(named[1], [])
+    pictures.get(named[1]).push({ src: `/pictures/${name}`, ...sizeOf(made.bytes) })
+  }
+  for (const sizes of pictures.values()) sizes.sort((a, b) => a.width - b.width)
+  return { files, get: name => pictures.get(name) || null, names: [...pictures.keys()] }
 }

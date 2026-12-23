@@ -4,7 +4,7 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { FORMS, TRAP, emailOf, readForm } from '../server/forms.js'
+import { FORMS, TRAP, emailOf, formOf, readForm } from '../server/forms.js'
 import { createMail } from '../server/mail.js'
 import { PAGES } from '../server/pages.js'
 import { createLimit } from '../server/security.js'
@@ -32,8 +32,13 @@ async function fillIn(to, typed = {}, { at = site, headers = from(1), wait = 20_
 const said = (page) => wordsOf(page.match(/<p class="form-said"[\s\S]*?<\/p>/)?.[0] || '')
 const isThanked = (page) => /class="form form-sent"/.test(page)
 
+// A site with nothing in any list, and every page hidden.
+const BARE = { raising: [], wish: [], text: () => '', to: () => null }
+
 test('each form belongs to a page, and asks for a name and an address to reply to', () => {
-  for (const [page, form] of Object.entries(FORMS)) {
+  assert.deepEqual(PLACES.map(p => PAGES.find(q => q.path === p).key).sort(), Object.keys(FORMS).sort(), 'the tests fill in every one')
+  for (const page of Object.keys(FORMS)) {
+    const form = formOf(page, BARE)
     assert.ok(PAGES.some(p => p.key === page), page)
     const ids = form.fields.map(f => f.id)
     assert.equal(new Set(ids).size, ids.length, page)
@@ -41,8 +46,10 @@ test('each form belongs to a page, and asks for a name and an address to reply t
     for (const id of ['name', 'email']) assert.ok(form.fields.find(f => f.id === id).ask, `${page} ${id}`)
     for (const f of form.fields) {
       assert.match(f.id, /^[a-z]+$/)
-      assert.ok(f.kind === 'choice' ? new Set(f.options).size === f.options.length : f.most <= 5000, `${page} ${f.id}`)
+      if (['choice', 'ticks'].includes(f.kind)) assert.ok(f.options.length && new Set(f.options).size === f.options.length, `${page} ${f.id}`)
+      else assert.ok(f.most <= 5000, `${page} ${f.id}`)
     }
+    if (form.heads) assert.ok(form.fields.find(f => f.id === form.heads).ask, `${page} is headed by something that is always given`)
     for (const what of ['name', 'at', 'button', 'thanks']) assert.ok(form[what], `${page} ${what}`)
   }
 })
@@ -50,10 +57,11 @@ test('each form belongs to a page, and asks for a name and an address to reply t
 test('there are forms only where the site can send an email, and the privacy page says so', async (t) => {
   for (const to of PLACES) {
     const page = await site.page(to)
-    const { at } = FORMS[PAGES.find(p => p.path === to).key]
+    const { at, use = 'We use this only to reply to you' } = FORMS[PAGES.find(p => p.path === to).key]
     assert.match(page, new RegExp(`<form class="form" method="post" action="${to}#${at}-said">`))
     assert.match(page, new RegExp(`<h2 class="rise" id="${at}">`))
-    assert.match(wordsOf(page), /We use this only to reply to you/)
+    assert.match(use, /^We use this only to (reply|write) to you/, to)
+    assert.ok(wordsOf(page).includes(use), to)
     assert.match(page, /<a href="\/privacy">Privacy<\/a><\/p>\s*<\/form>/)
   }
   assert.match(wordsOf(await site.page('/privacy')), /goes to the PSA as an email.*keeps no copy.*carried by Resend/)
@@ -95,6 +103,50 @@ test('what someone sends reaches the PSA as one plain email, and they are thanke
   assert.match(box.sent[2].text, /or as a parent: Nothing typed\n/)
 })
 
+test('each other form says in its email what its page asked', async () => {
+  const lines = async (to, typed) => {
+    box.sent.length = 0
+    assert.ok(isThanked((await fillIn(to, typed)).page), to)
+    return [box.sent[0].subject, ...box.sent[0].text.split('\n\n')[1].split('\n')]
+  }
+  assert.deepEqual(await lines('/events'), ['Volunteering: Ottoline Penhaligon', 'Name: Ottoline Penhaligon', 'Email: ottoline@example.org', 'I could help with: Sports Day, Introductions to businesses and sponsors'])
+  assert.deepEqual(await lines('/become-a-member'), ['Supporter subscriptions: Peregrine Quill', 'Full name: Peregrine Quill', 'Email: peregrine.quill@example.org', 'The subscription for me: Alumni', 'My connection to the College: Old Wymondhamian'])
+  // The PSA thinks of a business by its own name.
+  assert.deepEqual(await lines('/business-supporters'), ["Business supporters: Quince & Daughters' Umbrellas", "Business name: Quince & Daughters' Umbrellas", 'Website address for your listing: quince.example.org', 'Contact name: Leocadia Quince', 'Email: leocadia@example.org', 'Your gift is for: Cricket covers'])
+  assert.deepEqual(await lines('/pave-the-pavilion'), ['Pave the Pavilion: Leocadia Quince', 'Name: Leocadia Quince', 'Email: leocadia@example.org', 'My slab would be for: A team or a House'])
+})
+
+test('of what is ticked, only what there was to tick is read, and nothing need be', async () => {
+  box.sent.length = 0
+  assert.ok(isThanked((await fillIn('/events', { help: [] })).page))
+  assert.match(box.sent[0].text, /I could help with: Nothing ticked\n/)
+  assert.ok(isThanked((await fillIn('/events', { help: 'Sports Day' })).page))
+  assert.match(box.sent[1].text, /I could help with: Sports Day\n/)
+  const planted = '<b>Something else</b>'
+  assert.ok(isThanked((await fillIn('/events', { help: [planted, 'Sports Day', 'Sports Day'] })).page))
+  assert.match(box.sent[2].text, /I could help with: Sports Day\n/)
+  // What was ticked is still ticked when something else needs putting right.
+  const { status, page } = await fillIn('/events', { email: 'ottoline', help: ['Photography and stories', planted] })
+  assert.equal(status, 422)
+  assert.deepEqual(boxesOf(page).help, ['Photography and stories'])
+  assert.ok(!page.includes('Something else'))
+})
+
+test('a business may choose what its gift is for from what there is to give to', async (t) => {
+  const own = await startSite({ t, mail: box.mail, formsTo: TO, now })
+  const choices = async () => [...(await own.page('/business-supporters')).match(/<select[\s\S]*?<\/select>/)[0].matchAll(/<option value="([^"]*)"/g)].map(m => m[1])
+  assert.deepEqual(await choices(), ['Sport as a whole', 'Cricket covers', 'Sports Awards Evening', 'Sports Day', 'Colours Legacy Fund', 'Flagship matchday facilities', 'Pave the Pavilion'])
+  await own.db.rows("update projects set status = 'funded' where slug = 'cricket-covers'")
+  await own.db.rows("delete from projects where status = 'wish'")
+  await own.db.rows("update pages set published = false where key = 'pavilion'")
+  own.app.forgetContent()
+  assert.deepEqual(await choices(), ['Sport as a whole', 'Sports Awards Evening', 'Sports Day', 'Colours Legacy Fund'])
+  // And something that has gone since the page was drawn has to be chosen again.
+  const { status, page } = await fillIn('/business-supporters', {}, { at: own })
+  assert.equal(status, 422)
+  assert.match(page, /id="your-gift-towards-wrong">Please choose one of these\./)
+})
+
 test('nothing from a form is kept in the database or the log, whether or not it went', async (t) => {
   // The real sender, asking a Resend that repeats what it was given.
   const logged = []
@@ -102,7 +154,7 @@ test('nothing from a form is kept in the database or the log, whether or not it 
   const resend = async (to, { body }) => new Response(JSON.stringify({ name: 'validation_error', message: `Refused: ${body}` }), { status: answer })
   const mail = createMail({ key: 're_invented', from: 'PSA <psa@example.org>', ask: resend, pause: 1, log: { error: (...w) => logged.push(w.join(' ')) } })
   const own = await startSite({ t, mail, formsTo: TO, now })
-  const planted = ['Ottoline', 'ottoline@example.org', 'marmalade', 'Peregrine', '1971', 'a sporting alumnus', 'Slippery', 're_invented', '127.0.0.1']
+  const planted = ['Ottoline', 'ottoline@example.org', 'marmalade', 'Peregrine', '1971', 'a sporting alumnus', 'Slippery', 'Leocadia', 'quince', 'Introductions to businesses', 'A team or a House', 're_invented', '127.0.0.1']
   for (answer of [200, 422, 500]) {
     for (const to of PLACES) {
       const { page } = await fillIn(to, to === '/about' ? {} : { wish: 'Tell you about a sporting alumnus' }, { at: own })
@@ -120,7 +172,7 @@ test('nothing from a form is kept in the database or the log, whether or not it 
     assert.ok(!everything.includes(p), `${p} is in the database`)
     assert.ok(![...own.logged, ...logged].join('\n').includes(p), `${p} is in the log`)
   }
-  assert.deepEqual(logged, ['An email could not be sent: 422 validation_error', 'An email could not be sent: 422 validation_error', 'An email could not be sent: 500 validation_error', 'An email could not be sent: 500 validation_error'])
+  assert.deepEqual(logged, [422, 500].flatMap(status => PLACES.map(() => `An email could not be sent: ${status} validation_error`)))
   assert.deepEqual(own.logged, [])
 })
 
@@ -174,6 +226,8 @@ test('a slip is named beside its box, and is never sent or counted', async () =>
     ['/about', { message: 'O'.repeat(5001) }, 'message', 'Please keep this to 5,000 letters or fewer.'],
     ['/old-wymondhamians', { years: 'O'.repeat(101) }, 'years', 'Please keep this to 100 letters or fewer.'],
     ['/old-wymondhamians', { wish: '' }, 'wish', 'Please choose one of these.'],
+    ['/business-supporters', { business: '' }, 'business', 'Please give the name of your business.'],
+    ['/business-supporters', { web: 'O'.repeat(301) }, 'web', 'Please keep this to 300 letters or fewer.'],
   ]
   for (const [to, typed, field, words] of [...slips, ...slips, ...slips]) {
     const { status, page } = await fillIn(to, typed, { headers: from(2), wait: 5000 })
@@ -185,7 +239,7 @@ test('a slip is named beside its box, and is never sent or counted', async () =>
     assert.equal(page.match(/aria-invalid/g).length, 1)
   }
   assert.equal(box.sent.length, 0)
-  // Twenty seven slips in a row, and the first one put right still goes.
+  // Thirty three slips in a row, and the first one put right still goes.
   assert.ok(isThanked((await fillIn('/about', {}, { headers: from(2) })).page))
 })
 

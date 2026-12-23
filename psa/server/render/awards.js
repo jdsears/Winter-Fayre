@@ -8,6 +8,8 @@ import { pounds } from '../figures.js'
 import { awardsOf, groupsOf, winnerIn } from '../awards.js'
 import { document, giveLink, titled } from './layout.js'
 import { pageTop, bandHead, namesIn, whereFundsAre } from './parts.js'
+import { picture } from './pictures.js'
+import { sportIcon } from './art.js'
 
 const PERSONALITY = 'Sports Personality of the Year'
 const PLAYERS = 'Players of the Year'
@@ -102,6 +104,12 @@ function support({ content }) {
 </section>`
 }
 
+// A sport's icon in gold, on a disc of the College's purple.
+export const sportDisc = (name) => {
+  const drawn = sportIcon(name, 28)
+  return drawn && html`<span class="disc">${drawn}</span>`
+}
+
 function sports(view) {
   const { content } = view
   if (!content.sports.length) return ''
@@ -109,9 +117,9 @@ function sports(view) {
   return html`<section class="band band-cream" aria-labelledby="sports">
   <div class="wrap stack">
     ${bandHead('sports', { over: 'Recent success', title: 'Our sports' })}
-    <ul class="cards cards-sports">${content.sports.map(s => html`
-      <li class="edged sport-card rise">
-        <div class="sport-head"><h3 class="sport-name">${s.name}</h3>${s.teamCount > 0 && html`<p class="sport-teams">${s.teamCount} ${s.teamCount === 1 ? 'team' : 'teams'}</p>`}</div>
+    <ul class="cards-packed">${content.sports.map(s => html`
+      <li class="card sport-card rise">
+        <div class="sport-head">${sportDisc(s.name)}<h3 class="sport-name">${s.name}</h3>${s.teamCount > 0 && html`<p class="sport-teams">${s.teamCount} ${s.teamCount === 1 ? 'team' : 'teams'}</p>`}</div>
         <p class="small">${line(s.honours)}</p>
         ${s.teams.length > 0 && html`<ul class="pills" aria-label="${s.name} teams">${s.teams.map(t => html`<li class="pill pill-cream">${t}</li>`)}</ul>`}
       </li>`)}
@@ -136,7 +144,8 @@ export function renderAwards(view) {
       over: 'Honours and awards',
       title: 'Competing locally, regionally and nationally',
       words: html`<p class="soft hero-text">Recent success across our major sports, ${awards.size ? 'the teams that make it happen, and the students recognised at the Sports Awards Evening' : 'and the teams that make it happen'}.</p>`,
-      beside: boxes.length > 0 && html`<ul class="boxes">${boxes.map(([figure, words]) => html`
+      beside: picture(view, 'awards', { cls: 'top-picture', sizes: '(min-width: 1000px) 560px, (min-width: 600px) 60vw, 100vw', now: true }),
+      below: boxes.length > 0 && html`<ul class="boxes">${boxes.map(([figure, words]) => html`
       <li class="box"><span class="box-figure">${figure}</span> <span>${words}</span></li>`)}
     </ul>`,
     })}

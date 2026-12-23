@@ -33,6 +33,21 @@ export const STORY = {
   ].join('\n\n'),
 }
 
+// Businesses: those the College has approved, one it has not, and one
+// that has been taken down. What is noted about each is for the admin.
+export const NOTED = 'Told us over a cup of tea about a gift of three hundred umbrellas'
+export const SUPPORTERS = [
+  { name: "Quince & Daughters' Umbrellas", link: 'https://quince.example.org/', approved: true },
+  { name: 'The Long-Established Invented Marmalade and Preserving Company of East Anglia', link: 'https://marmalade.example.org/', approved: true },
+  { name: 'A Shop With No Website', approved: true },
+  { name: 'Waiting to be Approved', link: 'https://waiting.example.org/' },
+  { name: 'No Longer Listed', link: 'https://gone.example.org/', approved: true, published: false },
+]
+
+// Slabs of the terrace, by row and column: two that have been paid for,
+// one of them with no name to show, and one with a name but not paid for.
+export const SLABS = [[2, 4, 'The Quince family', true], [3, 7, '', true], [5, 1, 'Not Paid For Yet', false]]
+
 // Something in every list, so that every part of every page is drawn:
 // for the tests, and for the browser check. The names, the sums and the
 // words are as long as real ones, so that whatever has to fit is seen to.
@@ -51,5 +66,8 @@ export async function fillWithInvented(db) {
   await db.rows("update projects set raised_pence = 40000, raised_on = '2027-01-12' where slug = 'cricket-covers'")
   await db.rows("update projects set raised_pence = 7000, raised_on = '2027-01-12' where slug = 'colours-legacy-fund'")
   await db.rows("insert into texts (key, value) values ('news.term', '£1,200')")
+  for (const [i, s] of SUPPORTERS.entries()) await db.rows('insert into supporters (name, link, approved, published, private_note, position) values ($1, $2, $3, $4, $5, $6)', [s.name, s.link || '', Boolean(s.approved), s.published !== false, NOTED, i])
+  for (const [row, column, name, paid] of SLABS) await db.rows('update slabs set shown_name = $3, paid = $4 where row_number = $1 and column_number = $2', [row, column, name, paid])
+  await db.rows("insert into events (name, on_day, words, label, link, position) values ('An invented quiz night in aid of cricket', '2099-03-14', 'Teams of up to eight, with a supper that was made up too.', 'Tickets', 'https://tickets.example.org/quiz', 99)")
   await db.rows("insert into stories (slug, title, label, summary, body, published_at) values ($1, $2, $3, $4, $5, now())", [STORY.slug, STORY.title, STORY.label, STORY.summary, STORY.body])
 }
