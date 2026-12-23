@@ -6,13 +6,13 @@ This file is in a public repository. Names, inboxes and the reasons behind some 
 
 ## Where it stands
 
-**Phase 0: protecting the arcade** (started 23 December 2026). The repository now has room for this site: its rules, its first tests and its own job in GitHub's checks. Nothing of the site itself is built yet. The arcade still has to come off `railway.toml`, which Railway stops reading on 1 January 2027: that is done in Railway's settings, by John, before the file is deleted.
+**Phase 1 is built** (23 December 2026): the service, its database, the lock, the design, the header and footer, and the Home, About and Privacy pages. **It is not on Railway yet.** Its service cannot be made until the arcade has come off `railway.toml`, which Railway stops reading on 1 January 2027. That is done in Railway's settings, by John, before the file is deleted: see "Railway, in this order" below.
 
 | Phase | Work | State |
 | --- | --- | --- |
 | 0 | Protect the arcade | Repository side done. Railway side waiting on John |
-| 1 | Service, database, preview lock, design system, header and footer, Home, About, Privacy | Next |
-| 2 | All other pages, page switches and seed data | |
+| 1 | Service, database, preview lock, design system, header and footer, Home, About, Privacy | Built. Waiting for its service on Railway |
+| 2 | All other pages, page switches and seed data | Next |
 | 3 | Admin: signing in, roles, every list, photographs, the awards import, the log | |
 | 4 | Forms, giving links and counts, Instagram, film | |
 | 5 | Blender models, the 3D story, the terrace, motion | |
@@ -36,8 +36,26 @@ All on 23 December 2026, in his brief.
 2. If the arcade's settings show a Config File path, it is cleared.
 3. `railway.toml` is deleted by pull request, and `/health` on the arcade is checked for `"kept":"file"`.
 4. **Only then is this site's service created.** Railway reads a `railway.toml` at the top of a repository as well as at a service's own root, so a new service made while the arcade's file is still there could be given the arcade's settings.
-5. This site's service: root directory `/psa`, watch path `/psa/**`, and the commands in `psa/CLAUDE.md`. Then Postgres, and a storage bucket in a European region, which cannot be changed later.
+5. Postgres first, then this site's service: root directory `/psa`, watch path `/psa/**`, and the commands in `psa/CLAUDE.md`. For phase 1 it needs `NODE_ENV` (production), `DATABASE_URL` (by reference to Postgres), `SESSION_SECRET` (a long random value) and `PREVIEW_PASSWORD`. `SITE_ORIGIN` can wait until there is a domain: until then the site uses the address Railway gave it. The storage bucket is needed from phase 3, in a European region, which cannot be changed later.
 6. Railway turns on scheduled database backups by itself on its Pro and Enterprise plans only. On any other plan they are switched on by hand, in the database's Backups tab.
+
+## What is built
+
+**The service** (`server/`). Express, with every page drawn on the server.
+
+- **One list of pages** (`server/pages.js`). The menu, the footer, the sitemap and every link ask it. A page is there only when it has been written (`server/render/index.js`) and its switch in the database is on, so the pages of phase 2 will appear in the menu and in the home page's buttons by themselves as each is written. Bands of the home page that lead to a page not yet there are left out until it is.
+- **The database** (`migrations/`, `server/migrate.js`, `server/seed.js`). Numbered SQL files, each run once by `npm run migrate`, in turn if two copies start together. A file that has been run may not be changed: the next change is a new file. What the site starts with is added once and never put back or overwritten, so what an admin changes or deletes stays that way.
+- **If the database goes away** the last copy of the pages goes on being shown, and giving still works. A new copy of the site with no copy to show says so plainly.
+- **The health check** says no until the new copy has reached a database that is up to date, so a bad deploy never replaces a good one. After that it always says yes, because Railway restarts a copy that keeps saying no, and a restart would lose the pages being shown. It says how the database is in words: `ok`, `behind` (run `npm run migrate`) or `away`.
+- **The lock** (`server/preview.js`). One cookie, the same for everyone, for 30 days. Changing the password shuts everyone out again. Ten tries in ten minutes for one connection, two hundred for everyone.
+- **Pages are sent squeezed** by the service itself (`server/small.js`), because Railway does not do it.
+- **Giving.** `/give` and `/give/<fund>` count the tap and send the visitor to JustGiving, which is not told where they came from.
+
+**The look** (`client/site.css`). Colours are set once at the top and a test refuses one written anywhere else. While the fonts load, one the phone already has is shown at the same width, so nothing jumps.
+
+**Measured on 23 December 2026:** the home page is 157 KB on a phone (the budget is 250 before 3D and photographs). Lighthouse on a phone: 100 for performance and 100 for accessibility on all three pages.
+
+**What differs from the design, and why.** The top of the home page has no picture: the design shows the old appeal poster, which is not to be used, and the 3D story takes its place in phase 5. The space for a film or photograph under "Sport is not an extra here" is closed up until there is one. The Instagram pictures come with phase 4. On About, the committee is left out until there are names to show, and the contact form comes with the site's email in phase 4: until then the page links to the PSA on the College website. The privacy page says exactly what the site does today, and grows with it.
 
 ## Found while reading the brief against the design
 

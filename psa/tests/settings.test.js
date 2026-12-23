@@ -1,0 +1,53 @@
+// The service's settings (server/settings.js).
+
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync, readdirSync } from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { readSettings } from '../server/settings.js'
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const FULL = { NODE_ENV: 'production', PORT: '8080', SITE_ORIGIN: 'https://example.org/', DATABASE_URL: 'postgres://localhost/x', SESSION_SECRET: 'a long random value', PREVIEW_PASSWORD: ' an invented password ' }
+
+test('settings are read, and tidied where a slip is easy', () => {
+  assert.deepEqual(readSettings(FULL), { production: true, port: 8080, origin: 'https://example.org', databaseUrl: 'postgres://localhost/x', previewPassword: 'an invented password', secret: 'a long random value', problems: [] })
+})
+
+test('on Railway the site is as strict as it should be, even if a setting was forgotten', () => {
+  const s = readSettings({ RAILWAY_ENVIRONMENT_NAME: 'an environment', RAILWAY_PUBLIC_DOMAIN: 'psa.example.org', DATABASE_URL: 'x' })
+  assert.equal(s.production, true)
+  assert.equal(s.origin, 'https://psa.example.org')
+  assert.equal(readSettings({}).production, false)
+})
+
+test('the site\'s address is the one that was set, then Railway\'s, then this machine\'s', () => {
+  assert.equal(readSettings({ ...FULL, RAILWAY_PUBLIC_DOMAIN: 'other.example.org' }).origin, 'https://example.org')
+  assert.equal(readSettings({ PORT: '4000' }).origin, 'http://localhost:4000')
+  const slip = readSettings({ ...FULL, SITE_ORIGIN: 'example.org', RAILWAY_PUBLIC_DOMAIN: 'psa.example.org' })
+  assert.equal(slip.origin, 'https://psa.example.org')
+  assert.match(slip.problems.join(), /SITE_ORIGIN is not a full address/)
+})
+
+test('an empty password is no password, and a short one is remarked on', () => {
+  assert.equal(readSettings({ ...FULL, PREVIEW_PASSWORD: '   ' }).previewPassword, null)
+  assert.match(readSettings({ ...FULL, PREVIEW_PASSWORD: 'short' }).problems.join(), /PREVIEW_PASSWORD is short/)
+})
+
+test('a problem is said by the setting\'s name and never with its value', () => {
+  const said = readSettings({ NODE_ENV: 'production', SITE_ORIGIN: 'a wrong value', PREVIEW_PASSWORD: 'tiny' }).problems.join('\n')
+  for (const name of ['SITE_ORIGIN', 'DATABASE_URL', 'SESSION_SECRET', 'PREVIEW_PASSWORD']) assert.ok(said.includes(name), name)
+  assert.doesNotMatch(said, /a wrong value|tiny/)
+})
+
+test('every setting the site reads is in .env.example, by name and with no value', () => {
+  const example = readFileSync(path.join(ROOT, '.env.example'), 'utf8')
+  const lines = example.split('\n').filter(l => l && !l.startsWith('#'))
+  for (const l of lines) assert.match(l, /^[A-Z_]+=$/, l)
+  const named = new Set(lines.map(l => l.slice(0, -1)))
+  const files = readdirSync(path.join(ROOT, 'server'), { recursive: true }).filter(f => f.endsWith('.js')).map(f => `server/${f}`)
+  const read = new Set([...files, 'tools/migrate.js'].flatMap(f => [...readFileSync(path.join(ROOT, f), 'utf8').matchAll(/\benv\.([A-Z_]+)/g)].map(m => m[1])))
+  // Railway's own are not for anyone to set.
+  for (const name of read) assert.ok(named.has(name) || name.startsWith('RAILWAY_'), `${name} is read and not in .env.example`)
+  for (const name of named) assert.ok(read.has(name), `${name} is in .env.example and never read`)
+})
