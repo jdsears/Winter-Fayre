@@ -11,7 +11,7 @@ This file is in a public repository. Names, inboxes and the reasons behind some 
 | Phase | Work | State |
 | --- | --- | --- |
 | 0 | Protect the arcade | Repository side done. Railway side waiting on John |
-| 1 | Service, database, preview lock, design system, header and footer, Home, About, Privacy | Built. Waiting for its service on Railway |
+| 1 | Service, database, preview lock, design system, header and footer, Home, About, Privacy | Built and merged (pull request 23). Waiting for its service on Railway |
 | 2 | All other pages, page switches and seed data | Next |
 | 3 | Admin: signing in, roles, every list, photographs, the awards import, the log | |
 | 4 | Forms, giving links and counts, Instagram, film | |
@@ -67,7 +67,22 @@ To be dealt with as each page is built.
 - **Two sentences send people to a code on the appeal poster,** on Give Monthly and News. The poster asks for something already bought, so they are left out.
 - **The number of teams.** The awards page lists 67 against the 69 stated. Athletics is the one sport with teams and no number beside it, which may be the difference.
 
+## The pavilion, from John's photographs
+
+John sent two photographs of the cricket pavilion on 23 December 2026, with no one in them. They are not in this repository: photographs reach the site through the admin and its bucket (phase 3). This is what they show, for the 3D terrace in phase 5.
+
+- One long, low building of a single storey, with a dark slate roof running its whole length.
+- In the middle of the front, a small gable faced in timber boards, with a large round clock in it: white face, black rim.
+- Along the front, from the left: a door, a door with a glass panel beside it, two windows of three lights each under the gable, a door with a glass panel beside it, a door. Doors, windows and frames are white, and the doors are glazed.
+- A white post stands towards each end of the front, holding up the roof over a covered corner.
+- A single strip of pale paving runs along the front, level with the mown grass, which comes right up to it. Tall trees stand close behind.
+- The cricket square is out in front. Its stumps are dark blue.
+
+**The two do not agree about the walls.** In one they are honey coloured timber boards, with white railings of turned spindles round the two covered corners. In the other they are brown brick, with no railings to be seen. John has been asked which is how it stands today. The model follows his answer, and is still called an artist's impression, because the new paving has not been laid.
+
 ## Waiting on John
+
+- Which photograph shows the pavilion as it stands today, and whether both may be shown on the site.
 
 - The Railway steps above.
 - Whether the repository should be made private before the hidden pages' words are committed. It is public today, so their words could be read by anyone from the day they are pushed, whatever the site itself shows.
