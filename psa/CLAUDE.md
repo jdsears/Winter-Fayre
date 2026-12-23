@@ -30,20 +30,25 @@ Node 22, Express, pages drawn on the server, Vite for the page script, three.js 
 - Every page is complete with no script. The script adds the menu, calculators, motion and 3D.
 - `server/pages.js` is the one list of pages. A page can be reached, and is linked to, only when it is both written (`server/render/index.js`) and published (its switch in the database). Never write a link to a page without asking `content.to(key)`: a hidden page must leave the menu, the footer, the sitemap and every link at once.
 - Pages are written with the `html` tag (`server/html.js`), which escapes whatever is put into them. `raw()` is for the site's own fixed drawings and nothing else.
-- The database changes only by a new numbered file in `migrations/`. One that has been run is never edited: a test and `npm run migrate` both refuse it. What the site starts with is in `server/seed.js`, added once and never put back.
+- The database changes only by a new numbered file in `migrations/`. One that has been run is never edited: a test and `npm run migrate` both refuse it. What the site starts with is in `server/starting.js`, added once and never put back.
+- A passage an admin may change is in `server/texts.js` and is asked for by its name. A total that can be worked out from the entries is never typed into one.
+- What an editor types is drawn by `server/words.js` and never as markup. Write straight apostrophes and speech marks in the code: `server/typeset.js` sets the printed ones.
 - Colours are set once, at the top of `client/site.css`. A test refuses a colour written anywhere else.
 
 ```
 server/       index.js starts it, app.js has the routes, pages.js the list of pages, content.js reads the
-              database (a few seconds' copy, and the last good one if it goes away), figures.js the money,
-              migrate.js and seed.js the database, preview.js the lock, security.js the browser rules and
-              limits, counts.js the anonymous totals, assets.js and small.js the files and how they are
-              sent, render/ the pages
+              database (a few seconds' copy, and the last good one if it goes away), texts.js the passages
+              an admin may change, words.js and typeset.js what an editor typed made into a page,
+              figures.js the money, days.js the dates, awards.js the winners in tables, migrate.js,
+              seed.js and starting.js the database and what it starts with, preview.js the lock,
+              security.js the browser rules and limits, counts.js the anonymous totals, assets.js and
+              small.js the files and how they are sent, render/ the pages (parts.js has what they share)
 client/       site.css and main.js: the menu, the figure that counts up, headings and cards that rise;
               fonts/ with their licences
 migrations/   the database, one numbered file at a time
 assets/brand/ the logo and shield
-tests/        node:test against a real Postgres, and a word search of the whole repository
+tests/        node:test against a real Postgres, and a word search of the whole repository;
+              support/invented.js fills every list with invented entries, for the tests and the check
 tools/        check.mjs (npm run check), migrate.js, names.mjs (see above)
 ```
 

@@ -87,6 +87,9 @@ create table events (
   words text not null default '',
   label text not null default '',
   link text not null default '' check (link = '' or link like 'https://%'),
+  -- The page it is about, by key, if any. It leaves with that page when
+  -- the page is hidden.
+  leads_to text not null default '',
   published boolean not null default true,
   position integer not null default 0,
   created_at timestamptz not null default now(),

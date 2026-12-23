@@ -4,7 +4,8 @@
 
 import { html } from '../html.js'
 import { SITE, CHARITY_REGISTER, COLLEGE_PSA_PAGE } from '../site.js'
-import { document, eyebrow, titled } from './layout.js'
+import { document, titled } from './layout.js'
+import { pageTop } from './parts.js'
 
 export function renderAbout(view) {
   const { content, assets } = view
@@ -19,16 +20,12 @@ export function renderAbout(view) {
     view,
     title: titled('About the PSA'),
     description: `The ${SITE.charity} is a registered charity, number ${SITE.number}. Every parent, carer and member of staff is automatically a free member.`,
-    body: html`<section class="band band-purple">
-  <div class="wrap page-top">
-    <div class="page-words">
-      ${eyebrow('About the PSA')}
-      <h1>Parents and staff, working together</h1>
-      <p class="soft hero-text">The ${SITE.charity} is a registered charity, number ${SITE.number}. Every parent, carer and member of staff is automatically a free member. We bring the community together through events, run the PSA shop including uniform and sports equipment, and fund equipment and opportunities across the College.</p>
-    </div>
-    <img class="logo" src="${logo680.src}" srcset="${logo340.src} 340w, ${logo680.src} 680w" sizes="(min-width: 900px) 300px, 260px" width="${logo680.width}" height="${logo680.height}" alt="${SITE.charity}, registered charity ${SITE.number}">
-  </div>
-</section>
+    body: html`${pageTop({
+      over: 'About the PSA',
+      title: 'Parents and staff, working together',
+      words: html`<p class="soft hero-text">The ${SITE.charity} is a registered charity, number ${SITE.number}. Every parent, carer and member of staff is automatically a free member. We bring the community together through events, run the PSA shop including uniform and sports equipment, and fund equipment and opportunities across the College.</p>`,
+      beside: html`<img class="logo" src="${logo680.src}" srcset="${logo340.src} 340w, ${logo680.src} 680w" sizes="(min-width: 900px) 300px, 260px" width="${logo680.width}" height="${logo680.height}" alt="${SITE.charity}, registered charity ${SITE.number}">`,
+    })}
 <section class="band band-cream" aria-label="How the PSA works">
   <ul class="wrap cards cards-four">${blocks.map(b => html`
     <li class="card card-roomy rise">

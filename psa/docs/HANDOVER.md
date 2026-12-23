@@ -6,13 +6,13 @@ This file is in a public repository. Names, inboxes and the reasons behind some 
 
 ## Where it stands
 
-**Phase 1 is built** (23 December 2026): the service, its database, the lock, the design, the header and footer, and the Home, About and Privacy pages. **It is not on Railway yet.** Its service cannot be made until the arcade has come off `railway.toml`, which Railway stops reading on 1 January 2027. That is done in Railway's settings, by John, before the file is deleted: see "Railway, in this order" below.
+**Phase 1 is built, and the first part of phase 2** (23 December 2026): the service, its database, the lock, the design, the header and footer, and nine pages. They are Home, About, Privacy, Our Sporting Story, Honours and awards, PSA support for sport, Future projects, Old Wymondhamians and News, where each story can have a page of its own. **It is not on Railway yet.** Its service cannot be made until the arcade has come off `railway.toml`, which Railway stops reading on 1 January 2027. That is done in Railway's settings, by John, before the file is deleted: see "Railway, in this order" below.
 
 | Phase | Work | State |
 | --- | --- | --- |
 | 0 | Protect the arcade | Repository side done. Railway side waiting on John |
 | 1 | Service, database, preview lock, design system, header and footer, Home, About, Privacy | Built and merged (pull request 23). Waiting for its service on Railway |
-| 2 | All other pages, page switches and seed data | Next |
+| 2 | All other pages, page switches and seed data | Under way. Done: every list in the database and what it starts with, and six pages. Next: Events, Give monthly, Double your support, Business supporters, Become a member and Pave the Pavilion. The three hidden pages wait for John (see the end) |
 | 3 | Admin: signing in, roles, every list, photographs, the awards import, the log | |
 | 4 | Forms, giving links and counts, Instagram, film | |
 | 5 | Blender models, the 3D story, the terrace, motion | |
@@ -44,27 +44,41 @@ All on 23 December 2026, in his brief.
 **The service** (`server/`). Express, with every page drawn on the server.
 
 - **One list of pages** (`server/pages.js`). The menu, the footer, the sitemap and every link ask it. A page is there only when it has been written (`server/render/index.js`) and its switch in the database is on, so the pages of phase 2 will appear in the menu and in the home page's buttons by themselves as each is written. Bands of the home page that lead to a page not yet there are left out until it is.
-- **The database** (`migrations/`, `server/migrate.js`, `server/seed.js`). Numbered SQL files, each run once by `npm run migrate`, in turn if two copies start together. A file that has been run may not be changed: the next change is a new file. What the site starts with is added once and never put back or overwritten, so what an admin changes or deletes stays that way.
+- **The database** (`migrations/`, `server/migrate.js`, `server/seed.js`). Numbered SQL files, each run once by `npm run migrate`, in turn if two copies start together. A file that has been run may not be changed: the next change is a new file. What the site starts with (`server/starting.js`) is added once and never put back or overwritten, so what an admin changes or deletes stays that way.
+- **The lists** the admin will look after: projects, sports, alumni, awards, quotes, events, stories, committee, supporters, slabs, and the few passages an admin may change (`server/texts.js`). Awards, quotes, committee, supporters and slabs start empty, and whatever would show them is left out until there is something to show. The Director of Sport's welcome is one of the passages, and a test holds it to the agreed words.
+- **What is about a hidden page goes with it.** An event or a story can be marked as being about a page, and is not shown while that page is hidden. An event with a date goes once the date has passed.
+- **What an editor types** (`server/words.js`) is a paragraph to a line, with headings and links and nothing else. A link to a page of this site is drawn only while that page is open. Apostrophes and speech marks are set as a printer sets them on every page, however they were typed (`server/typeset.js`).
+- **Award winners** (`server/awards.js`) are drawn as a table with the latest three years side by side, and earlier years folded away below. On a phone each row is a card.
 - **If the database goes away** the last copy of the pages goes on being shown, and giving still works. A new copy of the site with no copy to show says so plainly.
 - **The health check** says no until the new copy has reached a database that is up to date, so a bad deploy never replaces a good one. After that it always says yes, because Railway restarts a copy that keeps saying no, and a restart would lose the pages being shown. It says how the database is in words: `ok`, `behind` (run `npm run migrate`) or `away`.
 - **The lock** (`server/preview.js`). One cookie, the same for everyone, for 30 days. Changing the password shuts everyone out again. Ten tries in ten minutes for one connection, two hundred for everyone.
 - **Pages are sent squeezed** by the service itself (`server/small.js`), because Railway does not do it.
 - **Giving.** `/give` and `/give/<fund>` count the tap and send the visitor to JustGiving, which is not told where they came from.
 
-**The look** (`client/site.css`). Colours are set once at the top and a test refuses one written anywhere else. While the fonts load, one the phone already has is shown at the same width, so nothing jumps.
+**The look** (`client/site.css`). Colours are set once at the top and a test refuses one written anywhere else. While the fonts load, one the phone already has is shown at the same width, so nothing jumps. The pages can be printed.
 
-**Measured on 23 December 2026:** the home page is 157 KB on a phone (the budget is 250 before 3D and photographs). Lighthouse on a phone: 100 for performance and 100 for accessibility on all three pages.
+**The checks.** `tests/support/invented.js` can fill every list with invented entries, as long as real ones. The tests and `npm run check` use it to see each page both full and as it is when the site is first set up.
+
+**Measured on 23 December 2026:** the home page is 157 KB on a phone (the budget is 250 before 3D and photographs). Lighthouse on a phone: 100 for performance and 100 for accessibility on every page so far.
 
 **What differs from the design, and why.** The top of the home page has no picture: the design shows the old appeal poster, which is not to be used, and the 3D story takes its place in phase 5. The space for a film or photograph under "Sport is not an extra here" is closed up until there is one. The Instagram pictures come with phase 4. On About, the committee is left out until there are names to show, and the contact form comes with the site's email in phase 4: until then the page links to the PSA on the College website. The privacy page says exactly what the site does today, and grows with it.
+
+On the pages of phase 2, as they are at first:
+
+- **Our Sporting Story** has no portrait or photographs yet, and the quotes from players and parents appear once some are entered. "Join the story" offers only the pages that are open, so today that is giving.
+- **Honours and awards** shows each sport's success and teams. The tables of winners appear once John loads the awards file in the admin.
+- **Future projects** names no supplier. Its opening line is worked out from the entries, so it says "already funded" and not "already bought".
+- **News** leaves out the draw. Its stories hold no sums, so that a figure changed in the admin cannot disagree with one typed in a story. The story about the pavilion waits for the pavilion's page.
+- **Old Wymondhamians** leads to the College website where its form will be, until the forms are built.
 
 ## Found while reading the brief against the design
 
 To be dealt with as each page is built.
 
-- **The monthly draw is mentioned on three pages that go live:** Events, News and Pave the Pavilion. While the draw is hidden those words are left out as well.
+- **The monthly draw is mentioned on three pages that go live:** Events, News and Pave the Pavilion. While the draw is hidden those words are left out as well. (Done on News. A test reads every page for them.)
 - **Tax wording appears on two pages that go live,** Give Monthly and Double Your Support: relief for higher rate taxpayers, and companies deducting donations. It has had no more checking than the hidden tax page, so those two lines wait for the same check. The plain Gift Aid facts can stay.
 - **An answer on Double Your Support promises that a gift will be recorded against a chosen sport.** How named gifts are recorded is still to be settled by the PSA's treasurer, so the answer waits for that.
-- **Two sentences send people to a code on the appeal poster,** on Give Monthly and News. The poster asks for something already bought, so they are left out.
+- **Two sentences send people to a code on the appeal poster,** on Give Monthly and News. The poster asks for something already bought, so they are left out. (Done on News.)
 - **The number of teams.** The awards page lists 67 against the 69 stated. Athletics is the one sport with teams and no number beside it, which may be the difference.
 
 ## The pavilion, from John's photographs
@@ -82,9 +96,8 @@ John sent two photographs of the cricket pavilion on 23 December 2026, with no o
 
 ## Waiting on John
 
-- Which photograph shows the pavilion as it stands today, and whether both may be shown on the site.
-
 - The Railway steps above.
+- Which photograph shows the pavilion as it stands today, and whether both may be shown on the site.
 - Whether the repository should be made private before the hidden pages' words are committed. It is public today, so their words could be read by anyone from the day they are pushed, whatever the site itself shows.
 - Whether the arcade's own appeal, which still names the box goals among the things being raised for, should be brought up to date.
 - Everything in the brief's list for before launch.

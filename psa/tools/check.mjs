@@ -1,9 +1,12 @@
 // npm run check: the site in a real browser.
 //
-// Every open page, the page for an address with nothing at it, and the
-// lock, at 320, 360, 375, 390, 512, 720, 768, 1024 and 1440 wide. (320,
-// 512 and 720 are also what a window of 640, 1024 or 1440 becomes when
-// it is made twice as large.) On each:
+// Every open page, a news story, the page for an address with nothing at
+// it, and the lock, at 320, 360, 375, 390, 512, 720, 768, 1024 and 1440
+// wide. (320, 512 and 720 are also what a window of 640, 1024 or 1440
+// becomes when it is made twice as large.) They have something in every
+// list, all of it invented (tests/support/invented.js), so that every
+// part of them is seen; and those that differ are looked at again as
+// they are when the site is first set up. On each:
 //
 //   nothing is wider than the screen, cut off, or on top of something else;
 //   everything tapped is at least 44 by 44 pixels and 8 from the next
@@ -35,6 +38,7 @@ import { createDb } from '../server/db.js'
 import { migrate } from '../server/migrate.js'
 import { PAGES } from '../server/pages.js'
 import { RENDER } from '../server/render/index.js'
+import { fillWithInvented, STORY } from '../tests/support/invented.js'
 
 const { chromium } = createRequire(import.meta.url)('playwright')
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -53,23 +57,36 @@ const problem = (where, what) => { problems.push(`${where}: ${what}`); console.l
 if (!existsSync(path.join(ROOT, 'dist', '.vite', 'manifest.json'))) { console.error('Run npm run build first.'); process.exit(1) }
 mkdirSync(SHOTS, { recursive: true })
 
-// The site twice: open, and locked as it is before launch.
-const schema = `check_${process.pid}_${Date.now().toString(36)}`
+// The site three times: with something in every list, as it is first set
+// up, and locked as it is before launch.
 const whole = createDb({ url: DATABASE, max: 1 })
-await whole.rows(`create schema ${schema}`)
-const db = createDb({ url: DATABASE, schema })
-await migrate(db)
+const corners = []
+async function corner(name, fill = async () => {}) {
+  const schema = `check_${name}_${process.pid}_${Date.now().toString(36)}`
+  await whole.rows(`create schema ${schema}`)
+  const db = createDb({ url: DATABASE, schema, max: 5 })
+  corners.push({ schema, db })
+  await migrate(db)
+  await fill(db)
+  return db
+}
+const [full, fresh] = [await corner('full', fillWithInvented), await corner('fresh')]
 const logged = []
 const log = { log() {}, warn: (...w) => logged.push(w.join(' ')), error: (...w) => logged.push(w.join(' ')) }
+const servers = []
 async function start(options) {
-  const server = createApp({ db, log, ...options }).listen(0, '127.0.0.1')
+  const server = createApp({ log, ...options }).listen(0, '127.0.0.1')
+  servers.push(server)
   await once(server, 'listening')
-  return { server, base: `http://127.0.0.1:${server.address().port}` }
+  return `http://127.0.0.1:${server.address().port}`
 }
-const open = await start({})
-const locked = await start({ previewPassword: PASSWORD })
-const pages = PAGES.filter(p => RENDER.has(p.key) && p.starts).map(p => ({ name: p.key, path: p.path, base: open.base }))
-const everywhere = [...pages, { name: 'not-found', path: '/nothing-here', base: open.base, status: 404 }, { name: 'lock', path: '/', base: locked.base, status: 403 }]
+const open = await start({ db: full })
+const asSetUp = await start({ db: fresh })
+const locked = await start({ db: fresh, previewPassword: PASSWORD })
+const listed = PAGES.filter(p => RENDER.has(p.key) && p.starts).map(p => ({ name: p.key, path: p.path }))
+const pages = [...listed.map(p => ({ ...p, base: open })), { name: 'news-story', path: `/news/${STORY.slug}`, base: open }]
+const everywhere = [...pages, { name: 'not-found', path: '/nothing-here', base: open, status: 404 }, { name: 'lock', path: '/', base: locked, status: 403 }]
+const atFirst = ['story', 'awards', 'projects', 'news'].map(key => ({ ...listed.find(p => p.name === key), name: `${key}-at-first`, base: asSetUp }))
 
 const browser = await chromium.launch()
 
@@ -92,21 +109,25 @@ async function visit(where, { base, path: to, status = 200 }, options, work) {
   }
 }
 
-// Run in the page: what is on it, where, and how big.
-function look() {
+// Run in the page: what is on it, where, and how big. within is the part
+// to look at, when the rest is behind something.
+function look(within = 'body') {
+  const part = document.querySelector(within)
   const wide = document.documentElement.clientWidth
   const found = []
   const say = (el) => {
     const words = (el.getAttribute?.('aria-label') || el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 40)
     return `${el.tagName.toLowerCase()}${el.className && typeof el.className === 'string' ? `.${el.className.split(' ').join('.')}` : ''}${words ? ` "${words}"` : ''}`
   }
-  const shown = (el) => el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && !el.closest('.unseen, .skip, [aria-hidden="true"]:not([data-count-up])')
+  // Kept for someone listening, and cut away for someone looking.
+  const cutAway = (el) => { for (let e = el; e; e = e.parentElement) if (getComputedStyle(e).clipPath === 'inset(50%)') return true; return false }
+  const shown = (el) => el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && !el.closest('.skip, [aria-hidden="true"]:not([data-count-up])') && !cutAway(el)
 
   if (document.documentElement.scrollWidth > wide) found.push(`scrolls sideways (${document.documentElement.scrollWidth} in ${wide})`)
 
   // Every run of words, as the browser laid it out.
   const runs = []
-  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+  const walk = document.createTreeWalker(part, NodeFilter.SHOW_TEXT)
   for (let n = walk.nextNode(); n; n = walk.nextNode()) {
     const el = n.parentElement
     if (!n.data.trim() || !shown(el)) continue
@@ -116,21 +137,33 @@ function look() {
     const boxes = [...range.getClientRects()].filter(r => r.width > 1 && r.height > 1).map(r => ({ left: r.left + scrollX, right: r.right + scrollX, top: r.top + scrollY, bottom: r.bottom + scrollY }))
     if (!boxes.length) continue
     const size = parseFloat(style.fontSize)
-    runs.push({ el, node: n, words: n.data.replace(/\s+/g, ' ').trim().slice(0, 40), boxes, size, bold: Number(style.fontWeight) >= 700, colour: style.color })
+    // How tall the letters are: capitals leave the foot of their line empty.
+    const tall = style.textTransform === 'uppercase' ? size * 0.8 : size
+    runs.push({ el, node: n, words: n.data.replace(/\s+/g, ' ').trim().slice(0, 40), boxes, size, tall, bold: Number(style.fontWeight) >= 700, colour: style.color })
     if (size < 14) found.push(`words of ${size}px: "${n.data.trim().slice(0, 40)}"`)
-    if (size < 16 && el.closest('main p, main dd, main input, main label, main a.btn')) found.push(`the page's own words are ${size}px: "${n.data.trim().slice(0, 40)}"`)
+    if (size < 16 && el.closest('main p:not(.badge, .place), main dd, main td, main th, main input, main label, main a.btn, .small')) found.push(`the page's own words are ${size}px: "${n.data.trim().slice(0, 40)}"`)
   }
   for (const r of runs) for (const b of r.boxes) if (b.left < -0.5 || b.right > wide + 0.5) { found.push(`cut off at the side: "${r.words}"`); break }
   // Words that spill out of the box that should hold them.
   for (const r of runs) {
-    const box = r.el.closest('.btn, .card, .deep-card, .way, .sum, .form, .home, li, .field')
+    const box = r.el.closest('.btn, .badge, .card, .deep-card, .way, .sum, .sum-box, .total-box, .total-panel, .appeal-card, .date-box, .spirit > div, .form, .home, li, td, th, .field')
     if (!box) continue
     const b = box.getBoundingClientRect()
     if (r.boxes.some(x => x.left < b.left + scrollX - 1 || x.right > b.right + scrollX + 1 || x.top < b.top + scrollY - 1 || x.bottom > b.bottom + scrollY + 1)) found.push(`spills out of ${say(box)}: "${r.words}"`)
   }
 
+  // Words the stylesheet puts in front of others, such as a winner's year,
+  // which are not in the page to be looked at as the rest are.
+  for (const el of part.querySelectorAll('*')) {
+    const before = getComputedStyle(el, '::before')
+    if (!/[\p{L}\p{N}]/u.test(before.content.replace(/^(none|normal)$/, '')) || !shown(el)) continue
+    const run = runs.find(r => el.contains(r.el))
+    const edge = el.getBoundingClientRect().left + scrollX + parseFloat(getComputedStyle(el).paddingLeft) + parseFloat(before.width)
+    if (run && !(run.boxes[0].left - edge >= 6)) found.push(`${before.content} runs into "${run.words}"`)
+  }
+
   // Things to tap.
-  const targets = [...document.querySelectorAll('a[href], button, input:not([type=hidden]), select, textarea, summary, [role=button]')].filter(shown).map((el) => {
+  const targets = [...part.querySelectorAll('a[href], button, input:not([type=hidden]), select, textarea, summary, [role=button]')].filter(shown).map((el) => {
     const r = el.getBoundingClientRect()
     // A link in the run of a sentence is as tall as its line, and may be.
     const inSentence = el.tagName === 'A' && getComputedStyle(el).display === 'inline' && el.closest('p') && el.closest('p').textContent.trim() !== el.textContent.trim()
@@ -151,12 +184,12 @@ function look() {
 
   // Words on top of other words, or under something that is tapped.
   const over = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 4
-  const tight = (b, size) => { const trim = Math.max(0, (b.bottom - b.top - size) / 2); return { ...b, top: b.top + trim, bottom: b.bottom - trim } }
+  const tight = (b, tall) => { const trim = Math.max(0, (b.bottom - b.top - tall) / 2); return { ...b, top: b.top + trim, bottom: b.bottom - trim } }
   for (let i = 0; i < runs.length; i++) {
     for (let j = i + 1; j < runs.length; j++) {
-      if (runs[i].boxes.some(a => runs[j].boxes.some(b => over(tight(a, runs[i].size), tight(b, runs[j].size))))) found.push(`on top of each other: "${runs[i].words}" and "${runs[j].words}"`)
+      if (runs[i].boxes.some(a => runs[j].boxes.some(b => over(tight(a, runs[i].tall), tight(b, runs[j].tall))))) found.push(`on top of each other: "${runs[i].words}" and "${runs[j].words}"`)
     }
-    for (const t of targets) if (!t.el.contains(runs[i].el) && runs[i].boxes.some(a => t.boxes.some(b => over(tight(a, runs[i].size), b)))) found.push(`"${runs[i].words}" runs under ${say(t.el)}`)
+    for (const t of targets) if (!t.el.contains(runs[i].el) && runs[i].boxes.some(a => t.boxes.some(b => over(tight(a, runs[i].tall), b)))) found.push(`"${runs[i].words}" runs under ${say(t.el)}`)
   }
 
   // For measuring how words stand out: where each is, and its colour.
@@ -206,6 +239,8 @@ async function standOut(where, page, runs) {
 async function eachPage({ page: at, width }) {
   const where = `${at.name} at ${width}`
   await visit(where, at, { viewport: { width, height: WIDTHS[width] } }, async (page) => {
+    // What is folded away is looked at too.
+    await page.evaluate(() => { for (const d of document.querySelectorAll('details')) d.open = true })
     const { found, runs } = await page.evaluate(look)
     for (const f of found) problem(where, f)
     await page.screenshot({ path: path.join(SHOTS, `${at.name}-${width}.png`), fullPage: true })
@@ -226,7 +261,7 @@ async function menu({ width, height }) {
     await expect('is not said to be closed', button.getAttribute('aria-expanded').then(a => a === 'false'))
     await (width < 700 ? button.tap() : button.click())
     await expect('does not open', panel.isVisible())
-    for (const f of (await page.evaluate(look)).found.filter(f => !/on top of each other|runs under/.test(f))) problem(where, f)
+    for (const f of (await page.evaluate(look, 'header')).found) problem(where, f)
     const box = await panel.boundingBox()
     if (Math.round(box.width) !== width) problem(where, `is ${box.width} wide`)
     if (box.y + box.height > height + 1) problem(where, 'runs off the bottom of the screen')
@@ -243,9 +278,12 @@ async function menu({ width, height }) {
     await page.keyboard.press('Tab')
     await expect('is not next after its button', page.evaluate(() => Boolean(document.activeElement.closest('[data-menu-panel]'))))
     await expect('has no ring round the link the keyboard is on', page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle !== 'none'))
-    await page.mouse.click(width / 2, height - 5)
-    await expect('does not close when the page is pressed', panel.isHidden())
-    await button.click()
+    // Pressing the page closes it, where it leaves any page to press.
+    if (box.y + box.height < height - 10) {
+      await page.mouse.click(width / 2, height - 5)
+      await expect('does not close when the page is pressed', panel.isHidden())
+      await button.click()
+    }
     await panel.getByRole('link', { name: 'About the PSA' }).click()
     await page.waitForURL('**/about')
     await expect('is open on the page it led to', page.locator('[data-menu-panel]').isHidden())
@@ -325,6 +363,7 @@ async function lock() {
 
 const jobs = [
   ...everywhere.flatMap(p => Object.keys(WIDTHS).map(w => () => eachPage({ page: p, width: Number(w) }))),
+  ...atFirst.flatMap(p => [360, 1440].map(width => () => eachPage({ page: p, width }))),
   ...[[320, 568], [360, 740], [390, 300], [768, 1024], [1440, 900]].map(([width, height]) => () => menu({ width, height })),
   ...everywhere.map(p => () => withoutScript(p)),
   ...everywhere.map(p => () => movement(p)),
@@ -342,9 +381,8 @@ try {
   for (const l of logged) problem('the site logged something', l)
 } finally {
   await browser.close()
-  for (const s of [open, locked]) { s.server.close(); s.server.closeAllConnections() }
-  await db.close()
-  await whole.rows(`drop schema ${schema} cascade`)
+  for (const s of servers) { s.close(); s.closeAllConnections() }
+  for (const { schema, db } of corners) { await db.close(); await whole.rows(`drop schema ${schema} cascade`) }
   await whole.close()
 }
 console.log(`${done} of ${jobs.length} checks finished in ${Math.round((Date.now() - began) / 1000)} seconds, with ${problems.length ? `${problems.length} problems` : 'no problems'}. Pictures are in ${path.relative(process.cwd(), SHOTS) || SHOTS}.`)

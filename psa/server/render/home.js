@@ -4,7 +4,8 @@
 
 import { html } from '../html.js'
 import { SITE } from '../site.js'
-import { document, eyebrow, giveLink, instagramLink } from './layout.js'
+import { document, eyebrow, giveLink } from './layout.js'
+import { instagramBand, largeSum } from './parts.js'
 import { heroArt, sportsRow } from './art.js'
 import { pounds, roughly, priceOf, totalOf, inWords } from '../figures.js'
 
@@ -38,7 +39,7 @@ function funded({ content }) {
   <div class="wrap split">
     <div class="split-side">
       <h2 class="eyebrow" id="funded">Already funded by the PSA</h2>
-      <p class="huge"><span class="unseen">${total}</span><span aria-hidden="true" data-count-up>${total}</span></p>
+      ${largeSum(total, 'huge', html`<span class="unseen">${total}</span><span aria-hidden="true" data-count-up>${total}</span>`)}
       <p class="narrow">Invested directly in equipment and facilities that players use every week, across sports, for boys and girls, boarding and day.</p>
       ${content.to('support') && html`<p><a class="more" href="${content.to('support')}">See what the PSA has funded</a></p>`}
     </div>
@@ -61,8 +62,8 @@ function raising({ content }) {
   if (content.wish.length) {
     cards.push({
       tag: `Wish list, about ${roughly(totalOf(content.wish))}`,
-      name: content.text('home.wish.name', 'Flagship matchday facilities'),
-      text: content.text('home.wish.text', 'A netball scoreboard, flip scoreboards for rugby and football, and two dugouts.'),
+      name: content.text('wish.name'),
+      text: content.text('wish.summary'),
       to: content.to('projects'),
     })
   }
@@ -137,16 +138,6 @@ function double({ content }) {
 </section>`
 }
 
-const fixtures = () => html`<section class="band band-purple band-slim" aria-labelledby="fixtures">
-  <div class="wrap title-row title-row-middle">
-    <div class="fixtures-words">
-      <h2 class="rise" id="fixtures">Follow every fixture</h2>
-      <p class="soft">Results, team news and matchday photographs from the PE Department.</p>
-    </div>
-    ${instagramLink('btn btn-line btn-plain', 20)}
-  </div>
-</section>`
-
 export function renderHome(view) {
   return document({
     view,
@@ -158,6 +149,6 @@ ${raising(view)}
 ${story(view)}
 ${ways(view)}
 ${double(view)}
-${fixtures()}`,
+${instagramBand('fixtures', 'Follow every fixture', 'Results, team news and matchday photographs from the PE Department.')}`,
   })
 }

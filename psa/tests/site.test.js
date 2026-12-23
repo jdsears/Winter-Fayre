@@ -3,19 +3,33 @@
 
 import { test, before } from 'node:test'
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import { readFileSync, readdirSync } from 'node:fs'
 import zlib from 'node:zlib'
 import { request } from 'node:http'
 import { PAGES, pageByKey } from '../server/pages.js'
 import { RENDER } from '../server/render/index.js'
 import { JUSTGIVING } from '../server/site.js'
 import { KEPT_FOR_MS } from '../server/content.js'
+import { TEXTS } from '../server/texts.js'
 import { corner, startSite, wordsOf } from './support/site.js'
+import { fillWithInvented, AWARDS, INVENTED, STORY } from './support/invented.js'
 
+// The site as it is first set up, and one with something in every list.
 let site
-before(async () => { site = await startSite({ origin: 'https://example.org' }) })
+let full
+before(async () => {
+  site = await startSite({ origin: 'https://example.org' })
+  full = await startSite({ origin: 'https://example.org' })
+  await fillWithInvented(full.db)
+  full.app.forgetContent()
+})
 
 // The pages that are written so far and published from the start.
 const OPEN = PAGES.filter(p => RENDER.has(p.key) && p.starts)
+const STORY_PATH = `/news/${STORY.slug}`
+// Every page there is to see, on each of those two.
+const EVERY = () => [...OPEN.map(p => [site, p.path]), ...OPEN.map(p => [full, p.path]), [full, STORY_PATH]]
 const change = async (at, sql, values) => { await at.db.rows(sql, values); at.app.forgetContent() }
 const linksIn = (page) => [...page.matchAll(/<a\b[^>]*\bhref="([^"]*)"/g)].map(m => m[1].replace(/&amp;/g, '&'))
 
@@ -26,15 +40,17 @@ test('every page is listed once, under one address', () => {
 })
 
 test('each open page is a whole page, whatever a browser is allowed to run', async () => {
-  for (const p of OPEN) {
-    const res = await site.get(p.path)
+  for (const [at, path] of EVERY()) {
+    const p = { path }
+    const res = await at.get(p.path)
     assert.equal(res.status, 200, p.path)
     assert.equal(res.headers.get('content-type'), 'text/html; charset=utf-8')
     const page = await res.text()
     assert.match(page, /^<!doctype html>\n<html lang="en-GB">/)
     assert.equal(page.match(/<h1[\s>]/g).length, 1, `${p.path} has one main heading`)
     assert.equal(page.match(/<main /g).length, 1)
-    assert.match(page, /<title>[^<]{10,75}<\/title>/)
+    // A story's title is as long as its writer makes it.
+    assert.match(page, path === STORY_PATH ? /<title>An invented story[^<]*<\/title>/ : /<title>[^<]{10,75}<\/title>/)
     assert.match(page, /<meta name="description" content="[^"]{40,180}">/, `${p.path} says what it is`)
     assert.ok(page.includes(`<link rel="canonical" href="https://example.org${p.path}">`))
     assert.ok(page.includes('<a class="skip" href="#words">'))
@@ -73,46 +89,67 @@ test('once open, the site can be found, and says where its pages are', async () 
   assert.doesNotMatch(robots, /Disallow: \/$/m)
   const listed = [...(await site.page('/sitemap.xml')).matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1])
   assert.deepEqual(listed, OPEN.map(p => `https://example.org${p.path}`))
+  // A story with a page of its own is listed too.
+  assert.ok((await full.page('/sitemap.xml')).includes(`<loc>https://example.org${STORY_PATH}</loc>`))
 })
 
 test('every link leads somewhere', async () => {
-  const seen = new Set()
-  for (const p of [...OPEN.map(o => o.path), '/nothing-here']) {
-    const page = await site.page(p)
-    const ids = new Set([...page.matchAll(/\sid="([^"]+)"/g)].map(m => m[1]))
-    for (const to of linksIn(page)) {
-      if (to.startsWith('#')) { assert.ok(ids.has(to.slice(1)), `${p} links to ${to}`); continue }
-      if (!to.startsWith('/')) { assert.match(to, /^https:\/\/[a-z.-]+\//, `${p} links to ${to}`); continue }
-      if (seen.has(to)) continue
-      seen.add(to)
-      assert.ok([200, 302].includes((await site.get(to)).status), `${p} links to ${to}`)
+  const idsOf = (page) => new Set([...page.matchAll(/\sid="([^"]+)"/g)].map(m => m[1]))
+  for (const start of [site, full]) {
+    const seen = new Map()
+    const answer = async (path) => {
+      if (!seen.has(path)) { const res = await start.get(path); seen.set(path, { status: res.status, ids: idsOf(await res.text()) }) }
+      return seen.get(path)
     }
+    for (const from of [...EVERY().filter(([at]) => at === start).map(([, path]) => path), '/nothing-here']) {
+      for (const link of linksIn(await start.page(from))) {
+        if (!/^[/#]/.test(link)) { assert.match(link, /^https:\/\/[a-z.-]+\//, `${from} links to ${link}`); continue }
+        const [path, id] = link.split('#')
+        const { status, ids } = await answer(path || from)
+        assert.ok([200, 302].includes(status) || (from === '/nothing-here' && !path), `${from} links to ${link}`)
+        // And where it names a place on a page, the place is there.
+        if (id) assert.ok(ids.has(id), `${from} links to ${link}, and there is no ${id}`)
+      }
+    }
+    assert.ok(seen.has('/give'))
   }
-  assert.ok(seen.has('/give'))
 })
 
 test('a hidden page is not there, and nothing anywhere leads to it', async (t) => {
   // Those that start hidden, and those not written yet, whatever their switch.
   for (const p of PAGES.filter(q => !OPEN.includes(q))) assert.equal((await site.get(p.path)).status, 404, p.path)
   const at = await startSite({ t, origin: 'https://example.org' })
-  const about = pageByKey('about')
-  const about_is_linked = async () => (await Promise.all([...OPEN.filter(p => p !== about).map(p => p.path), '/nothing-here', '/sitemap.xml'].map(async to => (await at.page(to)).includes(about.path)))).some(Boolean)
-  assert.equal(await about_is_linked(), true)
-  await change(at, "update pages set published = false where key = 'about'")
-  assert.equal((await at.get(about.path)).status, 404)
-  assert.equal(await about_is_linked(), false)
-  await change(at, "update pages set published = true where key = 'about'")
-  assert.equal((await at.get(about.path)).status, 200)
+  await fillWithInvented(at.db)
+  const leadTo = async (path) => {
+    const from = [...OPEN.map(p => p.path).filter(p => p !== path), ...(path === '/news' ? [] : [STORY_PATH]), '/nothing-here']
+    const pages = await Promise.all(from.map(async p => [p, linksIn(await at.page(p)).map(l => l.split('#')[0])]))
+    const map = [...(await at.page('/sitemap.xml')).matchAll(/<loc>https:\/\/example\.org([^<]*)<\/loc>/g)].map(m => m[1])
+    return [...pages, ['/sitemap.xml', map]].filter(([, links]) => links.includes(path)).map(([p]) => p)
+  }
+  // Each in turn, but the home page, whose switch the admin does not offer.
+  for (const p of OPEN.filter(q => q.key !== 'home')) {
+    assert.ok((await leadTo(p.path)).length > OPEN.length, `${p.path} is linked to while it is open`)
+    await change(at, 'update pages set published = false where key = $1', [p.key])
+    assert.equal((await at.get(p.path)).status, 404, p.path)
+    assert.deepEqual(await leadTo(p.path), [], `${p.path} is hidden`)
+    // Everything else is still whole.
+    for (const q of OPEN.filter(o => o !== p)) assert.equal((await at.get(q.path)).status, 200, `${q.path} while ${p.path} is hidden`)
+    await change(at, 'update pages set published = true where key = $1', [p.key])
+    assert.equal((await at.get(p.path)).status, 200, p.path)
+  }
 })
 
 test('while the draw is hidden no page speaks of one', async () => {
-  for (const p of OPEN) assert.doesNotMatch(wordsOf(await site.page(p.path)), /\b(draw|lottery|raffle|jackpot)\b/i, p.path)
+  // The PSA's thanks for what its events have raised, which is not the draw.
+  const thanks = 'Every raffle ticket, shop purchase, cake and hour volunteered made these projects happen.'
+  assert.ok(wordsOf(await site.page('/psa-support')).includes(thanks))
+  for (const [at, path] of EVERY()) assert.doesNotMatch(wordsOf(await at.page(path)).replace(thanks, ''), /\b(draws?|lottery|raffles?|jackpot|winning)\b/i, path)
 })
 
 test('no page has unfinished wording, a dash, or an exclamation mark', async () => {
-  for (const p of [...OPEN.map(o => o.path), '/nothing-here']) {
-    const words = wordsOf(await site.page(p))
-    assert.doesNotMatch(words, /to be updated|to be confirmed|\btb[ac]\b|quote to come|placeholder|lorem|coming soon|in the live site|\bsample\b/i, p)
+  for (const [at, p] of [...EVERY(), [site, '/nothing-here']]) {
+    const words = wordsOf(await at.page(p))
+    assert.doesNotMatch(words, /to be updated|will appear here|to be confirmed|\btb[ac]\b|quote to come|placeholder|lorem|coming soon|in the live site|\bsample\b/i, p)
     // Nor a value that was not there when the page was drawn.
     assert.doesNotMatch(words, /\bundefined\b|\bnull\b|\bNaN\b|\[object/, p)
     assert.doesNotMatch(words, /[\u2012-\u2015]|\s-\s/, p)
@@ -138,20 +175,39 @@ test('a list with nothing in it is left out, and the page closes up', async (t) 
   const page = await at.page('/')
   assert.doesNotMatch(wordsOf(page), /£0|Already funded|Now raising|Wish list|In recent years/)
   assert.match(wordsOf(page), /This is the permanent home for that story/)
-  assert.doesNotMatch(page, /<ul[^>]*>\s*<\/ul>/)
+  // Nor is there an empty list, or a space where words should be, on any page.
+  for (const table of ['alumni', 'sports', 'events', 'stories']) await change(at, `delete from ${table}`)
+  await change(at, "insert into texts (key, value) values ('welcome.words', '')")
+  for (const p of OPEN) {
+    const bare = await at.page(p.path)
+    assert.doesNotMatch(bare, /<(ul|ol|dl|table|tbody|p|h[1-6]|a|section)\b[^>]*>\s*<\/\1>/, p.path)
+    assert.doesNotMatch(wordsOf(bare), /£0|£NaN|\bNo projects?\b/, p.path)
+    assert.equal((await at.get(p.path)).status, 200)
+  }
 })
 
 test('markup typed into any field comes out as plain text', async (t) => {
   const at = await startSite({ t })
   const planted = '<img src=x onerror=alert(1)><script>alert(2)</script>"\'><b>'
   await change(at, "update projects set name = left($1, 120), summary = $1, place = $1, amount_unit = case when slug = 'colours-legacy-fund' then $1 else '' end", [planted])
-  await change(at, "insert into texts (key, value) values ('home.wish.name', $1), ('home.wish.text', $1)", [planted])
-  for (const p of OPEN) {
-    const page = await at.page(p.path)
-    assert.doesNotMatch(page, /<img src=x|<script>|onerror=alert\(1\)>(?!&)|"'><b>/, p.path)
+  await fillWithInvented(at.db)
+  await change(at, 'update projects set details = $1, button = $1, facts = $2', [planted, JSON.stringify([{ figure: planted, words: planted }])])
+  await change(at, "delete from texts")
+  for (const key of Object.keys(TEXTS)) await change(at, 'insert into texts (key, value) values ($1, $2)', [key, planted])
+  await change(at, 'update sports set name = left(position || $1, 60), honours = $1, teams = $1, alumni_words = $1', [planted])
+  await change(at, 'update alumni set name = $1, note = $1', [planted])
+  await change(at, 'update awards set award = $1 where award = $2', [planted, 'Team of the Year'])
+  await change(at, 'update awards set winner = $1, category = category || $1, detail = detail || $1', [planted])
+  await change(at, 'update quotes set name = $1, speaker = $1, words = $1', [planted])
+  await change(at, "update events set name = 'Sports Day', happens = $1, words = $1, label = $1", [planted])
+  await change(at, 'update stories set title = $1, label = $1, summary = $1, body = case when body = $2 then $2 else $1 end', [planted, ''])
+  for (const path of [...OPEN.map(p => p.path), STORY_PATH]) {
+    const res = await at.get(path)
+    assert.equal(res.status, 200, path)
+    const page = await res.text()
+    assert.doesNotMatch(page, /<img src=x|<script>|<b>|\sonerror=(?!alert\(1\)&gt;)/, path)
   }
-  const home = await at.page('/')
-  assert.ok(home.includes('&lt;img src=x onerror=alert(1)&gt;&lt;script&gt;'))
+  for (const path of ['/', '/our-sporting-story', '/honours-and-awards', '/old-wymondhamians', '/news', STORY_PATH]) assert.ok((await at.page(path)).includes('&lt;img src=x onerror=alert(1)&gt;&lt;script&gt;'), path)
 })
 
 test('a gift goes to the PSA\'s page on JustGiving, counted, with nothing said of the visitor', async (t) => {
@@ -177,8 +233,146 @@ test('a gift goes to the PSA\'s page on JustGiving, counted, with nothing said o
   await new Promise(r => setTimeout(r, 60))
   assert.equal(await total('give'), 1)
   assert.equal((await at.db.one('select count(*) as n from counts')).n, 2)
-  // No page's button goes anywhere but by this address.
-  for (const p of OPEN) assert.ok(!linksIn(await at.page(p.path)).some(to => /justgiving/i.test(to)), p.path)
+  // No page's button goes anywhere but by this address, and beside each
+  // that is for one fund is what to do about it.
+  for (const [where, path] of EVERY()) {
+    const page = await where.page(path)
+    assert.ok(!linksIn(page).some(to => /justgiving/i.test(to)), path)
+    assert.equal(page.match(/href="\/give\/[a-z-]+"/g)?.length ?? 0, page.match(/Please name the fund in your JustGiving message\./g)?.length ?? 0, path)
+  }
+  assert.equal(linksIn(await site.page('/our-sporting-story')).filter(to => to.startsWith('/give/')).length, 4)
+})
+
+test('how a fund is doing is shown once someone has said, and not before', async () => {
+  for (const path of ['/our-sporting-story', '/future-projects']) {
+    assert.doesNotMatch(await site.page(path), /<progress|raised by/, path)
+    const page = await full.page(path)
+    assert.match(page, /<progress class="bar" max="100" value="16" aria-label="Cricket covers, raised so far"><\/progress>/, path)
+    assert.match(wordsOf(page), /£400 raised by 12 January/, path)
+  }
+  // A fund counted by the thing has words and no bar.
+  const story = await full.page('/our-sporting-story')
+  assert.match(wordsOf(story), /£70 raised by 12 January/)
+  assert.equal(story.match(/<progress/g).length, 1)
+})
+
+test('winners are shown as they were entered, and nothing is said of them until then', async () => {
+  const before = wordsOf(await site.page('/honours-and-awards'))
+  assert.doesNotMatch(before, /Personality|Players of the Year|Trophy|Community Spirit|Awarded/)
+  assert.match(before, /Rugby 12 teams U15 National Bowl Finalists 2025/)
+  const page = await full.page('/honours-and-awards')
+  const tables = [...page.matchAll(/<table[^>]*aria-label="([^"]*)"[^>]*>([\s\S]*?)<\/table>/g)].map(([, name, inside]) => ({
+    name,
+    head: [...inside.matchAll(/role="columnheader"[^>]*>([^<]*)</g)].map(m => m[1]),
+    rows: [...inside.matchAll(/<tr role="row"><th role="rowheader"([\s\S]*?)<\/tr>/g)].map(([row]) => [...row.matchAll(/<t[hd]\b[^>]*>([^<]*)</g)].map(m => m[1].replace(/\u2019/g, "'"))),
+  }))
+  assert.deepEqual(tables.map(x => [x.name, x.rows.length]), [
+    ['Sports Personality of the Year', 14], ['Sports Personality of the Year, 2023', 14],
+    ['Players of the Year', 3], ['Players of the Year, 2023', 2],
+    ['Team of the Year', 1], ['Team of the Year, 2023', 1],
+  ])
+  assert.deepEqual(tables[0].head, ['Year group', 'Category', '2024', '2025', '2026'])
+  assert.deepEqual(tables[2].head, ['Trophy', 'Award', '2024', '2025', '2026'])
+  assert.deepEqual(tables[4].head, ['Award', '2024', '2025', '2026'])
+  // Each winner, in the column of their own year and nowhere else.
+  for (const [award, category, detail, winners] of AWARDS.filter(a => a[0] !== 'Community Spirit')) {
+    const row = tables.find(x => x.name === award).rows.find(r => r[0] === category && (!detail || r[1] === detail))
+    winners.slice(1).forEach((w, i) => { const said = row.at(i - 3); if (w) assert.equal(said, w); else assert.match(said, /^(New award|Not awarded)$/) })
+  }
+  assert.match(wordsOf(page), /Community Spirit An Invented Grounds Team Community Spirit Award .* 2026 Bertie Z\. 2025 Clementine X\./)
+})
+
+test('quotes come with who said them, and the space closes up without any', async () => {
+  assert.doesNotMatch(wordsOf(await site.page('/our-sporting-story')), /Past, present and future/)
+  const words = wordsOf(await full.page('/our-sporting-story'))
+  assert.match(words, /Past, present and future/)
+  for (const name of [INVENTED[0], INVENTED[1], INVENTED[3]]) assert.ok(words.includes(name))
+})
+
+test("the Director of Sport's welcome is the agreed one, word for word", async () => {
+  // A fingerprint of it, taken from the agreed design. If the words are
+  // to change, the Director of Sport changes them, in the admin.
+  const words = ['welcome.words', 'welcome.end', 'welcome.saying', 'welcome.name', 'welcome.role'].map(k => TEXTS[k].words).join('\n')
+  assert.equal(createHash('sha256').update(words).digest('hex'), 'd8ec2b4233c857790e97007bbcab9c2000cb87ae26e2a324bda8334d49891562')
+  const page = wordsOf(await site.page('/our-sporting-story'))
+  for (const line of words.split('\n')) assert.ok(page.includes(line), line.slice(0, 40))
+})
+
+test('a link an editor types is drawn while it leads to a page that is open, and not otherwise', async (t) => {
+  const at = await startSite({ t, origin: 'https://example.org' })
+  await fillWithInvented(at.db)
+  const typed = ['/about', '/about/', '/about#contact', '/', '/give', '/give/sports-day', STORY_PATH, 'https://example.org/news']
+  const not = ['/monthly-draw', '/admin', '/give/football-box-goals', '/give/nothing', '/news/nothing', '/aboutus']
+  await change(at, "insert into texts (key, value) values ('wish.words', $1)", [[...typed, ...not].map((to, i) => `[number ${i}](${to})`).join('\n')])
+  const page = await at.page('/future-projects')
+  for (const [i, to] of typed.entries()) assert.match(page, new RegExp(`<a href="[^"]+"[^>]*>number ${i}</a>`), to)
+  for (const [i, to] of not.entries()) assert.match(page, new RegExp(`<p[^>]*>number ${typed.length + i}</p>`), to)
+})
+
+test('every passage an admin may change is on a page', () => {
+  const folder = new URL('../server/render/', import.meta.url)
+  const pages = readdirSync(folder).map(f => readFileSync(new URL(f, folder), 'utf8')).join('\n')
+  for (const key of Object.keys(TEXTS)) assert.ok(pages.includes(`text('${key}')`), key)
+  for (const [, key] of pages.matchAll(/\btext\('([^']+)'\)/g)) assert.ok(TEXTS[key], key)
+})
+
+test('what an admin writes takes the place of what the site began with', async (t) => {
+  const at = await startSite({ t })
+  await change(at, "insert into texts (key, value) values ('sport.teams', '71'), ('sport.academies', 'football, netball'), ('wish.name', 'Something else')")
+  assert.match(wordsOf(await at.page('/honours-and-awards')), /71 competitive teams 2 sport academies/)
+  assert.match(wordsOf(await at.page('/our-sporting-story')), /71 competitive teams, two academies and 83 acres/)
+  assert.match(wordsOf(await at.page('/our-sporting-story')), /71 Competitive teams 83 Acres of College site 2 Academies: football, netball/)
+  for (const path of ['/', '/future-projects', '/our-sporting-story']) assert.match(wordsOf(await at.page(path)), /Something else/i, path)
+})
+
+test('a story has a page of its own when it has more to say, and only while News is open', async (t) => {
+  const page = await full.page(STORY_PATH)
+  assert.match(wordsOf(page), /An invented story.* It didn't happen, and the PSA said so\. The slab grid is another matter\. Where "nothing" was More is at example\.org\/a\/very\/long/)
+  assert.ok(linksIn(page).includes('/about'))
+  assert.match(page, /<link rel="canonical" href="https:\/\/example\.org\/news\/an-invented-story">/)
+  // Those the site starts with are a few words each, and lead to a page that is there.
+  const listed = linksIn(await site.page('/news')).filter(to => to.startsWith('/news/'))
+  assert.deepEqual(listed, [])
+  for (const { slug } of await site.db.rows('select slug from stories')) assert.equal((await site.get(`/news/${slug}`)).status, 404, slug)
+  const at = await startSite({ t, origin: 'https://example.org' })
+  await fillWithInvented(at.db)
+  await change(at, "insert into stories (slug, title, body, published_at) values ('a-draft', 'A draft', 'x', null), ('tomorrow', 'Tomorrow', 'x', now() + interval '1 day')")
+  const news = await at.page('/news')
+  assert.ok(linksIn(news).includes(STORY_PATH))
+  assert.doesNotMatch(wordsOf(news), /A draft|Tomorrow/)
+  for (const slug of ['a-draft', 'tomorrow', 'nothing', '%27']) assert.equal((await at.get(`/news/${slug}`)).status, 404, slug)
+  await change(at, "update pages set published = false where key = 'news'")
+  assert.equal((await at.get(STORY_PATH)).status, 404)
+  assert.ok(!(await at.page('/sitemap.xml')).includes(STORY_PATH))
+})
+
+test('a story or an event about a hidden page goes with the page', async (t) => {
+  const at = await startSite({ t })
+  assert.match(wordsOf(await at.page('/news')), /New table tennis tables/)
+  assert.doesNotMatch(wordsOf(await at.page('/news')), /Pave the Pavilion/)
+  await change(at, "update pages set published = false where key = 'support'")
+  assert.doesNotMatch(wordsOf(await at.page('/news')), /New table tennis tables|Safer rugby pitches/)
+  assert.match(wordsOf(await at.page('/our-sporting-story')), /19 June Sports Day, the highlight of the summer/)
+  await change(at, "update events set leads_to = 'support' where name = 'Sports Day'")
+  assert.doesNotMatch(wordsOf(await at.page('/our-sporting-story')), /19 June/)
+})
+
+test('an event that is over is no longer spoken of', async (t) => {
+  let clock = Date.parse('2027-06-19T22:30:00Z') // half past eleven at night in the UK
+  const at = await startSite({ t, now: () => clock })
+  await change(at, "update events set happens = '', on_day = '2027-06-19' where name = 'Sports Day'")
+  assert.match(wordsOf(await at.page('/our-sporting-story')), /19 June Sports Day/)
+  clock += 60 * 60 * 1000
+  assert.doesNotMatch(wordsOf(await at.page('/our-sporting-story')), /19 June/)
+})
+
+test('what John decided about the cricket covers', async () => {
+  const words = wordsOf(await site.page('/future-projects'))
+  assert.match(words, /Three quotes have been obtained\./)
+  assert.match(words, /Up to 10 teams/)
+  assert.doesNotMatch(words, /supplier|at most/i)
+  assert.match(words, /Now raising £2,500 for cricket covers, with football box goals already funded\./)
+  assert.match(words, /Indicative total about £4,750/)
 })
 
 test('if the database goes away the last copy is shown, and giving still works', async (t) => {
@@ -233,8 +427,12 @@ test('a crowd arriving at once is one question to the database', async (t) => {
   let asked = 0
   const rows = at.db.rows
   at.db.rows = (...a) => { asked += 1; return rows(...a) }
+  await s.get('/')
+  const byOne = asked
+  s.app.forgetContent()
   await Promise.all(Array.from({ length: 40 }, () => s.get('/')))
-  assert.ok(asked <= 4, `asked ${asked} times`)
+  assert.ok(byOne > 0)
+  assert.equal(asked, byOne * 2)
 })
 
 test('an address with nothing at it says so, and is kept out of search engines', async () => {
@@ -293,8 +491,8 @@ test('only the files the site made are served, and a browser may keep them', asy
 })
 
 test('a link that is shared has a picture and words of its own', async () => {
-  for (const p of OPEN) {
-    const page = await site.page(p.path)
+  for (const p of [...OPEN, { path: STORY_PATH }]) {
+    const page = await full.page(p.path)
     const picture = /property="og:image" content="https:\/\/example\.org(\/brand\/share\.[0-9a-f]{10}\.jpg)"/.exec(page)
     assert.ok(picture, p.path)
     assert.equal((await site.get(picture[1])).headers.get('content-type'), 'image/jpeg')

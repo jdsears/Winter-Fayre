@@ -1,8 +1,10 @@
-// Sums of money, and what is said of them (server/figures.js).
+// Sums of money and what is said of them (server/figures.js), and days
+// (server/days.js).
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { pounds, roughly, priceOf, totalOf, dayAndMonth, progressOf, inWords } from '../server/figures.js'
+import { pounds, roughly, priceOf, totalOf, progressOf, inWords, listed, inSentence } from '../server/figures.js'
+import { dayOf, dayAndMonth, fullDay, whenOf } from '../server/days.js'
 
 test('pence are written as pounds, with pence only when there are some', () => {
   assert.equal(pounds(2900000), '£29,000')
@@ -39,8 +41,31 @@ test('how a fund is doing is shown only with an amount and the day it was true',
 test('a day is the day that was typed, in summer and in winter', () => {
   assert.equal(dayAndMonth('2027-07-01'), '1 July')
   assert.equal(dayAndMonth('2027-01-31'), '31 January')
+  assert.equal(fullDay('2027-01-01'), '1 January 2027')
+})
+
+test('the day it is, is the day it is in the UK', () => {
+  assert.equal(dayOf('2027-01-12T23:30:00Z'), '2027-01-12')
+  assert.equal(dayOf('2027-06-12T23:30:00Z'), '2027-06-13')
+})
+
+test('an event says when it is in its own words, or gives its date', () => {
+  assert.equal(whenOf({ happens: 'Most Saturdays', onDay: null }), 'Most Saturdays')
+  assert.equal(whenOf({ happens: '', onDay: '2027-06-19' }), '19 June')
+  assert.equal(whenOf({ happens: '', onDay: null }), '')
 })
 
 test('small numbers are written as words', () => {
   assert.deepEqual([1, 2, 3, 12].map(inWords), ['One', 'Two', 'Three', '12'])
+})
+
+test('a list is written as it would be said', () => {
+  assert.equal(listed([]), '')
+  assert.equal(listed(['a']), 'a')
+  assert.equal(listed(['a', 'b']), 'a and b')
+  assert.equal(listed(['a', 'b', 'c']), 'a, b and c')
+})
+
+test('a project has a small letter inside a sentence, unless it is a name', () => {
+  for (const [name, said] of [['Cricket covers', 'cricket covers'], ['Football box goals', 'football box goals'], ['Goalposts', 'goalposts'], ['Sports Day', 'Sports Day'], ['Colours Legacy Fund', 'Colours Legacy Fund'], ['PSA shop', 'PSA shop'], ['1st XI dugouts', '1st XI dugouts'], ['New covers for the AstroTurf', 'new covers for the AstroTurf'], ['Under 13s kit', 'under 13s kit'], ['T-shirts', 'T-shirts']]) assert.equal(inSentence(name), said)
 })

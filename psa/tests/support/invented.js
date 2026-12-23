@@ -3,3 +3,53 @@
 // (tests/repository.test.js) refuses any other name written that way, so
 // a real pupil's cannot be committed by mistake.
 export const INVENTED = ['Ada Q.', 'Bertie Z.', 'Clementine X.', 'Dorian V.']
+
+const [ADA, BERTIE, CLEMENTINE, DORIAN] = INVENTED
+
+// Winners for four years, some of them with a gap: [award, category,
+// detail, the winners in 2023, 2024, 2025 and 2026].
+export const YEARS = [2023, 2024, 2025, 2026]
+export const AWARDS = [
+  ...[7, 8, 9, 10, 11, 12, 13].flatMap(group => [
+    ['Sports Personality of the Year', `Year ${group}`, 'Girls', [ADA, CLEMENTINE, ADA, CLEMENTINE]],
+    ['Sports Personality of the Year', `Year ${group}`, 'Boys', [BERTIE, DORIAN, BERTIE, DORIAN]],
+  ]),
+  ['Players of the Year', 'The Long-Invented Trophy', 'Outstanding player of games', [ADA, BERTIE, CLEMENTINE, DORIAN]],
+  ['Players of the Year', 'The Newly Invented Cup', "Girls' player of the year", [null, null, ADA, CLEMENTINE]],
+  ['Players of the Year', 'The Now and Then Cup', "Boys' player of the year", [BERTIE, DORIAN, null, BERTIE]],
+  ['Team of the Year', "Girls' Team of the Year shield", '', ['U19 Netball', 'U14 Hockey', "Year 7 Girls' Football", 'U16 Cricket']],
+  ['Community Spirit', 'An Invented Grounds Team Community Spirit Award', '', [null, null, CLEMENTINE, BERTIE]],
+]
+
+export const STORY = {
+  slug: 'an-invented-story',
+  title: 'An invented story, with a title that is as long as they come',
+  label: 'Made up',
+  summary: 'A summary of something that did not happen.',
+  body: [
+    'It didn\'t happen, and [the PSA](/about) said so. The [slab grid](/pave-the-pavilion) is another matter.',
+    '## Where "nothing" was',
+    'More is at https://example.org/a/very/long/address/that-runs-on-without-a-break/for-as-long-as-any-real-one-would, if it is there.',
+  ].join('\n\n'),
+}
+
+// Something in every list, so that every part of every page is drawn:
+// for the tests, and for the browser check. The names, the sums and the
+// words are as long as real ones, so that whatever has to fit is seen to.
+export async function fillWithInvented(db) {
+  let position = 0
+  for (const [award, category, detail, winners] of AWARDS) {
+    for (const [i, winner] of winners.entries()) {
+      if (winner) await db.rows('insert into awards (year, award, category, detail, winner, position) values ($1, $2, $3, $4, $5, $6)', [YEARS[i], award, category, detail, winner, ++position])
+    }
+  }
+  for (const [speaker, name, words] of [
+    ['1st Team captain', ADA, 'We won some and we lost some, and I would not have missed any of it.'],
+    ['Parent', DORIAN, "Saturdays on the touchline are the best part of the week, whatever the weather. We have met half the College over a cup of tea, and our daughter has friends in every year because of it."],
+    ['Old Wymondhamian', BERTIE, 'I still have the tie.'],
+  ]) await db.rows('insert into quotes (speaker, name, words, published) values ($1, $2, $3, true)', [speaker, name, words])
+  await db.rows("update projects set raised_pence = 40000, raised_on = '2027-01-12' where slug = 'cricket-covers'")
+  await db.rows("update projects set raised_pence = 7000, raised_on = '2027-01-12' where slug = 'colours-legacy-fund'")
+  await db.rows("insert into texts (key, value) values ('news.term', '£1,200')")
+  await db.rows("insert into stories (slug, title, label, summary, body, published_at) values ($1, $2, $3, $4, $5, now())", [STORY.slug, STORY.title, STORY.label, STORY.summary, STORY.body])
+}

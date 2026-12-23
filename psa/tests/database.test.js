@@ -70,6 +70,20 @@ test('the site starts with the figures John gave', async (t) => {
   assert.equal((await db.one('select count(*) as n from projects where raised_pence is not null')).n, 0)
 })
 
+test('the site starts with its sports, its alumni, its events and its first stories', async (t) => {
+  const db = await fresh(t)
+  await migrate(db)
+  const count = async (table) => (await db.one(`select count(*) as n from ${table}`)).n
+  assert.deepEqual([await count('sports'), await count('alumni'), await count('events'), await count('stories')], [7, 12, 6, 4])
+  assert.deepEqual((await db.rows('select name, team_count from sports order by position')).map(s => [s.name, s.team_count]), [['Rugby', 12], ['Football', 19], ['Cricket', 13], ['Netball', 11], ['Hockey', 8], ['Athletics', null], ['Tennis', 4]])
+  assert.equal((await db.rows('select title from stories order by published_at desc'))[0].title, 'Sports fund appeal: helping fund the next chapter')
+  // No winner, quote, member of the committee, supporter or slab: those
+  // are for the PSA to enter, and there are no invented ones to start with.
+  for (const table of ['awards', 'quotes', 'committee', 'supporters', 'slab_levels', 'slabs', 'texts']) assert.equal(await count(table), 0, table)
+  // An event with no date of its own says when it is some other way.
+  assert.equal((await db.one("select count(*) as n from events where happens = '' and on_day is null")).n, 0)
+})
+
 test('three pages start hidden, and the rest are published', async (t) => {
   const db = await fresh(t)
   await migrate(db)

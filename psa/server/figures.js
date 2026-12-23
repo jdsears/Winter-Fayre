@@ -1,6 +1,8 @@
 // Sums of money, and what is said of them. Money is whole pence
 // everywhere, and is turned into words only here.
 
+import { dayAndMonth } from './days.js'
+
 export const pounds = (pence) => {
   const whole = pence % 100 === 0
   return `£${(pence / 100).toLocaleString('en-GB', { minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: 2 })}`
@@ -16,12 +18,6 @@ export const priceOf = (project) => `${pounds(project.amount)}${project.unit ? `
 // A sum of whole projects. A fund counted by the thing has no total.
 export const totalOf = (projects) => projects.filter(p => !p.unit).reduce((sum, p) => sum + p.amount, 0)
 
-// "12 January", from a date as the database gives it ("2027-01-12").
-export function dayAndMonth(date) {
-  const [y, m, d] = String(date).split('-').map(Number)
-  return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, d)))
-}
-
 // How a fund is doing, and only when someone has said: an amount raised
 // and the day it was true. Otherwise null, and nothing is shown.
 export function progressOf(project) {
@@ -32,3 +28,11 @@ export function progressOf(project) {
 
 const WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten']
 export const inWords = (n) => WORDS[n] ?? n.toLocaleString('en-GB')
+
+// "a, b and c"
+export const listed = (words) => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`)
+
+// A project's name as it reads inside a sentence. "Cricket covers" is
+// "cricket covers" there, and "Sports Day", which is a name, is not: the
+// second word tells them apart.
+export const inSentence = (name) => (/^\p{Lu}\p{Ll}[\p{Ll}-]*(?:$| [^\p{Lu}])/u.test(name) ? name[0].toLowerCase() + name.slice(1) : name)
