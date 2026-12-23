@@ -7,6 +7,7 @@
 //   /sitemap.xml         the pages that are open
 //   /give, /give/<fund>  counts the tap and sends the visitor to JustGiving
 //   the pages            each that is built and published (server/pages.js)
+//   /news/<story>        a story with words of its own, while News is open
 //   anything else        not found
 
 import express from 'express'
@@ -20,6 +21,7 @@ import { createPreview, safeNext } from './preview.js'
 import { readBuilt, readBrand } from './assets.js'
 import { smallest, squeeze } from './small.js'
 import { RENDER } from './render/index.js'
+import { renderNewsStory } from './render/news.js'
 import { renderNotFound, renderAway, renderUnread, renderLock } from './render/plain.js'
 
 const A_YEAR = 'public, max-age=31536000, immutable'
@@ -118,9 +120,10 @@ export function createApp({ db, origin = 'http://localhost:3000', production = f
   }
 
   app.get('/sitemap.xml', async (req, res) => {
-    const { open } = await content.get()
+    const { open, storyPages } = await content.get()
+    const paths = [...open, ...storyPages].map(p => p.path)
     res.set('Cache-Control', 'public, max-age=300').type('application/xml')
-    res.send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${open.map(p => `<url><loc>${origin}${p.path}</loc></url>`).join('\n')}\n</urlset>\n`)
+    res.send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${paths.map(p => `<url><loc>${origin}${p}</loc></url>`).join('\n')}\n</urlset>\n`)
   })
 
   // A gift is made on the PSA's page on JustGiving. This counts the tap,
@@ -134,8 +137,7 @@ export function createApp({ db, origin = 'http://localhost:3000', production = f
   }
   app.get('/give', (req, res) => toJustGiving(req, res, 'give'))
   app.get('/give/:fund', async (req, res, next) => {
-    const { projects } = await content.get()
-    const fund = projects.find(p => p.slug === req.params.fund && p.status !== 'funded')
+    const fund = (await content.get()).fund(req.params.fund)
     if (!fund) return next()
     toJustGiving(req, res, `give:${fund.slug}`)
   })
@@ -147,6 +149,13 @@ export function createApp({ db, origin = 'http://localhost:3000', production = f
       await send(req, res, RENDER.get(page.key)({ ...base, content: site, page }))
     })
   }
+
+  app.get('/news/:story', async (req, res, next) => {
+    const site = await content.get()
+    const story = site.storyPages.find(s => s.slug === req.params.story)
+    if (!story) return next()
+    await send(req, res, renderNewsStory({ ...base, content: site, page: story }, story))
+  })
 
   app.use(async (req, res) => {
     await send(req, res, renderNotFound({ ...base, content: await content.get() }), { status: 404, keepOut: true })

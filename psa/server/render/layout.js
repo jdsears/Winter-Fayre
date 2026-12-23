@@ -9,6 +9,7 @@
 //   page      the page being drawn (server/pages.js), or null
 
 import { html, raw } from '../html.js'
+import { typeset } from '../typeset.js'
 import { GROUPS } from '../pages.js'
 import { SITE, PURPLE, INSTAGRAM } from '../site.js'
 import { menuIcon, instagramIcon } from './art.js'
@@ -139,7 +140,7 @@ function footer(view) {
 // description   one plain sentence, for search engines and shared links
 // body          the page's own words
 export function document({ view, title, description = '', body, bare = false }) {
-  return `<!doctype html>\n${html`<html lang="en-GB">
+  return typeset(`<!doctype html>\n${html`<html lang="en-GB">
 ${head({ view, title, description })}
 <body>
 <a class="skip" href="#words">Skip to the page</a>
@@ -151,7 +152,7 @@ ${body}
 ${bare ? '' : footer(view)}
 </div>
 </body>
-</html>`}\n`
+</html>`}\n`)
 }
 
 export const titled = (words) => `${words} | ${SITE.title}`

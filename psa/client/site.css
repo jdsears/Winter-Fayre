@@ -17,11 +17,13 @@
 
 /* What is shown for the moment before those arrive: a font the phone has
  * already, drawn as wide as the one to come, so that no line of words
- * breaks in a new place and nothing jumps. */
+ * breaks in a new place and nothing jumps. The condensed letters are
+ * matched twice, because their capitals are the narrower by more. */
 @font-face { font-family: 'Barlow for now'; font-weight: 400 500; src: local('Arial'), local('Roboto'), local('Liberation Sans'); size-adjust: 96% }
 @font-face { font-family: 'Barlow for now'; font-weight: 600 700; src: local('Arial Bold'), local('Arial-BoldMT'), local('Roboto Bold'), local('Liberation Sans Bold'); size-adjust: 92% }
-@font-face { font-family: 'Condensed for now'; font-weight: 700 800; src: local('Arial Bold'), local('Arial-BoldMT'), local('Roboto Bold'), local('Liberation Sans Bold'); size-adjust: 72% }
-@font-face { font-family: 'Lora for now'; font-weight: 500; font-style: italic; src: local('Times New Roman Italic'), local('TimesNewRomanPS-ItalicMT'), local('Noto Serif Italic'), local('Liberation Serif Italic'); size-adjust: 114% }
+@font-face { font-family: 'Condensed for now'; font-weight: 700 800; src: local('Arial Bold'), local('Arial-BoldMT'), local('Roboto Bold'), local('Liberation Sans Bold'); size-adjust: 69%; unicode-range: U+20, U+41-5A }
+@font-face { font-family: 'Condensed for now'; font-weight: 700 800; src: local('Arial Bold'), local('Arial-BoldMT'), local('Roboto Bold'), local('Liberation Sans Bold'); size-adjust: 78%; unicode-range: U+21-40, U+5B-24F, U+2000-20CF }
+@font-face { font-family: 'Lora for now'; font-weight: 500; font-style: italic; src: local('Times New Roman Italic'), local('TimesNewRomanPS-ItalicMT'), local('Noto Serif Italic'), local('Liberation Serif Italic'); size-adjust: 111% }
 
 :root {
   --purple: #633053;
@@ -90,6 +92,7 @@ main:focus { outline: none }
 
 /* Headings. */
 h1, h2 { font-family: var(--display); font-weight: 800; text-transform: uppercase; text-wrap: balance }
+p { text-wrap: pretty }
 h1 { font-size: clamp(44px, 7vw, 84px); line-height: .95 }
 h2 { font-size: clamp(36px, 5vw, 56px); line-height: 1 }
 .band-slim h2 { font-size: clamp(33px, 4.4vw, 50px) }
@@ -97,17 +100,30 @@ h3 { font-family: var(--display); font-weight: 700; font-size: 24px; line-height
 .eyebrow { font: 700 16px/1.3 var(--display); letter-spacing: .2em; text-transform: uppercase }
 .eyebrow-line { display: flex; align-items: center; gap: 14px; color: var(--gold); letter-spacing: .28em }
 .eyebrow-line::before { content: ''; flex: none; width: 40px; height: 2px; background: currentColor }
+/* On purple, the line over a heading is gold. */
+.band-purple .eyebrow, .band-deep .eyebrow, .gold { color: var(--gold) }
 .lede, .saying { font-family: var(--serif); font-style: italic; font-weight: 500 }
 .lede { font-size: clamp(19px, 2.2vw, 24px); line-height: 1.35; color: var(--pale) }
 .saying { font-size: 20px }
+.saying-large { font-size: 24px; line-height: 1.35 }
 .soft { color: var(--soft) }
 .muted { color: var(--muted) }
 .small { font-size: 16px }
 .narrow { max-width: 420px }
 .stack { display: grid; gap: 32px }
 .column { display: grid; gap: 16px; justify-items: start; align-content: start; max-width: 660px }
+.head { max-width: 760px }
+.head > p:not(.eyebrow) { max-width: 660px }
 /* A heading beside its words, where there is room and no picture. */
 .halves { display: grid; gap: 16px 48px }
+.halves-roomy { gap: 40px 48px }
+.thirds { display: grid; gap: 24px 48px }
+/* Two and two, on any screen. */
+.twos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px }
+/* Who said it, or who is meant, and what they do. */
+.sign { display: grid; line-height: 1.3 }
+.sign-name { font: 700 22px/1.2 var(--display) }
+.sign-role { font-size: 16px; line-height: 1.4; color: var(--muted) }
 
 /* Links that stand on a line of their own are big enough for a thumb. */
 .more { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; text-underline-offset: 4px }
@@ -172,12 +188,31 @@ h3 { font-family: var(--display); font-weight: 700; font-size: 24px; line-height
 .sport { display: grid; place-items: center; width: 60px; height: 60px; border: 1.5px solid var(--gold); border-radius: 50%; color: var(--gold) }
 
 /* The top of any other page. */
-.page-top { display: grid; gap: 40px; align-items: center }
-.logo { width: min(260px, 100%); justify-self: center }
+.page-top { display: grid; gap: 32px 56px; align-items: end }
+.page-words { max-width: 920px }
+.logo { width: min(260px, 100%); justify-self: center; align-self: center }
+.sum-box { display: grid; gap: 6px; padding: 24px; border: 1.5px solid var(--gold); border-radius: 18px }
+.sum-box-over { color: var(--pale); font-weight: 600; font-size: 16px }
+.sum-box-sum { font: 800 clamp(64px, 9vw, 100px)/.95 var(--display); color: var(--gold) }
+.boxes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px }
+.box { display: grid; gap: 4px; align-content: start; padding: 16px; border: 1.5px solid var(--gold); border-radius: 14px; font-size: 16px; line-height: 1.4 }
+.box-figure { font: 800 52px/1 var(--display); color: var(--gold) }
+.totals { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px }
+/* With an odd number of them, the first has a row to itself. */
+.totals > :first-child:nth-last-child(odd) { grid-column: 1 / -1 }
+.total-panel { display: flex; flex-direction: column; justify-content: space-between; gap: 4px; padding: 18px; border: 1px solid var(--gold-edge); border-radius: 14px; background: var(--panel) }
+.total-panel dt { color: var(--pale); font-weight: 600; font-size: 16px; line-height: 1.35 }
+.total-panel dd { font: 800 44px/1 var(--display) }
+.total-panel:first-child dd { color: var(--gold) }
 
 /* Cards. */
 .cards { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--least, 260px)), 1fr)) }
 .cards-two { --least: 270px }
+.cards-small { --least: 210px }
+.cards-sports, .cards-alumni { --least: 300px }
+.cards-alumni { align-items: start }
+.cards-lists { gap: 36px 32px }
+.stack-close { gap: 22px }
 .card { display: grid; align-content: start; gap: 8px; padding: 24px; border-radius: 14px; background: var(--white); box-shadow: 0 1px 0 var(--edge) }
 .card-roomy { padding: 26px; gap: 10px; grid-template-rows: auto 1fr }
 .card-sum { font: 800 40px/1 var(--display) }
@@ -186,8 +221,9 @@ h3 { font-family: var(--display); font-weight: 700; font-size: 24px; line-height
 .split-side { display: grid; gap: 14px; align-content: start }
 .split-side .eyebrow { font-size: 16px; line-height: 1.3 }
 .huge { position: relative; font: 800 clamp(72px, 11vw, 132px)/.9 var(--display); font-variant-numeric: tabular-nums }
+.sum-long { font-size: clamp(56px, 7.4vw, 86px) }
 .title-row { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px 40px }
-.title-row h2 { max-width: 640px }
+.title-row h2 { max-width: 700px }
 .title-row-middle { align-items: center; gap: 24px 48px }
 .fixtures-words { display: grid; gap: 10px; flex: 1 1 320px }
 .deep-card { display: flex; flex-direction: column; gap: 10px; height: 100%; min-height: 190px; padding: 26px; border: 1px solid var(--gold-edge); border-radius: 14px; background: var(--purple); text-decoration: none }
@@ -203,11 +239,144 @@ h3 { font-family: var(--display); font-weight: 700; font-size: 24px; line-height
 .sum dt { font-size: 16px; color: var(--pale) }
 .sum dd { margin-top: 4px; font: 800 44px/1 var(--display) }
 
+/* A card with a line of colour along its top. */
+.edged { display: flex; flex-direction: column; gap: 10px; padding: 24px; border-radius: 16px; border-top: 4px solid var(--gold); background: var(--white) }
+.edged-cream { background: var(--cream) }
+.edged-purple { border-top-color: var(--purple) }
+
+/* A figure and what it counts. */
+.tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-content: start }
+.tile { display: grid; gap: 6px; align-content: start; padding: 18px; border-radius: 16px; background: var(--purple); color: var(--white) }
+.tile-figure { font: 800 clamp(34px, 11vw, 56px)/1 var(--display); color: var(--gold) }
+.tile-words { font-weight: 600; font-size: 16px; line-height: 1.4 }
+
+/* A word or two in a rounded box. */
+.pills { display: flex; flex-wrap: wrap; gap: 8px }
+.pill { padding: 7px 14px; border-radius: 16px; background: var(--white); font-weight: 600; font-size: 15px; line-height: 1.4 }
+.pill-gold { background: var(--gold) }
+.pill-cream { background: var(--cream) }
+.badge { justify-self: start; align-self: start; padding: 6px 12px; border-radius: 999px; background: var(--gold); font: 700 14px/1.3 var(--display); letter-spacing: .14em; text-transform: uppercase }
+.badge-plain { background: var(--edge); color: var(--deep) }
+
+/* A fund that can be given to, on purple. */
+.panel { display: flex; flex-direction: column; gap: 10px; padding: 24px; border: 1px solid var(--gold-edge); border-radius: 16px; background: var(--panel) }
+.panel-name { font-weight: 800; font-size: 26px; line-height: 1.05 }
+.panel-sum { font: 800 40px/1 var(--display); color: var(--gold) }
+.panel-text { flex: 1; color: var(--soft) }
+.raised { display: grid; gap: 6px }
+.bar { appearance: none; display: block; width: 100%; height: 12px; border: 0; border-radius: 999px; overflow: hidden; background: var(--edge) }
+.bar::-webkit-progress-bar { background: var(--edge) }
+.bar::-webkit-progress-value { border-radius: 999px; background: var(--gold) }
+.bar::-moz-progress-bar { border-radius: 999px; background: var(--gold) }
+.panel .bar { background: var(--deep) }
+.panel .bar::-webkit-progress-bar { background: var(--deep) }
+.give { display: grid; gap: 8px; justify-items: start }
+.panel .give { justify-items: stretch; color: var(--soft) }
+
+/* Our Sporting Story. */
+.story-words { max-width: 1000px }
+.story-title { font-size: clamp(50px, 9vw, 108px); line-height: .92 }
+.welcome { display: grid; gap: 16px; max-width: 760px }
+.welcome > p:first-child { font-size: 20px; line-height: 1.5 }
+.links-box { display: flex; flex-wrap: wrap; gap: 8px 24px; padding: 14px 18px; border-radius: 14px; background: var(--white) }
+.deal { display: grid; gap: 12px }
+.deal-card { gap: 10px }
+.letter { justify-self: start; padding-bottom: 4px; border-bottom: 4px solid var(--gold); font: 800 64px/.9 var(--display) }
+.deal-name, .term { font-weight: 800; font-size: 30px; line-height: 1 }
+.term-sports { display: grid; gap: 2px }
+.term-sports dt { font-weight: 700; font-size: 14px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted) }
+.term-sports dd { font-weight: 600 }
+.term-sports dd + dt { margin-top: 10px }
+.places-name { font: 700 17px/1.4 var(--body) }
+.places { display: grid; gap: 8px; margin-top: 8px; font-size: 16px }
+.date-box { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 18px 20px; border: 1px solid var(--gold-edge); border-radius: 14px; background: var(--purple); font-weight: 600 }
+.date { font: 800 34px/1 var(--display); color: var(--gold) }
+.voice { gap: 16px; align-content: space-between }
+.voice blockquote { margin: 0 }
+.voice-who { display: grid }
+.moments { margin: 8px 0 0; padding: 0; list-style: none }
+.moment { position: relative; display: grid; gap: 2px; padding: 14px 0 14px 28px; border-bottom: 1px solid var(--gold-edge) }
+.moment::before { content: ''; position: absolute; left: 0; top: 21px; width: 12px; height: 12px; border: 1.5px solid var(--gold); border-radius: 50% }
+.moment-done::before { background: var(--gold) }
+.moment-name { font-weight: 700 }
+.moment-note { font-size: 16px; color: var(--soft) }
+
+/* What has been funded, and what is next. */
+.cards-wide { --least: 420px; gap: 20px }
+.done { gap: 10px; padding: clamp(24px, 4vw, 44px); border-radius: 18px }
+.done-sum { font: 800 52px/1 var(--display) }
+.done-name { font-size: 34px; line-height: 1.05; text-transform: none }
+.how { display: grid; gap: 6px; align-content: start; padding: 22px; border-radius: 14px; background: var(--cream) }
+.how-name { font-weight: 800; font-size: 22px }
+.appeal { display: grid; gap: 24px }
+.appeal-card { display: grid; gap: 16px; align-content: start; padding: clamp(24px, 4vw, 44px); border-radius: 20px; background: var(--white) }
+.appeal-name { font-size: clamp(38px, 5vw, 58px) }
+.appeal-first { font-size: 19px }
+.appeal-target { display: grid; gap: 10px }
+.appeal-target > p { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px }
+.appeal-sum { font: 800 44px/1 var(--display) }
+.appeal .tile-figure { font-size: clamp(32px, 9.4vw, 44px) }
+.total-box { display: grid; gap: 2px; padding: 14px 20px; border: 1.5px solid var(--gold); border-radius: 14px }
+.total-words { font-weight: 600; font-size: 16px; color: var(--muted) }
+.total { font: 800 40px/1 var(--display) }
+.place { font: 700 14px/1.4 var(--display); letter-spacing: .14em; text-transform: uppercase; color: var(--muted) }
+.wish-name { font-weight: 800; font-size: 26px; line-height: 1.05 }
+.wish-text { flex: 1 }
+.wish-sum { font: 800 32px/1 var(--display) }
+.ways { padding-top: 28px; border-top: 1px solid var(--edge) }
+
+/* Honours and awards. */
+.sport-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px }
+.sport-name { font-weight: 800; font-size: 34px; line-height: 1 }
+.sport-teams { font: 800 18px/1.2 var(--display); color: var(--muted) }
+.sport-card { gap: 12px }
+.award-name { font-weight: 800; font-size: 30px }
+/* Each row is a card with its years down the side, until there is room
+ * for a table. */
+.awards, .awards tbody, .awards tr, .awards th, .awards td { display: block }
+.awards { width: 100%; font-size: 16px }
+.awards thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+.awards tr + tr { margin-top: 10px }
+.awards tbody tr { padding: 14px 18px; border: 1px solid var(--edge); border-radius: 14px; background: var(--white) }
+.awards tbody th { font: 700 20px/1.2 var(--display); text-align: left }
+.awards td { padding: 0 }
+.award-detail { margin: 2px 0 6px; color: var(--muted) }
+.awards .winner { display: flex; gap: 14px; line-height: 1.75 }
+.awards th + .winner { margin-top: 4px }
+.winner::before { content: attr(data-year); content: attr(data-year) / ''; flex: none; min-width: 2.6em; font-weight: 600; color: var(--muted) }
+.earlier summary { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; cursor: pointer }
+.earlier .stack { margin-top: 12px }
+.spirit-words { flex-basis: 420px }
+.spirit { display: grid; gap: 8px }
+.spirit > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px }
+.spirit dt { color: var(--pale); font-weight: 600; font-size: 16px }
+.spirit dd { font: 800 22px/1.2 var(--display) }
+.spirit > div:first-child { display: grid; gap: 4px; padding: 20px 28px; border: 1.5px solid var(--gold); border-radius: 16px }
+.spirit > div:first-child dd { font-size: 40px; line-height: 1 }
+
+/* Old Wymondhamians. */
+.profile { font-weight: 800; font-size: 24px }
+.list-name { font-size: 34px; line-height: 1.02 }
+.dots { display: grid; gap: 10px; font-size: 16px }
+.dots li { position: relative; padding-left: 20px }
+.dots li::before { content: ''; position: absolute; left: 0; top: 9px; width: 8px; height: 8px; border-radius: 50%; background: var(--gold) }
+.people li { display: grid; gap: 2px; padding: 10px 0; border-top: 1px solid var(--edge) }
+.people li:last-child { padding-bottom: 0 }
+
+/* News. */
+.lead-story { gap: 12px; padding: clamp(24px, 4vw, 40px); border-radius: 18px }
+.lead-name { max-width: 760px; font-size: clamp(30px, 3.6vw, 42px); line-height: 1.02; text-transform: none }
+.lead-words { max-width: 760px }
+.story-card { gap: 10px; padding: 26px; grid-template-rows: auto auto 1fr auto }
+.story-heading { font-size: clamp(38px, 6vw, 68px); line-height: 1 }
+
 /* Pages that are mostly words. */
 .prose { display: grid; gap: 14px; max-width: 760px }
 .prose h2 { margin-top: 22px; font-size: 30px; line-height: 1.1; text-transform: none }
 .prose h2:first-child { margin-top: 0 }
-.prose a { font-weight: 600; text-underline-offset: 3px }
+.prose a, .welcome p a, .column p a:not(.btn, .more) { font-weight: 600; text-underline-offset: 3px }
+.prose-first { font-size: 20px; line-height: 1.5 }
+.back { margin-top: 28px }
 
 /* Forms: one column, the label over the field. */
 .form { display: grid; gap: 14px; width: 100%; padding: clamp(22px, 3vw, 34px); border-radius: 18px; background: var(--white); color: var(--purple); text-align: left }
@@ -249,6 +418,8 @@ h3 { font-family: var(--display); font-weight: 700; font-size: 24px; line-height
 }
 @media (min-width: 375px) {
   .foot-links { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .deal { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .deal-card { padding: 20px 16px }
 }
 @media (min-width: 480px) {
   .home-name { max-width: none }
@@ -257,6 +428,17 @@ h3 { font-family: var(--display); font-weight: 700; font-size: 24px; line-height
   .menu-groups { grid-template-columns: repeat(2, minmax(0, 1fr)) }
   .sports { gap: 14px 28px }
   .sums { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .deal-card { padding: 26px }
+  .awards { display: table; border-spacing: 0; border-radius: 14px; overflow: clip; background: var(--white) }
+  .awards thead { position: static; display: table-header-group; clip-path: none }
+  .awards tbody { display: table-row-group }
+  .awards tr, .awards tbody tr { display: table-row; border: 0 }
+  .awards th, .awards td, .awards .winner { display: table-cell; margin: 0; padding: 12px 16px; border-bottom: 1px solid var(--edge); text-align: left; vertical-align: top; line-height: 1.5 }
+  .awards thead th { border-bottom: 0; background: var(--purple); color: var(--white); font: 700 18px/1.4 var(--display); letter-spacing: .04em }
+  .awards tbody th { font: 600 16px/1.5 var(--body) }
+  .awards tbody tr:last-child > * { border-bottom: 0 }
+  .award-detail { color: inherit }
+  .winner::before { content: none }
 }
 @media (min-width: 720px) {
   .top-row { min-height: 84px; gap: 20px }
@@ -274,8 +456,14 @@ h3 { font-family: var(--display); font-weight: 700; font-size: 24px; line-height
   .top-link { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 10px; font-weight: 600; font-size: 16px; text-decoration: none }
   .top-link:hover { text-decoration: underline; text-underline-offset: 6px }
   .menu-groups, .foot-links { grid-template-columns: repeat(4, minmax(0, 1fr)) }
-  .page-top:has(.logo) { grid-template-columns: minmax(0, 1fr) 300px }
+  .page-top-two { grid-template-columns: minmax(0, 1fr) 360px }
   .logo { width: 300px }
+  .totals { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)) }
+  .totals > :first-child:nth-last-child(odd) { grid-column: auto }
+  .tiles, .deal { grid-template-columns: repeat(4, minmax(0, 1fr)) }
+  .thirds { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr) }
+  .appeal { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 32px }
+  .appeal .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)) }
 }
 @media (min-width: 1000px) {
   .halves { grid-template-columns: repeat(2, minmax(0, 1fr)) }
@@ -305,8 +493,13 @@ h3 { font-family: var(--display); font-weight: 700; font-size: 24px; line-height
 @keyframes glow { 0%, 100% { opacity: .7; transform: scale(1) } 50% { opacity: 1; transform: scale(1.08) } }
 
 /* On paper: words on white, and no furniture. */
+/* On paper, which is white, and where a browser leaves out what is behind
+ * the words. */
 @media print {
   .top-nav, .menu, .foot-act, .foot-links, .hero-art, .skip { display: none }
-  .band, .foot, .top, .card, .deep-card, .sum { background: none; color: var(--deep) }
+  .site, .site * { background: none !important; color: var(--deep) !important }
   .rise-wait { opacity: 1; transform: none }
+  .band { padding-block: 24px }
+  li, tr, blockquote, dl > div { break-inside: avoid }
+  h1, h2, h3, .head { break-after: avoid }
 }

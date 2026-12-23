@@ -1,36 +1,47 @@
-// What the site starts with, from John's brief and the agreed design.
+// Puts what the site starts with (starting.js) in the database.
 //
 // Each part is added once and written down in the seeds table. After
 // that it belongs to the admin: running this again never puts back
 // something that was deleted, or undoes something that was changed. To
 // start a new part, add one with a new name.
-//
-// No one who has won an award is here. John loads those himself.
 
 import { PAGES } from './pages.js'
-
-const thousands = (n) => n * 100 * 1000
-const PROJECTS = [
-  { slug: 'football-box-goals', status: 'funded', name: 'Football box goals', amount: thousands(10), summary: 'Just bought: portable goals for training, small-sided games and matchdays.' },
-  { slug: 'table-tennis-tables', status: 'funded', name: 'New table tennis tables', amount: thousands(8), summary: 'Improved training and competition provision.' },
-  { slug: 'rugby-post-protectors', status: 'funded', name: 'Rugby post protectors', amount: thousands(6), summary: 'Safer, better presented pitches for fixtures.' },
-  { slug: 'cricket-irrigation', status: 'funded', name: 'Cricket irrigation', amount: thousands(5), summary: 'Better quality cricket surfaces and preparation.' },
-  { slug: 'cricket-covers', status: 'raising', name: 'Cricket covers', amount: 250000, summary: 'A second set of mobile wicket covers, so two wickets can be covered on a Saturday.' },
-  { slug: 'sports-awards-evening', status: 'raising', name: 'Sports Awards Evening', amount: 50000, summary: 'Trophies and the evening that celebrates Players of the Year, Team of the Year and Community Spirit.' },
-  { slug: 'sports-day', status: 'raising', name: 'Sports Day', amount: 50000, summary: 'Helping the highlight of the summer run brilliantly for every House.' },
-  { slug: 'colours-legacy-fund', status: 'raising', name: 'Colours Legacy Fund', amount: 700, unit: 'a tie', summary: 'Every £7 funds a Junior or Senior Colours tie, worn with pride long after the final whistle.' },
-  { slug: 'netball-scoreboard', status: 'wish', place: 'Sports hall', name: 'Electronic netball scoreboard', amount: 164900, summary: 'Wall-mounted, home and away scores with quarter display, with a Wymondham College header in College colours.' },
-  { slug: 'rugby-scoreboard', status: 'wish', place: '1st XV rugby', name: 'Flip scoreboard', amount: 55000, summary: 'Manual home and away flip board on portable ground-spike posts, with the College name and crest.' },
-  { slug: 'football-scoreboard', status: 'wish', place: '1st XI football', name: 'Flip scoreboard', amount: 55000, summary: 'Manual home and away flip board on portable ground-spike posts, with the College name and crest.' },
-  { slug: 'dugouts', status: 'wish', place: '1st XI football', name: 'Two wheelable dugouts', amount: 200000, summary: 'Heavy-duty eight-seat team shelters with puncture-proof wheels, one for home and one for the visitors.' },
-]
+import { PROJECTS, SPORTS, EVENTS, STORIES } from './starting.js'
 
 const PARTS = {
   'projects-1': async (client) => {
     for (const [i, p] of PROJECTS.entries()) {
       await client.query(
-        'insert into projects (slug, name, place, summary, status, amount_pence, amount_unit, position) values ($1, $2, $3, $4, $5, $6, $7, $8)',
-        [p.slug, p.name, p.place || '', p.summary, p.status, p.amount, p.unit || '', (i + 1) * 10],
+        'insert into projects (slug, name, place, summary, details, button, facts, status, amount_pence, amount_unit, position) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)',
+        [p.slug, p.name, p.place || '', p.summary, p.details || '', p.button || '', JSON.stringify(p.facts || []), p.status, p.amount, p.unit || '', (i + 1) * 10],
+      )
+    }
+  },
+  'sports-1': async (client) => {
+    for (const [i, s] of SPORTS.entries()) {
+      const { rows: [{ id }] } = await client.query(
+        'insert into sports (name, team_count, honours, teams, alumni_words, position) values ($1, $2, $3, $4, $5, $6) returning id',
+        [s.name, s.teamCount ?? null, s.honours, s.teams, s.alumniWords || '', (i + 1) * 10],
+      )
+      for (const [j, [name, note]] of (s.alumni || []).entries()) {
+        await client.query('insert into alumni (sport_id, name, note, position) values ($1, $2, $3, $4)', [id, name, note, (j + 1) * 10])
+      }
+    }
+  },
+  'events-1': async (client) => {
+    for (const [i, e] of EVENTS.entries()) {
+      await client.query(
+        'insert into events (name, happens, words, label, leads_to, published, position) values ($1, $2, $3, $4, $5, $6, $7)',
+        [e.name, e.happens, e.words, e.label, e.leadsTo || '', e.published ?? true, (i + 1) * 10],
+      )
+    }
+  },
+  // Each a minute older than the one before, so that they stay in order.
+  'stories-1': async (client) => {
+    for (const [i, s] of STORIES.entries()) {
+      await client.query(
+        "insert into stories (slug, title, label, summary, leads_to, published_at) values ($1, $2, $3, $4, $5, now() - $6 * interval '1 minute')",
+        [s.slug, s.title, s.label, s.summary, s.leadsTo, i],
       )
     }
   },
