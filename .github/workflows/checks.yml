@@ -1,6 +1,13 @@
-# The checks every pull request must pass, run by GitHub:
+# The checks every pull request must pass, run by GitHub. There are two
+# sites in this repository, and a job for each.
+#
+# The arcade:
 #   npm test        the server, safety and writing-rule tests, then the client tests
 #   npm run check   the site in a real browser at 360, 375 and 390 wide, and sideways
+#
+# The PSA's sport website, in psa/:
+#   npm test        its own tests. Its check in a real browser joins them
+#                   with its first pages.
 #
 # Playwright is installed here for the run only. It is not one of the
 # site's dependencies, so package.json is left alone.
@@ -53,3 +60,19 @@ jobs:
           name: screenshots
           path: screenshots
           if-no-files-found: ignore
+
+  psa:
+    name: PSA site tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: psa
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - name: Tests
+        run: npm test

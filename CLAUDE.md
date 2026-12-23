@@ -1,5 +1,7 @@
 # CLAUDE.md: the Winter Fayre Sports Arcade
 
+**These rules are the arcade's.** This repository holds two sites. The folder `psa/` is the other one, the PSA's permanent sport website: a service of its own, governed by `psa/CLAUDE.md` and `psa/docs/HANDOVER.md`. For work in `psa/`, follow those. The arcade's rules on no names, no photographs, no cookies and no database are not `psa/`'s rules; its rules on plain English, British spelling, no dashes, no exclamation marks and no model identifiers are. Work on one site must not change how the other runs.
+
 **Read `docs/HANDOVER.md` first.** It says what this site is, what John has decided, where things stand and what is left. This file holds the rules; the two agree, and the handover wins on anything this leaves out.
 
 ## What this is
@@ -47,6 +49,7 @@ client/               the page script (Vite): main.js, tv.js (the TV screen's tu
 tests/                node:test server, safety and writing-rule tests
 tools/check.mjs       npm run check: Playwright at 360, 375 and 390 wide, sideways, the 3D story, and the TV at 1920 by 1080
 docs/HANDOVER.md      what is built, what John has decided, what is left
+psa/                  another site, with its own rules: psa/CLAUDE.md
 ```
 
 ## Commands

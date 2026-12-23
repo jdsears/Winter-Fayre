@@ -1,0 +1,157 @@
+# CLAUDE.md: the Wymondham College PSA sport website
+
+**Read `docs/HANDOVER.md` first.** It says what is built, what John has decided, what is left and who it is waiting on. This file holds the rules.
+
+These rules govern the folder `psa/` and nothing else. The rest of the repository is the Winter Fayre Sports Arcade, governed by `../CLAUDE.md`. **The arcade must keep working exactly as it does.** Its rules on no names, no photographs, no cookies and no database are not this site's rules. Its rules on plain English, British spelling, no dashes, no exclamation marks and no model identifiers are, and its test of them (`../tests/rules.test.js`) reads this folder too.
+
+## What this is
+
+A permanent public website for the Wymondham College Parent Staff Association (PSA), registered charity 273057. It celebrates what the PSA has funded in College sport, tells the College's sporting story, and leads people to give, join or volunteer. PSA committee members keep it up to date through an admin area. It runs as a second service beside the arcade, in the same Railway project and environment.
+
+John asked for it with a written brief and an agreed design, page by page (23 December 2026). Both are his and are kept out of this repository: the design carries pupils' names. If you do not have them, ask John for the pack. Match the design.
+
+Not in this build: taking payments, online subscriptions, a working monthly draw, buying slabs online, and sponsorship packages. Every gift is made on the PSA's JustGiving page.
+
+## What may never be in this repository
+
+The repository is public. Anything committed can be read by anyone, launched or not.
+
+- Nothing that names a pupil, anywhere: code, seeds, tests, screenshots, commit messages, pull requests. Award winners are loaded by John in the admin, never seeded from here. Tests use the invented names in `tests/support/invented.js`.
+- No file from the design pack. Its logo and shield may be used, converted to WebP.
+- No secret, no real enquiry and no email address of the PSA or of any person. Setting names go in `.env.example`, empty.
+- No partner, supplier or club that John has not said may be named.
+- Before a push, if you have the awards file, run `node tools/names.mjs <path to it>`. It says whether any winner's name is in the repository or its new commit messages, and never prints a name.
+
+## How it is built
+
+Node 22, Express, pages drawn on the server, Vite for the page script, three.js for 3D: the arcade's approach, copied where it helps and noted where it came from.
+
+- **Nothing here may import from outside `psa/`.** Railway is given this folder alone. A test checks it.
+- Every page is complete with no script. The script adds the menu, calculators, motion and 3D.
+- Folders: `server/`, `client/`, `migrations/`, `tests/`, `tools/`, `docs/`, `assets/3d/`.
+- Agreed dependencies: `express`, `vite`, `three`, `pg`, `sharp`, an S3 client for the bucket and a multipart upload parser, with `vitest` for tests. Resend and Behold are called with plain `fetch`. Ask John before adding any other dependency or any paid service.
+- Fonts are served from the site itself with their licence files: Barlow 400, 500, 600 and 700, Barlow Condensed 700 and 800, Lora 500 italic.
+- Every picture, film, 3D model and font is listed in `ASSETS.md` with its source, licence and date. A test checks it.
+
+### Railway
+
+- The service: this repository, root directory `/psa`, watch path `/psa/**`, build `npm run build`, pre-deploy `npm run migrate`, start `npm start`, health check `/health`. These are set in the service's own settings page. There is no `railway.toml` here and there must not be one: Railway has retired it.
+- Never use `railway config apply`: it deletes whatever its file leaves out.
+- Postgres over the private network, with scheduled backups on, and one backup restored into a separate database before launch to prove it works.
+- A private storage bucket in a European region for photographs and film. The site fetches files and serves them from its own address.
+- Settings: `SITE_ORIGIN`, `NODE_ENV`, `DATABASE_URL`, `BUCKET_*`, `SESSION_SECRET`, `OWNER_EMAIL`, `RESEND_API_KEY`, `MAIL_FROM`, `FORMS_TO`, `LEGACY_TO`, `BEHOLD_FEED_URL`, `PREVIEW_PASSWORD`. Never ask John to paste a value into the chat.
+
+### Locked until launch
+
+While `PREVIEW_PASSWORD` is set, every page asks for it, every page is `noindex` and `robots.txt` turns search engines away. `/health` stays open. Removing the variable is the launch, and only John does it.
+
+## Pages
+
+| Address | On launch |
+| --- | --- |
+| `/` | Live |
+| `/our-sporting-story` | Live |
+| `/honours-and-awards` | Live |
+| `/psa-support` | Live |
+| `/future-projects` | Live |
+| `/pave-the-pavilion` | Register interest only |
+| `/become-a-member` | Register interest only |
+| `/give-monthly` | Live |
+| `/monthly-draw` | Hidden |
+| `/events` | Live |
+| `/business-supporters` | Live |
+| `/double-your-support` | Live |
+| `/giving-and-tax` | Hidden |
+| `/wills-and-legacy` | Hidden |
+| `/old-wymondhamians` | Live |
+| `/news` and `/news/<story>` | Live |
+| `/about` | Live |
+| `/privacy` | Live |
+
+Each page has a published switch in the admin. A hidden page answers "not found", and disappears from the menu, the footer, the sitemap and every link. So do words elsewhere that promote it: while the monthly draw is hidden, no page mentions a draw. Someone signed in to the admin can still see a hidden page.
+
+Where the live site differs from the design:
+
+1. **No made up data.** No sample slabs, names or totals. Until its campaign opens, Pave the Pavilion explains the idea, shows an empty terrace and offers a form to register interest. The checks the committee is making stay off the public page.
+2. **No unfinished wording in public.** Nothing that says "to be updated" or "in the live site this would". An empty photograph, quote, committee member, supporter list or total is left out and the layout closes up. The admin lists what is missing.
+3. **Membership** shows its four types without prices. Its form registers interest, with no Gift Aid declaration.
+4. **The old appeal poster and the values banner are not used.** The 3D story takes the poster's place, and the values are built in the page.
+5. **Cricket covers:** three quotes have been obtained. Never name a supplier. Write "up to 10 teams".
+6. **Partner clubs:** Morley Youth Football Club may be named. No other club, until John says it is confirmed.
+7. **Business supporters** get a listing and a link marked `rel="sponsored noopener"`, and nothing else.
+8. **The Director of Sport's welcome is used word for word.** Do not edit it.
+
+## Figures
+
+Figures live in the database, in whole pence, and are edited in the admin. Totals and percentages are worked out from the entries, never typed a second time. A progress bar shows only when an admin has entered an amount raised and a date, written as "£400 raised by 12 January". JustGiving gives one total for its whole page: do not guess how it divides between funds, and do not read the page automatically.
+
+## Admin
+
+At `/admin`, `noindex` and never cached. The people using it are volunteers on phones, so it is calm and obvious.
+
+- **Signing in** is by invitation, with an emailed link: 15 minutes, used once, no passwords. Opening the link shows a Sign in button, because email scanners open links and would use it up. The answer is the same whether or not an address is known. Attempts are limited by address and by connection. Only a hash of each link and session is stored. The session cookie is `HttpOnly`, `Secure`, `SameSite=Lax`, 7 days, and ends at once on signing out or being removed. Every change carries a cross-site request token. `npm run admin:link` prints a link for an owner if email fails.
+- **Two roles.** An owner does everything, including people, page switches, slabs and figures. The last owner cannot be removed. An editor has news, events, photographs, quotes, awards and committee.
+- Deleting asks first. There is a preview before publishing. News takes plain paragraphs, headings, links and photographs, never raw HTML. The log says who changed what and when, for 12 months.
+- **Photographs:** JPEG, PNG, WebP, and HEIC where the deployed build can read it. The real file type is checked. 15 MB for a picture, 60 MB for film. They are turned the right way up, **stripped of all hidden data including location**, and stored as WebP at 480, 960 and 1600 wide. Alt text is required, and so is a tick that the College's photo consent covers everyone shown, kept with who ticked it and when. Deleting one removes every size from the bucket and the pages at once.
+- **Film:** MP4, up to 30 seconds, silent, with range requests so that it plays on an iPhone.
+- **Pupils** are shown by first name and initial only. An editor is warned when a name in awards or quotes looks like a full surname. Alumni are adults, listed by the College in full.
+
+## Forms and email
+
+- Each form sends one plain email to `FORMS_TO` through Resend, with the visitor's address as the reply address and the form's name in the subject.
+- **Nothing from a form is written to the database or the logs.** If the email cannot be sent, the page says so, keeps what was typed and offers another try. Never show a thank you for a message that was not sent.
+- A hidden trap field, a minimum time, rate limits, length limits and a cross-site token. No outside captcha.
+- Under each form: "We use this only to reply to you", with a link to the privacy page.
+
+## Giving
+
+- Every Give button goes to the site's own `/give` or `/give/<fund>`, which adds one to an anonymous daily total and sends the visitor to the PSA's page on JustGiving. Only known fund names are accepted.
+- Beside a fund's button: "Please name the fund in your JustGiving message." On Give Monthly: "Choose monthly on JustGiving and enter £10." Nothing may suggest that a choice carries over.
+- Calculators work on the page and send nothing. They read sensibly with an empty, negative or very large figure.
+
+## Instagram
+
+The server fetches the Behold feed once an hour, keeps the last good copy, and fetches the pictures too, so visitors' browsers contact no other site. It fetches only from the configured feed and Behold's own picture hosts, with time and size limits. A post removed on Instagram goes at the next successful fetch, pictures included. Six posts, each linking to Instagram, with a short caption as alt text. With no feed, the panel stands without the grid.
+
+## Look, motion and 3D
+
+- Colours, set once: purple `#633053`, deep `#4d2341`, footer `#45213b`, raised panel `#6e3a5e`, gold `#d6b36a`, pale gold `#e8cf95`, cream `#f7f3ee`, muted text `#574454`. **Gold is for text on purple only.** On white or cream it cannot be read.
+- The logo and shield are shown as supplied, on their own purple. Do not redraw or recolour them.
+- WCAG 2.2 AA: visible focus, a skip link, labelled fields, one main heading a page, tables with proper headers.
+- Animate only `transform` and `opacity`. Never take over scrolling. No sound anywhere.
+- **The home page's 3D story** starts from the arcade's (`client/story/`): the words are the story and are never covered, the picture's room is in the page from the start so nothing jumps, and drawing eases off on a slow phone. The setting is a summer evening on the College fields in purple dusk and gold light: no snow, Christmas trees, snowmen, presents, stars or fayre boards. Captions and amounts come from the database.
+- **The pavilion terrace** takes its slabs from the database. The grid of buttons beside it is the real control, and the 3D follows it. Until photographs of the real pavilion arrive, it is a plain one, described as an artist's impression.
+- **Blender models** are scripts in `assets/3d/`, committed with the GLB they export: real sizes in metres, no maker's names. Blender itself is never part of the build.
+- Budgets: first load on a phone under 250 KB before 3D and photographs, with three.js not in it. Models under 1.5 MB on the home page and 1 MB on the pavilion page, fetched as the section nears the screen. 30 frames a second on a mid-range phone, pixel ratio 2 at most, no drawing out of view. Lighthouse on mobile: 90 for performance and 95 for accessibility on the home page.
+- With reduced motion, no WebGL, no script or data saving on: a still picture from the same scene, the final figures, and the film's poster with a play button.
+
+## Phones first
+
+Checked at **360, 375 and 390** wide, and at 768, 1024 and 1440, the admin included.
+
+- No page scrolls sideways at any width from 320. Use `overflow-x: clip` on the wrapper, not `hidden` on the body. Long emails and addresses wrap.
+- Everything tapped is at least 44 by 44 pixels, 8 pixels from its neighbour.
+- One column on a phone: page tops, projects, funds, ways to help, honours, alumni, forms with labels above fields. Key figures and PE DEAL are two by two, and PE DEAL goes to one column at 360 if its words are tight. Instagram is two across. The footer is one column, or two from 375.
+- The header is shield, name, Donate and Menu on one row. The menu is full width and one column, scrolls inside itself, and closes with Escape and on choosing a link.
+- The home 3D is pinned at no more than half the screen, with at least 320 pixels left for words, and is not pinned on a screen under 480 high. A finger over 3D always scrolls the page.
+- Below 600 wide an award table's rows become cards with their year labels, and the slab grid is five across with row labels.
+- Pictures are WebP with `srcset`, `sizes`, width and height, lazy below the first screen, and no wider than 960 on a phone.
+- Body text and form fields are at least 16 pixels, nothing is under 14, and headings use `clamp()`. Everything works at 200 percent zoom.
+
+## Security and privacy
+
+- A strict Content-Security-Policy: this site only, a nonce for any inline style, no inline script, no style attributes, no frames.
+- Every value is escaped. SQL always uses parameters. A web address typed in the admin must be `https`.
+- No analytics service, advertising or outside fonts. Visitors get no cookies: only admins do, and the preview lock before launch.
+- Logs never hold form contents, email addresses or tokens.
+- Do not copy the arcade's permanent `noindex`: this site must be found after launch.
+- The privacy page says exactly what the site does. The PSA approves its wording before launch.
+
+## Working rules
+
+- One branch for each piece of work, merged by pull request with these sections: What this is, Safety and privacy, Mobile, Checks.
+- Before every push, run the arcade's `npm test` and `npm run check`, and this folder's own checks.
+- You may merge your own pull request once GitHub's checks are green and the work has been compared with John's brief (John, 23 December 2026). Never merge with a failing or skipped check.
+- **Stop and ask John before** anything that deletes data or a Railway resource, changes the arcade, adds a cost or a dependency, removes the preview password, or changes a domain.
+- John is not a coder. Explain in plain English, and ask only when a decision is his.
+- Keep `docs/HANDOVER.md` current.

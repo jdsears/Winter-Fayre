@@ -116,7 +116,9 @@ describe('the privacy page says what the site does', () => {
 })
 
 describe('the repository', () => {
-  const SKIP = new Set(['node_modules', 'dist', '.git', 'screenshots'])
+  // psa/ is another site in this repository, the PSA's own sport website,
+  // with its own rules (psa/CLAUDE.md) and its own tests of what it holds.
+  const SKIP = new Set(['node_modules', 'dist', '.git', 'screenshots', 'psa'])
   function files(dir = ROOT) {
     const out = []
     for (const name of readdirSync(dir)) {
