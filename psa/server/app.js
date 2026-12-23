@@ -6,7 +6,8 @@
 //   the lock             everything below asks for the password until launch
 //   /sitemap.xml         the pages that are open
 //   /give, /give/<fund>  counts the tap and sends the visitor to JustGiving
-//   the pages            each that is built and published (server/pages.js)
+//   the pages            each that is built and published (server/pages.js),
+//                        and what is sent from the form on it, if it has one
 //   /news/<story>        a story with words of its own, while News is open
 //   anything else        not found
 
@@ -20,6 +21,7 @@ import { pageRules, securityHeaders, KEEP_OUT } from './security.js'
 import { createPreview, safeNext } from './preview.js'
 import { readBuilt, readBrand } from './assets.js'
 import { smallest, squeeze } from './small.js'
+import { FORMS, createForms } from './forms.js'
 import { RENDER } from './render/index.js'
 import { renderNewsStory } from './render/news.js'
 import { renderNotFound, renderAway, renderUnread, renderLock } from './render/plain.js'
@@ -32,7 +34,9 @@ const A_YEAR = 'public, max-age=31536000, immutable'
 //                  with it, and Railway's word for a visitor's address
 // previewPassword  locks the whole site while it is set
 // secret           mixed into what the site signs
-export function createApp({ db, origin = 'http://localhost:3000', production = false, previewPassword = null, secret = '', dist, now = () => Date.now(), log = console }) {
+// mail, formsTo    how an email is sent (server/mail.js), and where what
+//                  is sent from a form goes. Without both there are no forms
+export function createApp({ db, origin = 'http://localhost:3000', production = false, previewPassword = null, secret = '', mail = null, formsTo = [], dist, now = () => Date.now(), log = console }) {
   const app = express()
   app.disable('x-powered-by')
   app.disable('etag')
@@ -44,17 +48,19 @@ export function createApp({ db, origin = 'http://localhost:3000', production = f
   const content = createContent({ db, built: new Set(RENDER.keys()), now, log })
   const counts = createCounts({ db, now, log })
   const preview = createPreview({ password: previewPassword, secret, production, now })
+  const forms = createForms({ mail, to: formsTo, secret, origin, behind: production, now })
   const rules = pageRules({ production })
   // What every page is drawn from (server/render/layout.js).
-  const base = { assets, origin, locked: Boolean(preview), page: null }
+  const base = { assets, origin, locked: Boolean(preview), forms: Boolean(forms), page: null, form: null }
 
   app.use(securityHeaders({ production, locked: Boolean(preview) }))
 
-  async function send(req, res, page, { status = 200, keepOut = false } = {}) {
+  // kept   whether a browser may keep a copy to show again
+  async function send(req, res, page, { status = 200, keepOut = false, kept = !preview } = {}) {
     const { bytes, way } = await squeeze(page, smallest(req.get('accept-encoding')))
     res.status(status)
     res.set('Content-Security-Policy', rules)
-    res.set('Cache-Control', preview ? 'private, no-store' : 'no-cache')
+    res.set('Cache-Control', kept ? 'no-cache' : 'private, no-store')
     res.set('Vary', 'Accept-Encoding')
     if (way) res.set('Content-Encoding', way)
     if (keepOut) res.set('X-Robots-Tag', KEEP_OUT)
@@ -142,11 +148,23 @@ export function createApp({ db, origin = 'http://localhost:3000', production = f
     toJustGiving(req, res, `give:${fund.slug}`)
   })
 
+  // A page may have a form on it, which is sent to the page's own address.
+  // The answer is the page again, with what there is to say about it.
+  const asForm = express.urlencoded({ extended: false, limit: '64kb', parameterLimit: 40 })
   for (const page of PAGES) {
+    const hasForm = Boolean(forms && FORMS[page.key])
     app.get(page.path, async (req, res, next) => {
       const site = await content.get()
       if (!site.isOpen(page.key)) return next()
-      await send(req, res, RENDER.get(page.key)({ ...base, content: site, page }))
+      await send(req, res, RENDER.get(page.key)({ ...base, content: site, page, form: hasForm ? forms.fresh(page.key) : null }))
+    })
+    if (!hasForm) continue
+    app.post(page.path, asForm, async (req, res, next) => {
+      const site = await content.get()
+      if (!site.isOpen(page.key)) return next()
+      const form = await forms.take(page.key, req)
+      const status = { sent: 200, wait: 429, failed: 503, elsewhere: 403 }[form.said] || 422
+      await send(req, res, RENDER.get(page.key)({ ...base, content: site, page, form }), { status, keepOut: true, kept: false })
     })
   }
 

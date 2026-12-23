@@ -382,7 +382,17 @@ h3 { font-family: var(--display); font-weight: 700; font-size: 24px; line-height
 .form { display: grid; gap: 14px; width: 100%; padding: clamp(22px, 3vw, 34px); border-radius: 18px; background: var(--white); color: var(--purple); text-align: left }
 .field { display: grid; gap: 6px; font-weight: 600; font-size: 16px }
 .field input, .field textarea, .field select { width: 100%; min-height: 48px; padding: 11px 14px; border: 1.5px solid var(--field); border-radius: 10px; background: var(--white); font: 400 16px/1.4 var(--body); color: var(--purple) }
+.field textarea { display: block; min-height: 118px; resize: vertical }
+.field [aria-invalid] { border-color: var(--wrong) }
+.field-note { font-weight: 400; color: var(--muted) }
+.field-wrong { color: var(--wrong) }
 .form-said { padding: 12px 14px; border-left: 4px solid var(--wrong); border-radius: 6px; background: var(--wrong-back); color: var(--wrong); font-weight: 600; font-size: 16px }
+.form-sent { gap: 8px; border-top: 6px solid var(--gold) }
+.form-thanks { font-size: 34px; line-height: 1.05 }
+.halves-form .saying { color: var(--pale) }
+/* Where the browser goes once a form is sent. It is read, not pressed. */
+.form-said, .form-sent { scroll-margin-top: 72px }
+.form-said:focus, .form-sent:focus { outline: none; box-shadow: none }
 
 /* A page that stands by itself: the lock, and the site being away. */
 .lock { display: grid; place-items: center; min-height: 100vh; min-height: 100dvh }
@@ -467,6 +477,7 @@ h3 { font-family: var(--display); font-weight: 700; font-size: 24px; line-height
 }
 @media (min-width: 1000px) {
   .halves { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .halves-form { grid-template-columns: minmax(0, 526fr) minmax(0, 674fr); gap: 40px; align-items: start }
   .split { grid-template-columns: minmax(0, 7fr) minmax(0, 12fr) }
   .double { grid-template-columns: minmax(0, 11fr) minmax(0, 12fr) auto; gap: 28px 48px; align-items: center }
 }

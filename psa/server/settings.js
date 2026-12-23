@@ -22,5 +22,20 @@ export function readSettings(env = process.env) {
   const previewPassword = String(env.PREVIEW_PASSWORD || '').trim() || null
   if (previewPassword && previewPassword.length < 8) problems.push('PREVIEW_PASSWORD is short. Eight letters or more would be better.')
 
-  return { production, port, origin, databaseUrl: env.DATABASE_URL || null, previewPassword, secret: env.SESSION_SECRET || '', problems }
+  // The site's email. Until all three are there it has none, and its forms
+  // are not shown.
+  const address = '[^\\s@<>,;]+@[^\\s@<>,;]+\\.[^\\s@<>,;]+'
+  const mailKey = String(env.RESEND_API_KEY || '').trim() || null
+  let mailFrom = String(env.MAIL_FROM || '').trim() || null
+  if (mailFrom && !new RegExp(`^(${address}|[^<>@]+<${address}>)$`).test(mailFrom)) {
+    problems.push('MAIL_FROM is not an email address (it should look like PSA sport <sport@example.org>).')
+    mailFrom = null
+  }
+  const listed = String(env.FORMS_TO || '').split(',').map(a => a.trim()).filter(Boolean)
+  const formsTo = listed.filter(a => new RegExp(`^${address}$`).test(a))
+  if (formsTo.length < listed.length) problems.push('FORMS_TO has something in it that is not an email address.')
+  const missing = [['RESEND_API_KEY', mailKey], ['MAIL_FROM', mailFrom], ['FORMS_TO', formsTo.length]].filter(([, there]) => !there).map(([name]) => name)
+  if (missing.length) problems.push(`The site has no email yet, so its forms are not shown. Still to be set: ${missing.join(', ')}.`)
+
+  return { production, port, origin, databaseUrl: env.DATABASE_URL || null, previewPassword, secret: env.SESSION_SECRET || '', mailKey, mailFrom, formsTo, problems }
 }

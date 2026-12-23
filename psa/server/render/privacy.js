@@ -7,7 +7,7 @@ import { SITE, COLLEGE_PSA_PAGE } from '../site.js'
 import { document, eyebrow, titled } from './layout.js'
 
 export function renderPrivacy(view) {
-  const { locked } = view
+  const { locked, forms } = view
   return document({
     view,
     title: titled('Privacy'),
@@ -34,6 +34,13 @@ export function renderPrivacy(view) {
 ${locked && html`
     <h2>Before it opens</h2>
     <p>Until this site opens, it asks for a password. Giving the right one puts a single cookie on your phone or computer, which remembers for 30 days that you gave it. It is the same for everyone, so it cannot tell one person from another. It is not used once the site is open.</p>
+`}
+${forms && html`
+    <h2>Sending us a message</h2>
+    <p>What you type in a form on this site goes to the PSA as an email. The PSA uses it to reply to you, and to send you any news you have asked for, and for nothing else. The site keeps no copy: nothing you type is put in its database or its records.</p>
+    <p>The email is carried by Resend, a company in the United States that sends email for websites. It keeps a copy for 30 days.</p>
+    <p>So that nobody can flood the forms, the site remembers which internet addresses have sent one, for a day at most. That is never written down, and is kept apart from what was sent.</p>
+    <p>You can ask the PSA to show you what it holds about you, to put it right, or to delete it.</p>
 `}
     <h2>Giving</h2>
     <p>No money is taken on this site. A Donate button sends you to the PSA's page on JustGiving, which is a different website with its own privacy notice. This site does not tell JustGiving where you came from, and never learns whether you gave, how much, or who you are. JustGiving tells the PSA about gifts made to it, as its own notice explains.</p>

@@ -1,9 +1,10 @@
 // About the PSA. The committee is listed once there is someone to list
-// (the admin adds them, with their agreement), and the contact form comes
-// with the site's email. Until then neither is mentioned.
+// (the admin adds them, with their agreement). Until then it is not
+// mentioned.
 
 import { html } from '../html.js'
 import { SITE, CHARITY_REGISTER, COLLEGE_PSA_PAGE } from '../site.js'
+import { formBand } from './form.js'
 import { document, titled } from './layout.js'
 import { pageTop } from './parts.js'
 
@@ -16,6 +17,7 @@ export function renderAbout(view) {
     { name: 'Governance', text: 'PSA trustees retain financial oversight. The College retains responsibility for sport, safeguarding and sponsor approval.', to: content.to('alumni'), words: 'Ambassadors and governance' },
     { name: 'Impact reporting', text: 'A termly update on this site shows what has been raised, what it bought and who to thank.', to: content.to('news'), words: 'News and thank you' },
   ]
+  const college = html`<p><a class="more more-gold" href="${COLLEGE_PSA_PAGE}">The PSA on the College website</a></p>`
   return document({
     view,
     title: titled('About the PSA'),
@@ -35,14 +37,12 @@ export function renderAbout(view) {
     </li>`)}
   </ul>
 </section>
-<section class="band band-deep" aria-labelledby="contact">
-  <div class="wrap halves">
-    <h2 class="rise" id="contact">Contact the PSA</h2>
-    <div class="column">
-      <p class="soft">Questions about giving, sponsorship, volunteering or an idea for a project are all welcome.</p>
-      <p><a class="more more-gold" href="${COLLEGE_PSA_PAGE}">The PSA on the College website</a></p>
-    </div>
-  </div>
-</section>`,
+${formBand(view, {
+      title: 'Contact the PSA',
+      words: html`<p class="soft">Questions about giving, sponsorship, volunteering or an idea for a project. A committee member will reply.</p>
+      ${college}`,
+      without: html`<p class="soft">Questions about giving, sponsorship, volunteering or an idea for a project are all welcome.</p>
+      ${college}`,
+    })}`,
   })
 }

@@ -17,10 +17,11 @@
 //   nothing is asked of any other site, nothing fails to load, and the
 //   browser has nothing to complain of.
 //
-// Then: the menu, by finger and by keyboard; the same words with no
-// script; nothing moving where movement is not wanted, and everything on
-// show once it has moved; nothing jumping as the page loads; and how
-// much a phone has to fetch.
+// Then: the menu, by finger and by keyboard; each form, with a slip in it,
+// when the email will not go, and sent; the same words with no script;
+// nothing moving where movement is not wanted, and everything on show once
+// it has moved; nothing jumping as the page loads; and how much a phone
+// has to fetch.
 //
 // It starts the site itself, on a corner of the database in
 // TEST_DATABASE_URL, and takes the corner away afterwards. Run it after
@@ -36,6 +37,7 @@ import { fileURLToPath } from 'node:url'
 import { createApp } from '../server/app.js'
 import { createDb } from '../server/db.js'
 import { migrate } from '../server/migrate.js'
+import { FORMS } from '../server/forms.js'
 import { PAGES } from '../server/pages.js'
 import { RENDER } from '../server/render/index.js'
 import { fillWithInvented, STORY } from '../tests/support/invented.js'
@@ -57,8 +59,14 @@ const problem = (where, what) => { problems.push(`${where}: ${what}`); console.l
 if (!existsSync(path.join(ROOT, 'dist', '.vite', 'manifest.json'))) { console.error('Run npm run build first.'); process.exit(1) }
 mkdirSync(SHOTS, { recursive: true })
 
+// No email is sent from here: a stand-in keeps what it is given, and will
+// not send one with this in it.
+const WILL_NOT_GO = 'This one will not go.'
+const emails = []
+const mail = { async send(email) { const goes = !email.text.includes(WILL_NOT_GO); if (goes) emails.push(email); return goes } }
+
 // The site three times: with something in every list, as it is first set
-// up, and locked as it is before launch.
+// up with no email yet, and locked as it is before launch.
 const whole = createDb({ url: DATABASE, max: 1 })
 const corners = []
 async function corner(name, fill = async () => {}) {
@@ -80,23 +88,25 @@ async function start(options) {
   await once(server, 'listening')
   return `http://127.0.0.1:${server.address().port}`
 }
-const open = await start({ db: full })
+const open = await start({ db: full, mail, formsTo: ['psa@example.org'] })
 const asSetUp = await start({ db: fresh })
 const locked = await start({ db: fresh, previewPassword: PASSWORD })
 const listed = PAGES.filter(p => RENDER.has(p.key) && p.starts).map(p => ({ name: p.key, path: p.path }))
 const pages = [...listed.map(p => ({ ...p, base: open })), { name: 'news-story', path: `/news/${STORY.slug}`, base: open }]
 const everywhere = [...pages, { name: 'not-found', path: '/nothing-here', base: open, status: 404 }, { name: 'lock', path: '/', base: locked, status: 403 }]
-const atFirst = ['story', 'awards', 'projects', 'news'].map(key => ({ ...listed.find(p => p.name === key), name: `${key}-at-first`, base: asSetUp }))
+const atFirst = ['story', 'awards', 'projects', 'news', 'alumni', 'about'].map(key => ({ ...listed.find(p => p.name === key), name: `${key}-at-first`, base: asSetUp }))
 
 const browser = await chromium.launch()
 
 // A page of a context of its own, listening for anything that goes wrong,
-// handed to whatever wants to look at it and then closed.
-async function visit(where, { base, path: to, status = 200 }, options, work) {
+// handed to whatever wants to look at it and then closed. answers are the
+// ones, other than a page as usual, that are meant to come.
+async function visit(where, { base, path: to, status = 200 }, options, work, answers = [status]) {
+  const meant = new RegExp(`status of (${answers.filter(a => a !== 200).join('|') || 'none'})\\b`)
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce', ...options })
   const page = await context.newPage()
   page.on('pageerror', e => problem(where, `the script failed: ${e.message}`))
-  page.on('console', m => { if (['error', 'warning'].includes(m.type()) && !(status !== 200 && /status of (403|404)/.test(m.text()))) problem(where, `the browser complained: ${m.text()}`) })
+  page.on('console', m => { if (['error', 'warning'].includes(m.type()) && !meant.test(m.text())) problem(where, `the browser complained: ${m.text()}`) })
   page.on('requestfailed', r => problem(where, `did not load: ${r.url()}`))
   page.on('request', r => { if (!r.url().startsWith(base) && !r.url().startsWith('data:')) problem(where, `asked another site: ${r.url()}`) })
   try {
@@ -160,6 +170,13 @@ function look(within = 'body') {
     const run = runs.find(r => el.contains(r.el))
     const edge = el.getBoundingClientRect().left + scrollX + parseFloat(getComputedStyle(el).paddingLeft) + parseFloat(before.width)
     if (run && !(run.boxes[0].left - edge >= 6)) found.push(`${before.content} runs into "${run.words}"`)
+  }
+
+  // A phone zooms in on a box with smaller letters than this.
+  for (const el of part.querySelectorAll('input:not([type=hidden]), select, textarea')) {
+    if (!shown(el)) continue
+    if (parseFloat(getComputedStyle(el).fontSize) < 16) found.push(`a box with letters of ${getComputedStyle(el).fontSize}: ${say(el)}`)
+    if (!el.labels.length) found.push(`a box with no label: ${say(el)}`)
   }
 
   // Things to tap.
@@ -246,6 +263,66 @@ async function eachPage({ page: at, width }) {
     await page.screenshot({ path: path.join(SHOTS, `${at.name}-${width}.png`), fullPage: true })
     await standOut(where, page, runs)
   })
+}
+
+// A form, as someone would fill it in.
+async function formOn({ page: at, width, script = true }) {
+  const where = `the form on ${at.name} at ${width}${script ? '' : ' with no script'}`
+  const { fields, thanks, at: part } = FORMS[at.name]
+  const height = WIDTHS[width]
+  await visit(where, at, { viewport: { width, height }, javaScriptEnabled: script }, async (page) => {
+    const opened = Date.now()
+    const expect = async (what, ok) => { if (!await ok) problem(where, what) }
+    const box = id => page.locator(`form.form [name="${id}"]`)
+    const words = fields.find(f => !['name', 'email'].includes(f.id) && f.kind !== 'choice').id
+    const send = () => Promise.all([page.waitForNavigation({ waitUntil: 'load' }), page.locator('form.form button').click()])
+    // What is said is on the screen that comes back, and is where someone
+    // listening to the page starts.
+    async function answered(state, status) {
+      const said = page.locator(`#${part}-said`)
+      const place = await said.boundingBox()
+      if (!place || place.y < 0 || place.y + Math.min(place.height, 60) > height) problem(where, `${state}: what is said is off the screen`)
+      await expect(`${state}: the keyboard is not at what is said`, said.evaluate(el => el === document.activeElement))
+      await expect(`${state}: its title does not say so`, page.title().then(t => t.startsWith(status)))
+      await page.screenshot({ path: path.join(SHOTS, `form-${at.name}-${state}-${width}${script ? '' : '-no-script'}-screen.png`) })
+      const { found, runs } = await page.evaluate(look)
+      for (const f of found) problem(`${where}, ${state}`, f)
+      await page.screenshot({ path: path.join(SHOTS, `form-${at.name}-${state}-${width}${script ? '' : '-no-script'}.png`), fullPage: true })
+      if (script) await standOut(`${where}, ${state}`, page, runs)
+      return said.innerText()
+    }
+
+    // The browser itself stops one with nothing in it.
+    await page.locator('form.form button').click()
+    await expect('sends itself with nothing in it', page.evaluate(() => document.activeElement.name === 'name' && !document.querySelector('.form-said, .form-sent')))
+
+    // One the browser lets through is looked at by the site.
+    await page.evaluate(() => { document.querySelector('form.form').noValidate = true })
+    await box('email').fill('ottoline')
+    await box(words).fill(`Marmalade. ${WILL_NOT_GO}`)
+    await send()
+    await answered('slips', 'Not sent: ')
+    if (await page.locator('.field-wrong').count() !== 2) problem(where, 'does not name both slips')
+    await expect('loses what was typed', box(words).inputValue().then(v => v === `Marmalade. ${WILL_NOT_GO}`))
+
+    // Put right, and the email will not go.
+    await page.waitForTimeout(Math.max(0, 3300 - (Date.now() - opened)))
+    await box('name').fill('Ottoline Penhaligon')
+    await box('email').fill('ottoline@example.org')
+    await send()
+    if (/thank you/i.test(await answered('failed', 'Not sent: '))) problem(where, 'thanks someone for a message that did not go')
+    await expect('loses what was typed when the email fails', box('name').inputValue().then(v => v === 'Ottoline Penhaligon'))
+
+    // Then it will. A refresh afterwards does not send it again.
+    const text = `Marmalade, ${at.name} ${width} ${script}.`
+    await box(words).fill(text)
+    await send()
+    if (!(await answered('sent', 'Sent: ')).includes(thanks)) problem(where, 'does not say it has gone')
+    await page.reload()
+    await expect('does not say so again after a refresh', page.locator('.form-sent').isVisible())
+    const count = emails.filter(e => e.text.includes(text)).length
+    if (count !== 1) problem(where, `sent ${count} emails, not one`)
+  }, [422, 503])
 }
 
 // The words on a page, for comparing it with and without its script.
@@ -365,6 +442,7 @@ const jobs = [
   ...everywhere.flatMap(p => Object.keys(WIDTHS).map(w => () => eachPage({ page: p, width: Number(w) }))),
   ...atFirst.flatMap(p => [360, 1440].map(width => () => eachPage({ page: p, width }))),
   ...[[320, 568], [360, 740], [390, 300], [768, 1024], [1440, 900]].map(([width, height]) => () => menu({ width, height })),
+  ...pages.filter(p => FORMS[p.name]).flatMap(p => [[320], [390], [1440], [360, false]].map(([width, script]) => () => formOn({ page: p, width, script }))),
   ...everywhere.map(p => () => withoutScript(p)),
   ...everywhere.map(p => () => movement(p)),
   ...everywhere.map(p => () => loading(p)),
