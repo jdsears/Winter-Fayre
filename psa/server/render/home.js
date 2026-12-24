@@ -16,7 +16,7 @@ function hero(view) {
   const total = totalOf(content.funded)
   const buttons = [['member', 'Join the PSA'], ['monthly', 'Give monthly'], ['story', 'Our story']].filter(([key]) => content.to(key))
   const looks = ['btn-gold', 'btn-line', 'btn-quiet']
-  return html`${duskTop(view, {
+  return html`<div class="opening">${duskTop(view, {
     shows: ['fields', 'the College fields as the sun goes down: the cricket square, the pavilion with its lights on, a football goal, and trees against the sky.'],
     over: 'Sports fund appeal',
     title: 'Celebrating PSA support for sport',
@@ -26,7 +26,7 @@ function hero(view) {
       ? buttons.map(([key, words], i) => html`<a class="btn ${looks[i]}" href="${content.to(key)}">${words}</a>`)
       : giveLink('btn btn-gold', 'Donate on JustGiving')}</p>`,
   })}
-${sportsRow()}`
+${sportsRow()}</div>`
 }
 
 function funded(view) {

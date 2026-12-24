@@ -29,16 +29,17 @@
 // whole rows; the film, which plays only where it is welcome; the admin, screen by screen and then as a volunteer would
 // use it, from the link in the email to signing out, with a script and
 // without; and the two pictures in 3D, the walk round the fields and the
-// pavilion's terrace, with the page as it was if one stops working.
+// pavilion's terrace, which begin on a screen of any size, with the page as
+// it was if one stops working.
 //
 // It starts the site itself, on a corner of the database in
 // TEST_DATABASE_URL, and takes the corner away afterwards. Run it after
 // a build (npm run check does both). Pictures go to CHECK_SCREENSHOTS
 // (./screenshots, which git ignores). CHECK_ONLY names a few parts to run
 // while something is being put right (pages, first, photos, posts, film,
-// menu, forms, used, script, moving, loading, fading, desk, admin, walk,
-// terrace, lock): a push needs them all. It uses the Playwright installed
-// on the machine, which is not one of the site's dependencies.
+// menu, forms, used, script, moving, loading, fading, desk, admin, begins,
+// walk, terrace, lock): a push needs them all. It uses the Playwright
+// installed on the machine, which is not one of the site's dependencies.
 
 import { createRequire } from 'node:module'
 import { once } from 'node:events'
@@ -1318,9 +1319,13 @@ const parts = {
   fading: ['reduce', 'no-preference'].map(wish => () => fading(wish)),
   desk: (await deskScreens()).map(d => () => deskScreen(d)),
   admin: [{ width: 320 }, { width: 390 }, { width: 1440 }, { width: 360, script: false }].map(how => () => deskUsed(how)),
+  // A picture in 3D begins only while what it says is all below the screen.
+  // Tablets held upright, and large ones on a desk.
+  begins: [[768, 1024], [820, 1180], [1024, 1366], [1920, 1080], [2560, 1440]].flatMap(([width, height]) => [['home', '.walking'], ['pavilion', '.terracing']].map(([name, begun]) => () => in3d(`${name}, whether its 3D begins at ${width} by ${height}`, { name, begun }, { width, height }, () => {}))),
   walk: [
     { width: 390, height: 844, stops: ['hello', 'goals', 'covers'] },
     { width: 360, height: 640, stops: ['tables', 'give'] },
+    { width: 820, height: 1180, stops: ['goals'] },
     { width: 1440, height: 900, stops: ['hello', 'posts', 'water'] },
   ].map(way => () => walkRound(way)).concat([
     { why: 'where less movement is wanted', reducedMotion: 'reduce' },
