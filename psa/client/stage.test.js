@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { SLOW_MS, canDraw3d, follow, pacer, sentOn, wouldSuit } from './stage.js'
+import { SLOW_MS, beginBelow, canDraw3d, follow, pacer, sentOn, wouldSuit } from './stage.js'
 
 const phone = (more = {}) => ({ innerHeight: 740, innerWidth: 360, navigator: {}, ...more })
 
@@ -19,6 +19,18 @@ test('someone sent to a place further down the page is left there', () => {
   expect(sentOn(at('#ways'))).toBe(true)
   for (const hash of ['', '#', '#nowhere', '#%']) expect(sentOn(at(hash)), hash).toBe(false)
   expect(sentOn({ document: {} })).toBe(false)
+})
+
+test('it begins when all of it is below the screen, and leaves alone what can be seen', () => {
+  const begins = (top) => {
+    let begun = false
+    const document = { readyState: 'complete', getElementById: () => null, createElement: () => ({ getContext: () => ({}) }) }
+    beginBelow({ getBoundingClientRect: () => ({ top }) }, phone({ document, IntersectionObserver: class {}, setTimeout: f => f() }), () => { begun = true })
+    return begun
+  }
+  // Below it, at its foot, and at its foot but for part of a pixel.
+  for (const top of [1200, 740, 739.4]) expect(begins(top), `at ${top}`).toBe(true)
+  for (const top of [739, 600, 0, -300]) expect(begins(top), `at ${top}`).toBe(false)
 })
 
 test('it asks for a browser that draws 3D well, and takes no for an answer', () => {

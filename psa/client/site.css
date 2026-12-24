@@ -201,8 +201,10 @@ h3 { font-family: var(--display); font-weight: 700; font-size: 24px; line-height
 /* The College fields as the sun goes down, at the top of a page. On a
  * phone it is a poster. The words stand on the sky, the fields are under
  * them, and the rest is below on purple. However large the letters are
- * made, the words push the fields down and never cover them. */
-.hero { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 74vw auto; overflow: clip; background: linear-gradient(var(--deep), var(--purple)); color: var(--white) }
+ * made, the words push the fields down and never cover them. The deep
+ * colour over the sky turns to purple behind the picture, so that no line
+ * shows where the picture begins. */
+.hero { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 74vw auto; overflow: clip; background: linear-gradient(var(--deep) 36%, var(--purple) 64%); color: var(--white) }
 .hero-picture { grid-area: 1 / 1 / 3 / 2; align-self: end; position: relative; overflow: clip }
 .hero-picture img { width: 100% }
 .hero-picture::after { content: ''; position: absolute; inset: 0; background: linear-gradient(var(--deep), var(--over-less) 36%, transparent 67%, transparent 88%, var(--over-less)) }
@@ -212,8 +214,11 @@ h3 { font-family: var(--display); font-weight: 700; font-size: 24px; line-height
 .hero-more .lede { max-width: 22em }
 .hero-more { grid-area: 3 / 1; gap: 18px; padding-block: 28px 40px }
 .hero-text { max-width: 580px }
-/* The whole of the first screen, however large it is. */
-.hero-tall { min-height: 100vh; min-height: 100svh }
+/* The whole of the first screen: the fields alone, or on the home page with
+ * the sports along their foot. What comes next is then all below it, which
+ * is when a picture in 3D may begin (client/stage.js). */
+.hero-tall, .opening { min-height: 100vh; min-height: 100svh }
+.opening { display: grid; grid-template: 1fr auto / minmax(0, 1fr) }
 .page-words { display: grid; gap: 20px; justify-items: start; max-width: 760px }
 
 /* The sports, in a strip under it. */
@@ -731,7 +736,7 @@ h3 { font-family: var(--display); font-weight: 700; font-size: 24px; line-height
   .hero-words { grid-area: 2 / 1; padding-top: 128px }
   .hero-words h1 { max-width: 7em; font-size: clamp(72px, 7.6vw, 118px) }
   .hero-narrow h1 { max-width: 5em }
-  .hero-tall { min-height: max(clamp(620px, 56vw, 880px), min(100vh, 1600px)); min-height: max(clamp(620px, 56vw, 880px), min(100svh, 1600px)) }
+  .hero-tall, .opening { min-height: max(clamp(620px, 56vw, 880px), min(100vh, 1600px)); min-height: max(clamp(620px, 56vw, 880px), min(100svh, 1600px)) }
   .hero-more .hero-text { max-width: min(580px, 42vw) }
   .hero-more { padding-block: 22px clamp(40px, 5vw, 72px) }
   .lock { align-items: center }
@@ -867,6 +872,7 @@ h3 { font-family: var(--display); font-weight: 700; font-size: 24px; line-height
  * the words. */
 @media print {
   .top-nav, .menu, .foot-act, .foot-links, .hero-picture, .strip, .skip, :is(.walking, .terracing) .stage { display: none }
+  .hero-tall, .opening { min-height: 0 }
   .site, .site * { background: none !important; color: var(--deep) !important; -webkit-text-fill-color: currentcolor !important }
   .rise-wait { opacity: 1; transform: none }
   .band { padding-block: 24px }

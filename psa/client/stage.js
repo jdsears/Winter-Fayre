@@ -44,13 +44,15 @@ const cameBack = (win) => ['reload', 'back_forward'].includes(win.performance?.g
 
 // Begins once the page itself has settled, unless what the band says is on
 // the screen by then, or above it: nothing there may move. first is where
-// its words begin.
+// its words begin. The top of a page with a picture in 3D fills the screen
+// (.hero-tall and .opening in site.css), so that they start at its foot, or
+// within a pixel of it: a screen need not be a whole number of them high.
 export function beginBelow(first, win, begin) {
   if (!win.IntersectionObserver || !wouldSuit(win) || sentOn(win)) return
   const doc = win.document
   const later = win.requestIdleCallback ? (f) => win.requestIdleCallback(f, { timeout: 1500 }) : (f) => win.setTimeout(f, 200)
   const start = () => later(() => {
-    if (first.getBoundingClientRect().top > win.innerHeight && canDraw3d(doc)) begin()
+    if (first.getBoundingClientRect().top > win.innerHeight - 1 && canDraw3d(doc)) begin()
   })
   if (cameBack(win) && doc.readyState !== 'complete') win.addEventListener('load', start, { once: true })
   else start()
