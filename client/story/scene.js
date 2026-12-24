@@ -3,9 +3,9 @@
 //
 // A snowy sports field on a winter's night, with the things the appeal is
 // about standing in a row: the table tennis tables, the cricket square
-// being watered and the rugby posts in their protectors, which the PSA
-// has funded, and the football box goals and the cricket covers it is
-// raising for now, each in a ring of gold with sparks rising round it.
+// being watered, the rugby posts in their protectors and the football
+// box goals, which the PSA has funded, and the cricket covers it is
+// raising for now, in a ring of gold with sparks rising round them.
 //
 // It is dressed as the Winter Fayre's poster is (John, 13 November 2026):
 // a deep navy night, snowflakes and four-pointed stars in the poster's
@@ -171,7 +171,7 @@ export function createStoryScene({ canvas, win = globalThis.window, words = 'Spo
     const p = put(scene, poolGeo, poolMat, at.x, 0.02, at.z + 0.5)
     p.rotation.x = -PI / 2
   }
-  // A ring of gold on the grass round each thing still being raised for.
+  // A ring of gold on the grass round what is still being raised for.
   const ringMat = flat(GOLD, { transparent: true, depthWrite: false, side: DoubleSide })
   const ringGeo = keep(new RingGeometry(7.3, 7.55, 64))
   for (const name of RAISING) {
@@ -592,7 +592,7 @@ export function createStoryScene({ canvas, win = globalThis.window, words = 'Spo
   oval.scale.set(0.72, 0.72, 1.18)
 
   // ------------------------------------------------------------------
-  // Now raising for: the football box goals. A white frame with the net
+  // Already funded: the football box goals. A white frame with the net
   // held square behind it, on wheels: one full-sized and one of the
   // nine-a-side size.
   // ------------------------------------------------------------------
@@ -700,7 +700,7 @@ export function createStoryScene({ canvas, win = globalThis.window, words = 'Spo
     }
   }
 
-  // Sparks of gold round the two things being raised for.
+  // Sparks of gold round what is being raised for.
   const SPARKS = 46
   const sparkMat = keep(new PointsMaterial({ size: 0.5, map: dot, color: new Color('#ffdf8a'), transparent: true, depthWrite: false, blending: AdditiveBlending, fog: false }))
   const sparks = cloud(SPARKS * RAISING.length, sparkMat)

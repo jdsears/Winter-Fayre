@@ -456,6 +456,9 @@ const TV_CSS = `.tv{position:relative;min-height:100vh;min-height:100dvh;display
 .js .tvx.s3 .tvx-t{font-size:min(1.9vw,3.4vh)}
 .js .tvx.s3 .tvx-l li{font-size:min(2.6vw,4.7vh);gap:1.1vw}
 .js .tvx.s3 .tvx-l .beat-i{width:min(4.2vw,7.5vh);height:min(4.2vw,7.5vh)}
+.js .tvx.s3 .tvx-l.two{grid-template-columns:repeat(2,auto);justify-content:start;column-gap:2.4vw}
+.js .tvx.s3 .tvx-l.two li{font-size:min(2.1vw,3.8vh);gap:.9vw}
+.js .tvx.s3 .tvx-l.two .beat-i{width:min(3.4vw,6.1vh);height:min(3.4vw,6.1vh)}
 .js .tvx.s3 .tvx-q{align-self:center}
 .tv .snow{z-index:3}
 }

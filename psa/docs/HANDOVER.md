@@ -38,7 +38,13 @@ All on 23 December 2026, in his brief.
 
 Those four, and the lie of the land in the evening views, came from John as he saw the pictures being made. What must stay true of them is in `assets/3d/README.md`.
 
-**Two things are as they are only until John says otherwise.** The pavilion is drawn in timber with white railings, and the PSA's shield is on the football, the netball and the rugby ball. He was asked about both on the evening of 23 December 2026 and told that the work would go on as if he had said yes.
+On 24 December 2026, asked, he said yes to all of these:
+
+13. The pavilion is drawn as it stands today, in timber with white railings.
+14. The PSA's shield belongs on the football, the netball and the rugby ball.
+15. The two photographs of the pavilion that he sent may be shown on the site.
+16. The arcade shows the box goals as already funded. That is done.
+17. The repository is to be private. Only he can change that, on GitHub. The three hidden pages' words join the repository once it is.
 
 ## Railway, in this order
 
@@ -195,10 +201,8 @@ The pavilion itself, which the model in `assets/3d/things.py` follows and the te
 - **The first photographs,** once there is somewhere to keep them: the Director of Sport for beside the welcome, and a match day for the home page, each covered by the College's photo consent.
 - **The awards file.** John loads it himself in the admin, under Award winners, once the service is up. The site finds none of its names to be a whole one, so there should be nothing to tick.
 - **The people who will look after the site:** who is an owner, and who is an editor.
-- Which photograph shows the pavilion as it stands today, and whether both may be shown on the site.
 - **More photographs to work from,** which John has offered: the hockey pitch and the netball court, each from a corner, with a goal and a post straight on, and the ground close up. They would give two more of the pages an evening view of their own. A photograph of the real Colours tie would put its true stripes on the one in the picture, which are imagined.
-- Whether the repository should be made private before the hidden pages' words are committed. It is public today, so their words could be read by anyone from the day they are pushed, whatever the site itself shows. The pages are written and tested, against the site as it was on 24 December 2026, and are one file of changes away from joining it.
-- Whether the arcade's own appeal, which still names the box goals among the things being raised for, should be brought up to date.
+- **Making the repository private,** which he has said yes to and only he can do: on GitHub, in the repository's Settings, at the foot of the General page, "Change visibility". It is public today, so the hidden pages' words could be read by anyone from the day they are pushed, whatever the site itself shows. The pages are written and tested, against the site as it was on 24 December 2026, and are one file of changes away from joining it.
 - His part of the list below.
 
 ## Before launch

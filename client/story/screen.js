@@ -7,8 +7,8 @@
 // donate, and client/tv.js gives it its turn. Where the television's
 // browser can draw 3D, this puts the story's field behind those words
 // while the appeal has the screen, and the camera flies down the row of
-// things: past what has been funded, to the box goals and the covers
-// that are being raised for. The words and the code stay where they can
+// things: past what has been funded, to the covers that are being
+// raised for. The words and the code stay where they can
 // be read, over it. Of the appeal's two lists, the one the camera is at
 // is shown, larger.
 //

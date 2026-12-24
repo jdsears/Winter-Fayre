@@ -7,6 +7,10 @@
 // JustGiving and the slide John supplied (13 November 2026), put more
 // briefly. Nothing here is invented: if the appeal changes, change it
 // here from the PSA's page, and nowhere else.
+//
+// The football box goals were being raised for at the fayre and have
+// been bought since, for £10,000, so they are among what has been funded
+// (John, 24 December 2026).
 
 export const APPEAL = {
   name: 'Sports Fund Appeal',
@@ -34,6 +38,7 @@ export const APPEAL = {
       { key: 'tables', amount: '£8,500', what: 'Table tennis tables', text: 'A full set of table tennis tables.' },
       { key: 'water', amount: '£5,000', what: 'Cricket irrigation', text: 'Towards the new cricket pitch irrigation system, which keeps the square in excellent condition all year round.' },
       { key: 'posts', amount: '£5,000', what: 'Rugby post protectors', text: 'Towards new rugby post protectors, improving safety on the rugby pitches.' },
+      { key: 'goals', amount: '£10,000', what: 'Football box goals', text: 'Full-sized box goals and a pair of wheeled 9-a-side box goals: for 1st XI matchdays, the growing girls\' football programme and a community partnership with Morley Youth Football Club.' },
     ],
     more: 'And sports kit, equipment and training resources across many sports.',
   },
@@ -41,7 +46,6 @@ export const APPEAL = {
   raising: {
     title: 'Now raising for',
     items: [
-      { key: 'goals', what: 'Football box goals', text: 'Full-sized box goals and a pair of wheeled 9-a-side box goals: for 1st XI matchdays, the growing girls\' football programme and a community partnership with Morley Youth Football Club.' },
       { key: 'covers', what: 'Cricket pitch covers', text: 'New pitch covers, to protect the cricket squares from the British weather and extend the playing season.' },
     ],
   },

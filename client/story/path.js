@@ -7,10 +7,10 @@
 // heading. As a visitor scrolls on through the appeal's words the camera
 // flies over a snowy field at night, from a wide view down to each thing
 // in turn: what the PSA has funded, then what it is raising for now,
-// which stand in a ring of gold with sparks rising round them. At "Your
-// part" the two are seen side by side and the sparks are at their
-// liveliest, and at the button on to the games the camera lifts to take
-// in the whole field.
+// which stands in a ring of gold with sparks rising round it. At "Your
+// part" that is seen beside the last thing gifts have bought, the box
+// goals, with the sparks at their liveliest, and at the button on to the
+// games the camera lifts to take in the whole field.
 //
 // Nothing here draws: these are the numbers, so they can be tested.
 
@@ -29,8 +29,8 @@ export const PLACES = {
   goals: { x: GAP, z: 0 },
   covers: { x: 2 * GAP, z: 0 },
 }
-// The things still being raised for: each stands in a ring of gold.
-export const RAISING = ['goals', 'covers']
+// What is still being raised for: it stands in a ring of gold.
+export const RAISING = ['covers']
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v))
 const lerp = (a, b, k) => a + (b - a) * k
@@ -70,7 +70,8 @@ export function viewOf(stop, aspect = 1.25) {
     return { pos: { x: -38 * back, y: 11 * back, z: 24 * back }, look: { x: -2, y: 0.5, z: -1 }, fov: 50 }
   }
   if (stop === 'give') {
-    // The two things being raised for, side by side, as they become real.
+    // What a gift does: the goals that gifts have bought, and the covers
+    // that are next, side by side.
     const mid = (PLACES.goals.x + PLACES.covers.x) / 2
     const half = Math.tan((44 * Math.PI) / 360) * Math.max(0.5, aspect)
     const away = clamp(11.5 / half, 20, 46)
@@ -121,7 +122,7 @@ export function progressAt(focus, centres) {
   return n - 1
 }
 
-// How lively the gold round the things being raised for is: quiet (0)
+// How lively the gold round what is being raised for is: quiet (0)
 // until the story comes to "Your part", rising to it (to 1), and lively
 // from there to the end.
 export function cheerAt(t) {
@@ -133,9 +134,9 @@ export function cheerAt(t) {
 // shot of the camera each time the appeal has the screen. u is how far
 // through its turn the appeal is, from 0 to 1. The shot opens on the
 // whole row from one end and a little above, what has been funded
-// nearest, and drifts along it; then it comes down to the box goals and
-// rests there; then it draws back to show the two things being raised
-// for side by side, and rests again.
+// nearest, and drifts along it; then it comes down to the covers that
+// are being raised for and rests there; then it draws back to show them
+// beside the box goals that gifts have bought, and rests again.
 //
 // Each step is [when it is reached, the view there, how the camera
 // travels to it]. A view is one of the story's stops, by name, or one
@@ -147,8 +148,8 @@ export const TV_VIEWS = {
 export const TV_SHOT = [
   [0, 'open'],
   [0.3, 'drift', 'steady'],
-  [0.48, 'goals'],
-  [0.62, 'goals'],
+  [0.5, 'covers'],
+  [0.64, 'covers'],
   [0.84, 'give'],
   [1, 'give'],
 ]
@@ -186,11 +187,11 @@ export function tvViewAt(u, shape = TV_ASPECT) {
 
 // Which of the appeal's two lists the TV shows with the picture: what
 // has been funded while the camera is over it, and what is being raised
-// for from when it sets off for the box goals.
+// for from when it sets off for the covers.
 export const TV_TURNS_AT = 0.36
 export const tvListAt = (u) => (u < TV_TURNS_AT ? 'funded' : 'raising')
 
-// Where in the story the TV's shot is, for the gold round the things
+// Where in the story the TV's shot is, for the gold round what is
 // being raised for (cheerAt): quiet while the camera is over what has
 // been funded, and at its liveliest once the list has turned.
 export function tvPlaceAt(u) {
