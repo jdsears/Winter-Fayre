@@ -784,6 +784,19 @@ async function in3d(where, { name, begun, most }, { width, height }, work) {
     })
   })
 }
+// Waits for a picture's own time to pass. A picture moves on by a tenth of a
+// second at most for each time it is drawn (client/stage.js), so on a slow
+// machine it is still on its way long after the clock says that it is there.
+const drawnFor = (page, seconds) => page.evaluate(most => new Promise(done => {
+  let last = 0, sum = 0
+  const frame = (ms) => {
+    if (last) sum += Math.min(0.1, (ms - last) / 1000)
+    last = ms
+    if (sum < most) requestAnimationFrame(frame)
+    else done()
+  }
+  requestAnimationFrame(frame)
+}), seconds)
 const stopDrawing = (page) => page.evaluate(() => document.querySelector('.stage-canvas').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext())
 
 // The walk round the fields on the home page, in 3D, from stop to stop.
@@ -871,7 +884,7 @@ async function terraceOver({ width, height }) {
     await page.evaluate(() => window.scrollTo({ top: scrollY + document.querySelector('[data-terrace]').getBoundingClientRect().top + 1, behavior: 'instant' }))
     await page.waitForFunction(() => document.querySelector('.terracing .stage.on'), null, { timeout: 60000 })
     sendsNothing(where, page)
-    await page.waitForTimeout(1500)
+    await drawnFor(page, 1.2)
     const { found, runs } = await page.evaluate(look, '.terrace')
     for (const f of found) problem(where, f)
     let now = await read()
@@ -886,13 +899,13 @@ async function terraceOver({ width, height }) {
     // Then the grid. One is picked there, and is said over the picture too.
     await page.evaluate(() => window.scrollTo({ top: scrollY + document.querySelector('.paving').getBoundingClientRect().top - document.querySelector('[data-stage]').getBoundingClientRect().height - 24, behavior: 'instant' }))
     await page.locator('[data-slab="Row 1, slab 2"]').click()
-    await page.waitForTimeout(3200)
+    await drawnFor(page, 2.2)
     now = await read()
     if ([now.pressed, now.said, now.at].some(w => w !== 'Row 1, slab 2') || now.shown < 0.99) problem(where, `picked in the grid: "${now.pressed}", "${now.said}", and over the picture "${now.at}"`)
     if (await show('picked') === empty) problem(where, 'the picture has not changed for the slab that was picked')
     // The same one again is put back.
     await page.locator('[data-slab="Row 1, slab 2"]').click()
-    await page.waitForTimeout(3200)
+    await drawnFor(page, 2.2)
     now = await read()
     if (now.pressed || now.at || now.shown > 0.01) problem(where, `put back: "${now.pressed}", and over the picture "${now.at}"`)
 
@@ -904,7 +917,7 @@ async function terraceOver({ width, height }) {
       const s = seen(viewOf(plan, now.stage.width / now.stage.height, { slab: picked, down: (height * 0.4 - now.band.top) / now.band.height }), now.stage.width / now.stage.height, { ...plan.at[i], z: 0.05 })
       const on = [now.stage.left + (1 + s.across) / 2 * now.stage.width, now.stage.top + (1 - s.up) / 2 * now.stage.height]
       await (width < 700 ? page.touchscreen.tap(...on) : page.mouse.click(...on))
-      await page.waitForTimeout(3200)
+      await drawnFor(page, 2.2)
       now = await read()
       // One that is bought is gold already, and says whose it is.
       const bought = name === 'Row 2, slab 4'
