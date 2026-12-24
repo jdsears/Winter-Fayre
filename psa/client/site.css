@@ -337,6 +337,42 @@ h3 { font-family: var(--display); font-weight: 700; font-size: 24px; line-height
 .feature-shows { display: block; min-width: 0 }
 .feature-two { display: grid }
 
+/* Photographs, which are added in the admin. Each is cut to the shape of
+ * its place, and keeps the part of it that matters most. */
+.photo { position: relative; display: block; overflow: clip; aspect-ratio: 4 / 3; border-radius: 16px; background: var(--edge) }
+.photo img, .film video { display: block; width: 100%; height: 100%; object-fit: cover }
+.photo-top :is(img, video) { object-position: 50% 12% }
+.photo-bottom :is(img, video) { object-position: 50% 88% }
+.photo-left :is(img, video) { object-position: 12% 50% }
+.photo-right :is(img, video) { object-position: 88% 50% }
+.photo-square { aspect-ratio: 1 }
+.photo-broad { aspect-ratio: 16 / 10 }
+.photo.story-picture { border-radius: 0 }
+.photo.top-picture { width: 100%; margin: 0; border: 1px solid var(--gold-edge) }
+/* In a cabinet or on a slab it comes up out of the purple, whatever shade
+ * that is just there. (How see-through a mask is, is all that counts.) */
+.case .photo, .feature .photo { max-width: none; border-radius: 0; background: none }
+.case .photo { margin-block: 8px 10px; -webkit-mask-image: linear-gradient(transparent, var(--deep) 24% 78%, transparent); mask-image: linear-gradient(transparent, var(--deep) 24% 78%, transparent) }
+.feature .photo { margin-top: 14px; -webkit-mask-image: linear-gradient(transparent, var(--deep) 24%); mask-image: linear-gradient(transparent, var(--deep) 24%) }
+/* A head with a photograph beside it. */
+.beside { display: grid; gap: 28px }
+.portrait { width: min(240px, 100%); border-bottom: 4px solid var(--gold); border-radius: 4px }
+/* The committee, once any of them has one. */
+.faces { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(calc(50% - 8px), 220px), 1fr)); gap: 28px 16px }
+.face { display: grid; gap: 12px; align-content: start }
+.face-none { display: grid; place-items: center; aspect-ratio: 1; border-radius: 16px; background: radial-gradient(76% 60% at 50% 40%, var(--lamp), var(--purple) 70%) var(--purple); color: var(--gold); font: 800 clamp(48px, 9vw, 84px)/1 var(--display) }
+.face-who { display: grid; line-height: 1.3 }
+/* In a story. The one at its head lies over the edge of the purple. */
+.band-over { padding-bottom: calc(var(--room) + 56px) }
+.story-photo { max-width: 960px; margin: calc(-56px - var(--room)) 0 32px; border: 1px solid var(--gold-edge); box-shadow: 0 40px 70px -50px var(--night) }
+.prose-photo { aspect-ratio: auto; margin-block: 12px }
+.prose-photo img { height: auto; max-height: 78vh }
+/* A film plays over its still, with a button to stop it. */
+.film-button { position: absolute; right: 12px; bottom: 12px; display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border: 1.5px solid var(--white-edge); border-radius: 50%; background: var(--over); color: var(--white); cursor: pointer }
+.film-go, .film-still .film-stop { display: none }
+.film-still .film-go { display: inline }
+.film-button[hidden] { display: none }
+
 /* A word or two in a rounded box. */
 .pills { display: flex; flex-wrap: wrap; gap: 8px }
 .pill { padding: 7px 14px; border-radius: 16px; background: var(--white); font-weight: 600; font-size: 16px; line-height: 1.4 }
@@ -378,7 +414,11 @@ h3 { font-family: var(--display); font-weight: 700; font-size: 24px; line-height
 .date-box { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 18px 20px; border: 1px solid var(--gold-edge); border-radius: 14px; background: var(--purple); font-weight: 600 }
 .date { font: 800 34px/1 var(--display) }
 .voice { gap: 16px; align-content: space-between }
+.voice-photo { margin: -26px -24px 6px; border-radius: 20px 20px 0 0 }
 .voice blockquote { margin: 0 }
+/* With no photograph, what was said has the card to itself. */
+.voice-said { align-content: center; gap: 20px }
+.voice-said blockquote { font: italic 500 clamp(21px, 2vw, 25px)/1.45 var(--serif) }
 .voice-who { display: grid }
 .moments { margin: 8px 0 0; padding: 0; list-style: none }
 .moment { position: relative; display: grid; gap: 2px; padding: 14px 0 14px 28px; border-bottom: 1px solid var(--gold-edge) }
@@ -708,6 +748,11 @@ h3 { font-family: var(--display); font-weight: 700; font-size: 24px; line-height
   .letter { font-size: clamp(170px, 19vw, 260px) }
   .terms { grid-template-columns: repeat(3, minmax(0, 1fr)) }
   .thirds { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr) }
+  .portrait { width: 100%; max-width: 340px }
+  /* On a wide slab a photograph has the whole of its side. */
+  .feature-shows:has(.photo) { align-self: stretch }
+  .feature .photo { height: 100%; min-height: 380px; margin-top: 0; -webkit-mask-image: linear-gradient(90deg, transparent, var(--deep) 40%); mask-image: linear-gradient(90deg, transparent, var(--deep) 40%) }
+  .features-turn > :nth-child(even) .feature .photo { -webkit-mask-image: linear-gradient(270deg, transparent, var(--deep) 40%); mask-image: linear-gradient(270deg, transparent, var(--deep) 40%) }
   .page-below { grid-column: 1 / -1 }
 }
 @media (min-width: 1000px) {
@@ -720,6 +765,9 @@ h3 { font-family: var(--display); font-weight: 700; font-size: 24px; line-height
   .split-side { position: sticky; top: 40px; align-self: start }
   .story-band { grid-template-columns: minmax(0, 11fr) minmax(0, 10fr); gap: 56px; align-items: center }
   .story-picture { width: 100%; margin-inline: 0 }
+  .photo.story-picture { border-radius: 16px }
+  .beside { grid-template-columns: minmax(0, 11fr) minmax(0, 10fr); gap: 56px; align-items: center }
+  .halves-photo { align-items: center }
   .double { grid-template-columns: minmax(0, 11fr) minmax(0, 12fr) auto; gap: 28px 48px; align-items: center }
 }
 

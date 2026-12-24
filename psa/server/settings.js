@@ -37,9 +37,21 @@ export function readSettings(env = process.env) {
   const missing = [['RESEND_API_KEY', mailKey], ['MAIL_FROM', mailFrom], ['FORMS_TO', formsTo.length]].filter(([, there]) => !there).map(([name]) => name)
   if (missing.length) problems.push(`The site has no email yet, so its forms are not shown. Still to be set: ${missing.join(', ')}.`)
 
+  // Where photographs and film are kept: a storage bucket, which needs all
+  // five. Until then the pages have the site's own pictures.
+  const given = (value) => String(value || '').trim()
+  const parts = { name: given(env.BUCKET_NAME), endpoint: given(env.BUCKET_ENDPOINT), region: given(env.BUCKET_REGION), keyId: given(env.BUCKET_KEY_ID), key: given(env.BUCKET_SECRET) }
+  if (parts.endpoint && !/^https:\/\/[a-z0-9.-]+\/?$/i.test(parts.endpoint)) {
+    problems.push('BUCKET_ENDPOINT is not a full address (it should look like https://storage.example.org).')
+    parts.endpoint = ''
+  }
+  const unset = [['BUCKET_NAME', parts.name], ['BUCKET_ENDPOINT', parts.endpoint], ['BUCKET_REGION', parts.region], ['BUCKET_KEY_ID', parts.keyId], ['BUCKET_SECRET', parts.key]].filter(([, there]) => !there).map(([name]) => name)
+  if (unset.length) problems.push(`There is nowhere to keep photographs yet, so none can be added. Still to be set: ${unset.join(', ')}.`)
+  const bucket = unset.length ? null : parts
+
   // Who may sign in to the admin before anyone else has been invited.
   const ownerEmail = String(env.OWNER_EMAIL || '').trim() || null
   if (ownerEmail && !new RegExp(`^${address}$`).test(ownerEmail)) problems.push('OWNER_EMAIL is not an email address.')
 
-  return { production, port, origin, databaseUrl: env.DATABASE_URL || null, previewPassword, secret: env.SESSION_SECRET || '', mailKey, mailFrom, formsTo, ownerEmail, problems }
+  return { production, port, origin, databaseUrl: env.DATABASE_URL || null, previewPassword, secret: env.SESSION_SECRET || '', mailKey, mailFrom, formsTo, bucket, ownerEmail, problems }
 }

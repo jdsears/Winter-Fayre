@@ -6,15 +6,15 @@ This file is in a public repository. Names, inboxes and the reasons behind some 
 
 ## Where it stands
 
-**Phases 1 and 2 are built** (23 December 2026): the service, its database, the lock, the design, the header and footer, all fifteen pages that are open at launch, six forms with their email, two calculators, the terrace, and a pass over the look of all of it, with pictures of the College's own fields and equipment. Since then the home page has gained its walk round the fields in 3D, Pave the Pavilion its terrace, whose slabs turn over to gold, and the site its admin, but for photographs and film (24 December 2026). Only the three pages that stay hidden at launch are not written: they wait for John's answer about the repository (see the end). **It is not on Railway yet.** Its service cannot be made until the arcade has come off `railway.toml`, which Railway stops reading on 1 January 2027. That is done in Railway's settings, by John, before the file is deleted: see "Railway, in this order" below.
+**Phases 1 and 2 are built** (23 December 2026): the service, its database, the lock, the design, the header and footer, all fifteen pages that are open at launch, six forms with their email, two calculators, the terrace, and a pass over the look of all of it, with pictures of the College's own fields and equipment. Since then the home page has gained its walk round the fields in 3D, Pave the Pavilion its terrace, whose slabs turn over to gold, and the site its admin, photographs and film included (24 December 2026). Only the three pages that stay hidden at launch are not written: they wait for John's answer about the repository (see the end). **It is not on Railway yet.** Its service cannot be made until the arcade has come off `railway.toml`, which Railway stops reading on 1 January 2027. That is done in Railway's settings, by John, before the file is deleted: see "Railway, in this order" below.
 
 | Phase | Work | State |
 | --- | --- | --- |
 | 0 | Protect the arcade | Repository side done. Railway side waiting on John |
 | 1 | Service, database, preview lock, design system, header and footer, Home, About, Privacy | Built and merged (pull request 23). Waiting for its service on Railway |
 | 2 | All other pages, page switches and seed data | Built: every list in the database and what it starts with, the other twelve open pages, and a pass over the look of the whole site (see decision 8 and "The look" below). The three hidden pages wait for John (see the end) |
-| 3 | Admin: signing in, roles, every list, photographs, the awards import, the log | Built, but for photographs and film: see "The admin" below |
-| 4 | Forms, giving links and counts, Instagram, film | The forms and the giving links are done, early, because pages of phase 2 end in a form. Instagram and film are left |
+| 3 | Admin: signing in, roles, every list, photographs, the awards import, the log | Built: see "The admin" and "Photographs and film" below |
+| 4 | Forms, giving links and counts, Instagram, film | Done, but for Instagram. The film is one an admin adds to a photograph |
 | 5 | Blender models, the 3D story, the terrace, motion | The models are made and every picture on the site comes from them. The 3D story and the terrace are built: see "The walk round the fields" and "The terrace in 3D" below |
 | 6 | Launch check | |
 
@@ -46,7 +46,7 @@ Those four, and the lie of the land in the evening views, came from John as he s
 2. If the arcade's settings show a Config File path, it is cleared.
 3. `railway.toml` is deleted by pull request, and `/health` on the arcade is checked for `"kept":"file"`.
 4. **Only then is this site's service created.** Railway reads a `railway.toml` at the top of a repository as well as at a service's own root, so a new service made while the arcade's file is still there could be given the arcade's settings.
-5. Postgres first, then this site's service: root directory `/psa`, watch path `/psa/**`, and the commands in `psa/CLAUDE.md`. For phase 1 it needs `NODE_ENV` (production), `DATABASE_URL` (by reference to Postgres), `SESSION_SECRET` (a long random value) and `PREVIEW_PASSWORD`. `SITE_ORIGIN` can wait until there is a domain: until then the site uses the address Railway gave it. The storage bucket is needed from phase 3, in a European region, which cannot be changed later.
+5. Postgres first, then this site's service: root directory `/psa`, watch path `/psa/**`, and the commands in `psa/CLAUDE.md`. For phase 1 it needs `NODE_ENV` (production), `DATABASE_URL` (by reference to Postgres), `SESSION_SECRET` (a long random value) and `PREVIEW_PASSWORD`. `SITE_ORIGIN` can wait until there is a domain: until then the site uses the address Railway gave it. For photographs and film it needs a storage bucket in the same environment, **in a European region, which cannot be changed later**, and the five `BUCKET_*` settings by reference to it: `BUCKET_NAME` is its `BUCKET`, `BUCKET_ENDPOINT` its `ENDPOINT`, `BUCKET_REGION` its `REGION`, `BUCKET_KEY_ID` its `ACCESS_KEY_ID` and `BUCKET_SECRET` its `SECRET_ACCESS_KEY`. Without them the site is whole and says in the admin that there is nowhere to keep photographs yet.
 6. Railway turns on scheduled database backups by itself on its Pro and Enterprise plans only. On any other plan they are switched on by hand, in the database's Backups tab.
 
 ## What is built
@@ -109,15 +109,25 @@ Those four, and the lie of the land in the evening views, came from John as he s
 - **Nothing typed is lost** if something is wrong, if they were signed out, or if someone else has changed the same thing meanwhile.
 - It works with no script, on every width the site is checked at. `npm run check` has a volunteer's whole visit in it, from the emailed link to signing out.
 
+**Photographs and film** (`/admin/photos`, `server/media/`, `server/places.js`). A photograph goes beside a news story, a quote, someone on the committee or a project, between two paragraphs of a story, or in one of five places on the pages: the home page, the Director of Sport's welcome, the facilities, the top of Events and the Old Wymondhamians. Every one of them reads well with none, so nothing waits for photographs.
+
+- **None is added without the College's consent behind it.** There is a box to tick to say that it covers everyone shown, and the site keeps who ticked it and when. It also asks what the photograph shows, for anyone who cannot see it.
+- **What a phone hides in a photograph is taken out:** where it was taken, when, and on what. The photograph is drawn afresh in three sizes, and the one that was sent is not kept. A film is written out again with only its picture in it: no sound, no place, no day.
+- **A photograph belongs to nobody but those who may see it.** A visitor is given one only while it is on a page they can open. One on a draft, on a hidden page or not yet used answers "not found", however its address was come by.
+- **Taking one down is one button, and an editor may press it.** It leaves every page at once, its address answers "not found", and its files are deleted from the storage, straight away or as soon as the storage answers. A browser that has been shown it may keep its own copy for an hour.
+- **Which part stays in** is asked where a place would cut its edges off, and it can be looked at on the page before anyone else sees it.
+- **The film** is up to 30 seconds and goes with a photograph, which is its still. It plays on the home page only, silently, while it is on the screen, with a button to stop it. Where movement is not wanted or data is being saved it waits to be pressed. It has to be in H.264, which every phone plays: an iPhone's own setting for that is said where it is asked for.
+- **HEIC is not taken.** The library that reads photographs is made without it, for its patents. An iPhone turns one into a JPEG by itself when it is chosen from the photo library on a web page like this one. One chosen from Files stays as it is, and whoever sends it is told what to do.
+
 **The checks.** `tests/support/invented.js` can fill every list with invented entries, as long as real ones. The tests and `npm run check` use it to see each page both full and as it is when the site is first set up.
 
 **Measured on 23 December 2026:** the home page is 164 KB on a phone (the budget is 250 before 3D and pictures), and the pictures on and near a page's first screen are at most 232 KB (the budget is 400). Nothing jumps as a page loads. Lighthouse on a phone, for Home, Pave the Pavilion, Double your support and Events: 98 to 100 for performance and 100 for accessibility. Again on 24 December with the 3D in place, for Home, Pave the Pavilion, Our Sporting Story, Honours and awards, PSA support and Future projects: 98 or more for performance, 100 for accessibility, best practice and search, and nothing moves as a page loads.
 
-**What differs from the design, and why.** The top of the home page is an evening view of the fields in place of the old appeal poster, which is not to be used. The brief had the 3D story there. It is one band down instead, because the words it tells are the cards of what has been funded, and so that the first screen is there at once on any phone. The space for a film or photograph under "Sport is not an extra here" is closed up until there is one. The Instagram pictures come with phase 4. On About, the committee is left out until there are names to show, and on Pave the Pavilion so are the kinds of slab until one has a price. The privacy page says exactly what the site does today, and grows with it.
+**What differs from the design, and why.** The top of the home page is an evening view of the fields in place of the old appeal poster, which is not to be used. The brief had the 3D story there. It is one band down instead, because the words it tells are the cards of what has been funded, and so that the first screen is there at once on any phone. The space for a film or photograph under "Sport is not an extra here" has the site's own picture until there is one. The Instagram pictures come with phase 4. On About, the committee is left out until there are names to show, and on Pave the Pavilion so are the kinds of slab until one has a price. The privacy page says exactly what the site does today, and grows with it.
 
 On the pages of phase 2, as they are at first:
 
-- **Our Sporting Story** has no portrait or photographs yet, and the quotes from players and parents appear once some are entered. "Join the story" offers only the pages that are open, so today that is giving.
+- **Our Sporting Story** has no portrait or photographs until some are added, and the quotes from players and parents appear once some are entered. "Join the story" offers only the pages that are open, so today that is giving.
 - **Honours and awards** shows each sport's success and teams. The tables of winners appear once John loads the awards file in the admin.
 - **Future projects** names no supplier. Its opening line is worked out from the entries, so it says "already funded" and not "already bought".
 - **News** leaves out the draw. Its stories hold no sums, so that a figure changed in the admin cannot disagree with one typed in a story. The story about the pavilion waits for the pavilion's page.
@@ -160,6 +170,8 @@ The pavilion itself, which the model in `assets/3d/things.py` follows and the te
 
 - The Railway steps above.
 - **The site's email,** which can be done at any time after the service exists. In Resend: verify a domain (a part of one John already runs in Cloudflare will do until the PSA has its own, and Resend adds the records to Cloudflare by itself when asked), then make a key that may only send. In Railway: `RESEND_API_KEY`, `MAIL_FROM` (an address at that domain) and `FORMS_TO` (the PSA's inbox). A free Resend account sends 100 emails a day.
+- **The storage for photographs,** at the same time as the service or after it: a bucket in a European region, and its five settings (step 5 above).
+- **The first photographs,** once there is somewhere to keep them: the Director of Sport for beside the welcome, and a match day for the home page, each covered by the College's photo consent.
 - **The awards file.** John loads it himself in the admin, under Award winners, once the service is up. Two of its winners are written with more of a surname than an initial, and it will say which.
 - **The people who will look after the site:** who is an owner, and who is an editor.
 - Which photograph shows the pavilion as it stands today, and whether both may be shown on the site.

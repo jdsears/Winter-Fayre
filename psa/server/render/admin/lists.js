@@ -5,6 +5,7 @@ import { html } from '../../html.js'
 import { pageByKey } from '../../pages.js'
 import { screen, tokenIn, doneBox, saidBox, way, ways } from './frame.js'
 import { box, sure } from './boxes.js'
+import { smallShot } from './photos.js'
 import { arrowUp, arrowDown } from './icons.js'
 
 const short = (text, most = 110) => { const one = String(text || '').replace(/\s+/g, ' '); return one.length > most ? `${one.slice(0, most).replace(/\s\S*$/, '')}...` : one }
@@ -74,11 +75,19 @@ export function entryForm(view, { action, fields, form, said, looks = true, at =
   </form>`
 }
 
-export function renderEntry(view, { key, list, id, name, fields, form, at = null, said = null }) {
+// The photograph beside an entry, and the way to change it.
+const photoOf = (view, { at, photo, one }) => html`<section class="desk-part-of" aria-labelledby="photo">
+  <h2 class="desk-under" id="photo">Its photograph</h2>
+  ${photo ? ways(way({ to: at, name: 'Change it, or take it off', words: photo.words, shows: smallShot(photo) })) : html`<p>${view.photos ? html`There is none beside this ${one}. <a href="${at}">Add one</a>.` : 'Photographs can be added once an owner has set up the storage for them in Railway.'}</p>`}
+</section>`
+
+//   photo   the one beside it, if it has one and can
+export function renderEntry(view, { key, list, id, name, fields, form, photo = null, at = null, said = null }) {
   return screen(view, {
     title: id ? name : `Add ${aOr(list.one)}`,
     back: [`/admin/${key}`, list.name],
     body: html`${entryForm(view, { action: `/admin/${key}/${id || 'new'}`, fields, form, said, at })}
+${id && list.photo && photoOf(view, { at: `/admin/${key}/${id}/photo`, photo, one: list.one })}
 ${id && html`<p><a class="more more-wrong" href="/admin/${key}/${id}/delete">Delete this ${list.one}</a></p>`}`,
   })
 }

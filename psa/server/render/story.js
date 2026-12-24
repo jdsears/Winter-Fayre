@@ -8,6 +8,7 @@ import { whenOf } from '../days.js'
 import { pounds, priceOf, totalOf, inWords, inSentence, listed } from '../figures.js'
 import { document, giveLink, titled } from './layout.js'
 import { duskTop, bandHead, tiles, fundCase, largeSum, namesIn } from './parts.js'
+import { picture } from './pictures.js'
 
 const DEAL = [
   ['D', 'Develop', 'We want students to develop a love of physical education and sport.'],
@@ -51,7 +52,10 @@ function welcome(view) {
   ].filter(([to]) => to)
   return html`<section class="band band-cream" aria-labelledby="welcome">
   <div class="wrap thirds">
-    ${bandHead('welcome', { over: `A welcome from the ${role}`, title: 'Welcome to sport at Wymondham College' })}
+    <div class="column">
+      ${bandHead('welcome', { over: `A welcome from the ${role}`, title: 'Welcome to sport at Wymondham College' })}
+      ${picture(view, content.photoAt('story-welcome'), { cls: 'photo-square portrait', sizes: '(min-width: 1000px) 340px, 240px' })}
+    </div>
     <div class="welcome letter-paper">
       ${words}
       ${links.length > 0 && html`<ul class="links-box">${links.map(([to, label]) => html`<li><a class="more" href="${to}">${label}</a></li>`)}</ul>`}
@@ -110,12 +114,15 @@ function year({ content }) {
 </section>`
 }
 
-function facilities({ content }) {
+function facilities(view) {
+  const { content } = view
+  const photo = content.photoAt('story-facilities')
   const list = (name, places) => html`<div><h3 class="places-name">${name}</h3><ul class="places">${places.map(p => html`<li>${p}</li>`)}</ul></div>`
+  const head = bandHead('facilities', { over: 'Facilities', title: `${content.text('sport.acres')} acres, sport every day` })
+  const lists = html`<div class="twos">${list('Outdoors', OUTDOORS)}${list('Indoors', INDOORS)}</div>`
   return html`<section class="band band-cream" aria-labelledby="facilities">
-  <div class="wrap halves">
-    ${bandHead('facilities', { over: 'Facilities', title: `${content.text('sport.acres')} acres, sport every day` })}
-    <div class="twos">${list('Outdoors', OUTDOORS)}${list('Indoors', INDOORS)}</div>
+  <div class="wrap halves${photo && ' halves-photo'}">
+    ${photo ? html`${picture(view, photo, { cls: 'photo-broad', sizes: '(min-width: 1000px) 580px, 100vw' })}<div class="column">${head}${lists}</div>` : html`${head}${lists}`}
   </div>
 </section>`
 }
@@ -140,13 +147,15 @@ function houses({ content }) {
 </section>`
 }
 
-function voices({ content }) {
+function voices(view) {
+  const { content } = view
   if (!content.quotes.length) return ''
   return html`<section class="band band-cream" aria-labelledby="voices">
   <div class="wrap stack">
     ${bandHead('voices', { over: 'Players and alumni', title: 'Past, present and future', words: html`<p>Shared with permission, and students are shown by first name and initial only.</p>` })}
     <ul class="cards">${content.quotes.map(q => html`
-      <li class="card voice rise">
+      <li class="card voice${q.photo ? '' : ' voice-said'} rise">
+        ${picture(view, q.photo, { cls: 'voice-photo', sizes: '(min-width: 1000px) 400px, (min-width: 660px) 50vw, 100vw' })}
         <blockquote><p>${q.words}</p></blockquote>
         <p class="voice-who"><span class="sign-name">${q.name}</span> <span class="sign-role">${q.speaker}</span></p>
       </li>`)}

@@ -7,9 +7,40 @@ import { SITE, CHARITY_REGISTER, COLLEGE_PSA_PAGE } from '../site.js'
 import { formBand } from './form.js'
 import { document, titled } from './layout.js'
 import { pageTop, bandHead } from './parts.js'
+import { picture } from './pictures.js'
+
+// Who is on the committee: in a list, or with a photograph each once any
+// of them has one. Someone without is shown by the first letters of their
+// name.
+const initials = (name) => { const words = name.split(/\s+/).filter(Boolean); return [words[0], words.length > 1 && words.at(-1)].filter(Boolean).map(w => w[0].toUpperCase()).join('') }
+function committeeBand(view) {
+  const { committee } = view.content
+  if (!committee.length) return ''
+  const head = bandHead('committee', { over: 'The committee', title: 'Who runs the PSA' })
+  const who = (m) => html`<span class="sign-name">${m.name}</span>${m.role && html` <span class="sign-role">${m.role}</span>`}`
+  if (!committee.some(m => m.photo)) {
+    return html`<section class="band band-white" aria-labelledby="committee">
+  <div class="wrap halves halves-roomy">
+    ${head}
+    <ul class="people">${committee.map(m => html`
+      <li>${who(m)}</li>`)}
+    </ul>
+  </div>
+</section>`
+  }
+  return html`<section class="band band-white" aria-labelledby="committee">
+  <div class="wrap stack">
+    ${head}
+    <ul class="faces">${committee.map(m => html`
+      <li class="face">${m.photo ? picture(view, m.photo, { cls: 'photo-square', sizes: '(min-width: 1000px) 280px, (min-width: 660px) 33vw, 50vw' }) : html`<span class="face-none" aria-hidden="true">${initials(m.name)}</span>`}<span class="face-who">${who(m)}</span></li>`)}
+    </ul>
+  </div>
+</section>`
+}
 
 export function renderAbout(view) {
   const { content, assets } = view
+  const committee = committeeBand(view)
   const { logo340, logo680, logo960 } = assets.brand
   const blocks = [
     { name: 'How funds are allocated', text: 'Money raised for sport remains PSA funds. The committee agrees projects with the College, and trustees oversee every pound.', to: content.to('support'), words: 'See what we have funded' },
@@ -17,14 +48,6 @@ export function renderAbout(view) {
     { name: 'Governance', text: 'PSA trustees retain financial oversight. The College retains responsibility for sport, safeguarding and sponsor approval.', to: content.to('alumni'), words: 'Ambassadors and governance' },
     { name: 'Impact reporting', text: 'A termly update on this site shows what has been raised, what it bought and who to thank.', to: content.to('news'), words: 'News and thank you' },
   ]
-  const committee = content.committee.length > 0 && html`<section class="band band-white" aria-labelledby="committee">
-  <div class="wrap halves halves-roomy">
-    ${bandHead('committee', { over: 'The committee', title: 'Who runs the PSA' })}
-    <ul class="people">${content.committee.map(m => html`
-      <li><span class="sign-name">${m.name}</span>${m.role && html` <span class="sign-role">${m.role}</span>`}</li>`)}
-    </ul>
-  </div>
-</section>`
   const college = html`<p><a class="more more-gold" href="${COLLEGE_PSA_PAGE}">The PSA on the College website</a></p>`
   return document({
     view,

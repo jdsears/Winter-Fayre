@@ -2,8 +2,9 @@
 // themselves (../../admin/fields.js), each with its label over it, any
 // help under that, and what is wrong with it if something is.
 //
-// A field that says so (always) is not marked as one that may be left, and
-// a choice may be drawn with every one of its options spelled out (spelled).
+// A field that says so (always) is not marked as one that may be left, one
+// that says so (needed) must be ticked, and a choice may be drawn with
+// every one of its options spelled out (spelled).
 //
 // form   the form as it stands:
 //   typed      what is in each box
@@ -34,12 +35,12 @@ export function box(f, form) {
   if (f.kind === 'facts') return pairs(f, form)
   const value = form.typed[f.id]
   const wrong = form.errors[f.id] || form.cautions?.[f.id]
-  if (f.kind === 'tick') return html`${tick(f.label, html`name="${f.id}" value="yes"`, value)}
+  if (f.kind === 'tick') return html`${tick(f.label, html`name="${f.id}" value="yes"${f.needed && html` required`}`, value)}
     `
   if (f.spelled) return html`<fieldset class="field ticks" id="box-${f.id}">
       <legend>${f.label}</legend>
       ${about(f, form)}
-      ${f.options.map(o => html`<label class="tick"><input type="radio" name="${f.id}" value="${o.value}"${String(o.value) === String(value) && html` checked`}><span><strong>${o.label}.</strong> ${o.words}</span></label>`)}
+      ${f.options.map(o => html`<label class="tick"><input type="radio" name="${f.id}" value="${o.value}"${String(o.value) === String(value) && html` checked`}><span>${o.words ? html`<strong>${o.label}.</strong> ${o.words}` : o.label}</span></label>`)}
     </fieldset>
     `
   const said = [f.help && `help-${f.id}`, wrong && `wrong-${f.id}`].filter(Boolean).join(' ')

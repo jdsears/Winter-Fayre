@@ -6,7 +6,8 @@ import { writer } from '../words.js'
 import { COLLEGE_PSA_PAGE } from '../site.js'
 import { formBand } from './form.js'
 import { document, titled } from './layout.js'
-import { duskTop, bandHead } from './parts.js'
+import { duskTop, bandHead, beside } from './parts.js'
+import { picture } from './pictures.js'
 import { sportDisc } from './awards.js'
 
 const PROFILES = [
@@ -44,6 +45,7 @@ function alumni(view) {
 }
 
 export function renderAlumni(view) {
+  const then = view.content.photoAt('alumni-then')
   return document({
     view,
     title: titled('Old Wymondhamians'),
@@ -57,7 +59,7 @@ export function renderAlumni(view) {
     })}
 <section class="band band-cream" aria-labelledby="ambassadors">
   <div class="wrap stack">
-    ${bandHead('ambassadors', { over: 'Ambassadors', title: 'Three to five voices for sport', words: html`<p>We are inviting a small group of Old Wymondhamians and former parents to act as ambassadors and advisers, bringing a mix of generations and experience.</p>` })}
+    ${beside(bandHead('ambassadors', { over: 'Ambassadors', title: 'Three to five voices for sport', words: html`<p>We are inviting a small group of Old Wymondhamians and former parents to act as ambassadors and advisers, bringing a mix of generations and experience.</p>` }), picture(view, then, { cls: 'beside-photo', sizes: '(min-width: 1000px) 560px, 100vw' }))}
     <ul class="lined">${PROFILES.map(([name, text]) => html`
       <li class="rise"><h3 class="profile">${name}</h3><p class="muted small">${text}</p></li>`)}
     </ul>

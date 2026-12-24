@@ -23,6 +23,8 @@
 //   state     why it is not on the site, in a word or two, or nothing
 //   shown     what makes it show, for looking at it on its page first
 //   more      other ways to change it, besides an entry at a time
+//   photo     that an entry may have a photograph beside it (photographs.js):
+//             help says what would suit it, and shape how it is cut
 //   check     what is wrong with the answers taken together
 //   caution   what is worth a second look before it is saved
 //   keep      what is written down, where that is not simply the answers. A
@@ -65,12 +67,13 @@ export const LISTS = new Map(Object.entries({
       { id: 'title', label: 'Headline', most: 160, ask: 'Please give the story a headline.' },
       { id: 'label', label: 'A few words over it', help: 'Such as Thank you, or Termly update.', most: 40 },
       { id: 'summary', kind: 'words', label: 'The story in a sentence or two', help: 'This is what the News page shows.', most: 400, ask: 'Please say in a sentence what the story is.' },
-      { id: 'body', kind: 'paragraphs', label: 'The whole story', help: 'Each new line is a new paragraph. Start a line with ## to make it a heading. For a link, write [the words](https://www.example.org). If you leave this empty the story has no page of its own.', most: 20000 },
+      { id: 'body', kind: 'paragraphs', label: 'The whole story', help: 'Each new line is a new paragraph. Start a line with ## to make it a heading. For a link, write [the words](https://www.example.org). For a photograph between two paragraphs, write [photo 12] on a line of its own, with the number it has under Photographs. If you leave this empty the story has no page of its own.', most: 20000 },
       { id: 'leadsTo', kind: 'choice', label: 'If it has no page of its own, it leads to', help: 'If that page is hidden, the story is hidden with it.', options: () => [...pagesToChoose('Nowhere'), { value: 'give', label: 'The appeal on JustGiving' }], starts: '' },
       { id: 'published', kind: 'tick', column: null, label: 'Publish it', starts: true },
       { id: 'day', kind: 'day', column: null, label: 'On which day', help: 'Leave this empty for today. With a day to come, it appears by itself when that day begins. A draft does not keep its day.' },
     ],
-    reads: { slug: 'slug', publishedAt: 'published_at' },
+    reads: { slug: 'slug', publishedAt: 'published_at', photoId: 'photograph_id' },
+    photo: { help: 'It is over the story on the News page, and at the head of its own page.', shape: 'wide' },
     from: row => ({ ...row, published: Boolean(row.publishedAt), day: row.publishedAt && dayOf(row.publishedAt) }),
     slug: 'title',
     title: row => row.title,
@@ -114,6 +117,8 @@ export const LISTS = new Map(Object.entries({
       { id: 'words', kind: 'words', label: 'What they said', help: 'Without speech marks. The site does those.', most: 600, ask: 'Please type what they said.' },
       { ...ON, starts: false },
     ],
+    reads: { photoId: 'photograph_id' },
+    photo: { help: 'It is over their words.', shape: 'wide' },
     title: row => [row.name, row.speaker].filter(Boolean).join(', '), note: row => row.words, logged: row => `the words of a ${row.speaker}`,
     state: hidden, shown,
     caution: ({ name, speaker }) => (looksWhole(name) && !/parent|carer|staff|alum|old wymondhamian|teacher|coach|sponsor|business/i.test(speaker) ? { name: ASK_AGAIN } : {}),
@@ -146,6 +151,8 @@ export const LISTS = new Map(Object.entries({
       { id: 'role', label: 'What they do', help: 'Such as Chair, or Treasurer.', most: 80 },
       ON,
     ],
+    reads: { photoId: 'photograph_id' },
+    photo: { help: 'Their head and shoulders. Until somebody on the committee has one, the names are in a list.', shape: 'square' },
     title: row => row.name, note: row => row.role, logged: row => row.role || 'a committee member',
     state: hidden, shown,
   },
@@ -169,6 +176,8 @@ export const LISTS = new Map(Object.entries({
     ],
     // The database gives the parts of a figure back in an order of its own.
     from: row => ({ ...row, facts: row.facts.map(({ figure, words }) => ({ figure, words })) }),
+    reads: { photoId: 'photograph_id' },
+    photo: { help: "It takes the place of the site's own drawing of it.", shape: 'wide' },
     slug: 'name', title: row => row.name, note: row => [priceOf(row), row.place].filter(Boolean).join(', '),
     group: row => STATUS.find(s => s.value === row.status).label, groups: STATUS.map(s => s.label),
     state: hidden, shown,

@@ -44,18 +44,22 @@ server/       index.js starts it, app.js has the routes, pages.js the list of pa
               forms ask and what becomes of what is sent, mail.js the site's email, migrate.js,
               seed.js and starting.js the database and what it starts with, preview.js the lock,
               security.js the browser rules and limits, counts.js the anonymous totals, assets.js and
-              small.js the files and how they are sent, render/ the pages (parts.js has what they share,
-              form.js draws a form)
+              small.js the files and how they are sent, places.js where on the pages a photograph can
+              stand, render/ the pages (parts.js has what they share, form.js draws a form)
+              media/ the photographs and film: photo.js and film.js read what is sent, bucket.js is the
+              storage, index.js puts them in it, takes them out and gives them to visitors
               admin/ the admin: index.js its way in and its gate, people.js who may sign in, lists.js
               every list it looks after, entries.js how an entry is saved, fields.js the boxes and what
               is typed in them, log.js, letters.js, looking.js a change seen before it is saved,
-              missing.js what the site is waiting for, awards.js and upload.js the awards file,
-              routes/ its screens' addresses; and render/admin/ the screens themselves
+              missing.js what the site is waiting for, photographs.js what each one is beside,
+              awards.js and upload.js the awards file, routes/ its screens' addresses; and
+              render/admin/ the screens themselves
 client/       site.css and main.js: the menu, the figure that counts up, headings and cards that rise;
-              give.js the calculators, slabs.js the terrace's buttons; stage.js what a picture in 3D
-              is drawn on, walk/ the walk round the fields on the home page (evening.js and ground.js
-              are its light and its turf), terrace/ the pavilion's terrace; fonts/ with their licences;
-              admin.css, admin.js and desk.js are the admin's own, and no visitor is sent them
+              give.js the calculators, slabs.js the terrace's buttons, film.js the film on the home
+              page; stage.js what a picture in 3D is drawn on, walk/ the walk round the fields on the
+              home page (evening.js and ground.js are its light and its turf), terrace/ the pavilion's
+              terrace; fonts/ with their licences; admin.css, admin.js and desk.js are the admin's
+              own, and no visitor is sent them
 migrations/   the database, one numbered file at a time
 assets/       brand/ the logo and shield, pictures/ the fields and the equipment at each size they are
               shown, walk/ the model and the paintings of the walk, 3d/ the Blender scripts that make
@@ -64,6 +68,8 @@ tests/        node:test against a real Postgres, and a word search of the whole 
               support/invented.js fills every list with invented entries, for the tests and the check;
               support/forms.js has a stand-in for the email: no test or check ever sends one;
               support/admin.js signs invented people in to the admin, as they would do it themselves;
+              support/bucket.js has a stand-in for the storage, and support/photos.js draws
+              photographs and a film: no picture of anyone, or of anywhere, is a file here;
               support/seen.js works out where in a 3D picture a thing should be
 tools/        check.mjs (npm run check), migrate.js, admin-link.js, names.mjs (see above)
 ```
@@ -143,8 +149,8 @@ At `/admin`, `noindex` and never cached. The people using it are volunteers on p
 - **Signing in** is by invitation, with an emailed link: 15 minutes, used once, no passwords. Opening the link shows a Sign in button, because email scanners open links and would use it up. The answer is the same whether or not an address is known. Attempts are limited by address and by connection. Only a hash of each link and session is stored. The session cookie is `HttpOnly`, `Secure`, `SameSite=Lax`, 7 days, and ends at once on signing out or being removed. Every change carries a cross-site request token. `npm run admin:link` prints a link for an owner if email fails.
 - **Two roles.** An owner does everything, including people, page switches, slabs and figures. The last owner cannot be removed. An editor has news, events, photographs, quotes, awards and committee.
 - Deleting asks first. There is a preview before publishing. News takes plain paragraphs, headings, links and photographs, never raw HTML. The log says who changed what and when, for 12 months.
-- **Photographs:** JPEG, PNG, WebP, and HEIC where the deployed build can read it. The real file type is checked. 15 MB for a picture, 60 MB for film. They are turned the right way up, **stripped of all hidden data including location**, and stored as WebP at 480, 960 and 1600 wide. Alt text is required, and so is a tick that the College's photo consent covers everyone shown, kept with who ticked it and when. Deleting one removes every size from the bucket and the pages at once.
-- **Film:** MP4, up to 30 seconds, silent, with range requests so that it plays on an iPhone.
+- **Photographs:** JPEG, PNG and WebP. (HEIC is not taken: `sharp` is built without it, and an iPhone sends a JPEG where it is not asked for.) The real file type is checked. 15 MB for a picture, 60 MB for film. They are turned the right way up, **stripped of all hidden data including location**, and stored as WebP at 480, 960 and 1600 wide. Alt text is required, and so is a tick that the College's photo consent covers everyone shown, kept with who ticked it and when. Deleting one removes every size from the bucket and the pages at once.
+- **Film:** MP4 in H.264, up to 30 seconds, silent, with range requests so that it plays on an iPhone.
 - **Pupils** are shown by first name and initial only. An editor is warned when a name in awards or quotes looks like a full surname. Alumni are adults, listed by the College in full.
 
 How it is made, and what a change to it must keep:
@@ -156,6 +162,7 @@ How it is made, and what a change to it must keep:
 - **Never say that something is on the site unless it is.** `whyNot` and `hiddenWith` know why it is not.
 - **Nothing typed is lost.** Whatever goes wrong, the form comes back as it was with what to do in plain words. Two people cannot write over each other unseen: a form carries when it was drawn from (`seen`).
 - **Looking first is the site's own page,** drawn from the change made and then undone (`supposing`), and never a copy of how a page looks.
+- **A photograph is the consent behind it.** None is added without the tick, a visitor is given one only while it is on a page they can open (`photographs` in `server/content.js`), and deleting one is never an owner's alone. Its files are written down as loose before they are put in the storage and before they are let go of (`loose_files`), so that whatever goes wrong in between they are found and deleted. A new place for one is an entry in `server/places.js`, or `photo` on a list, and the page must read well without it.
 - It works with no script. The script asks before someone leaves with something typed and not saved, and fills in the link that was sent.
 
 ## Forms and email

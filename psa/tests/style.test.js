@@ -71,7 +71,7 @@ test('nothing is asked of another site', () => {
 test('nothing is left in it that no page uses', () => {
   const names = new Set([...css.replace(/\{[^{}]*\}/g, '{}').matchAll(/\.([a-z][a-z0-9-]*)/g)].map(m => m[1]))
   assert.ok(names.size > 100)
-  const drawn = ['server/render', 'server/render/admin', 'client', 'client/terrace', 'client/walk'].flatMap(scriptsIn).map(read).join('\n')
+  const drawn = ['server/words.js', ...['server/render', 'server/render/admin', 'client', 'client/terrace', 'client/walk'].flatMap(scriptsIn)].map(read).join('\n')
   const words = new Set(drawn.match(/[a-z][a-z0-9-]*/g))
   assert.deepEqual([...names].filter(n => !words.has(n)), [])
 })

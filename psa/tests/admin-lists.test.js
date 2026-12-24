@@ -15,6 +15,7 @@ const [ADA, BERTIE] = INVENTED
 const OWNERS = [...LISTS].filter(([, l]) => l.owners).map(([key]) => key)
 const EVERYONES = [...LISTS].filter(([, l]) => !l.owners).map(([key]) => key)
 const OWNERS_SCREENS = ['totals', 'words', 'words/welcome.words', 'pages', 'slabs', 'slabs/1/1', 'people', 'people/new', 'log']
+const PHOTO_SCREENS = ['photos', 'photos/new', 'photos/1', 'photos/1/film', 'photos/1/film/off', 'photos/1/delete', ...['places/home-sport', 'news/1/photo'].flatMap(at => [at, `${at}/new`, `${at}/look`, `${at}/off`])]
 
 // Something for every box a list has.
 const PLANTED = '<b>planted</b> "quoted" & <img src=x onerror=alert(1)>'
@@ -40,7 +41,7 @@ test('the editor\'s lists and the owner\'s are the ones John set', () => {
 test('without being signed in there is nothing but the way in', async (t) => {
   const site = await startAdmin({ t })
   const before = await holds(site.db)
-  const paths = [...LISTS.keys(), ...LISTS.keys().map(k => `${k}/new`), 'awards/import', 'awards/year/2026', ...OWNERS_SCREENS, 'nothing']
+  const paths = [...LISTS.keys(), ...LISTS.keys().map(k => `${k}/new`), 'awards/import', 'awards/year/2026', ...OWNERS_SCREENS, ...PHOTO_SCREENS, 'nothing']
   for (const path of paths) {
     const res = await site.get(`/admin/${path}`)
     assert.equal(res.status, 303, path)
@@ -59,7 +60,7 @@ test('an editor cannot reach what is an owner\'s, by typing its address or by se
   const { id: person } = await site.db.one('select id from admins where role = $1', ['owner'])
   const paths = [
     ...OWNERS_SCREENS, `people/${person}`, `people/${person}/remove`, 'words/welcome.words/look', 'slabs/1/1/look',
-    ...OWNERS.flatMap(k => [k, `${k}/new`, `${k}/1`, `${k}/1/delete`, `${k}/order`, `${k}/move`, `${k}/1/look`]),
+    ...OWNERS.flatMap(k => [k, `${k}/new`, `${k}/1`, `${k}/1/delete`, `${k}/order`, `${k}/move`, `${k}/1/look`, `${k}/1/photo`]),
   ]
   const before = await holds(site.db)
   for (const path of paths) {

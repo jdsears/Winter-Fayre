@@ -7,6 +7,7 @@
 //   /admin               the admin, which has a lock of its own (admin/)
 //   the lock             everything below asks for the password until launch
 //   /sitemap.xml         the pages that are open
+//   /media               the photographs and film on those pages (media/)
 //   /give, /give/<fund>  counts the tap and sends the visitor to JustGiving
 //   the pages            each that is built and published (server/pages.js),
 //                        and what is sent from the form on it, if it has one.
@@ -25,6 +26,7 @@ import { createPreview, safeNext } from './preview.js'
 import { readBuilt, readBrand, readPictures } from './assets.js'
 import { smallest, squeeze } from './small.js'
 import { FORMS, createForms } from './forms.js'
+import { createMedia } from './media/index.js'
 import { createAdmin } from './admin/index.js'
 import { RENDER } from './render/index.js'
 import { hiddenBar } from './render/admin/bar.js'
@@ -41,7 +43,9 @@ const A_YEAR = 'public, max-age=31536000, immutable'
 // secret           mixed into what the site signs
 // mail, formsTo    how an email is sent (server/mail.js), and where what
 //                  is sent from a form goes. Without both there are no forms
-export function createApp({ db, origin = 'http://localhost:3000', production = false, previewPassword = null, secret = '', mail = null, formsTo = [], dist, now = () => Date.now(), log = console }) {
+// bucket           where photographs and film are kept (media/bucket.js).
+//                  Without it none can be added
+export function createApp({ db, origin = 'http://localhost:3000', production = false, previewPassword = null, secret = '', mail = null, formsTo = [], bucket = null, dist, now = () => Date.now(), log = console }) {
   const app = express()
   app.disable('x-powered-by')
   app.disable('etag')
@@ -55,10 +59,11 @@ export function createApp({ db, origin = 'http://localhost:3000', production = f
   const counts = createCounts({ db, now, log })
   const preview = createPreview({ password: previewPassword, secret, production, now })
   const forms = createForms({ mail, to: formsTo, secret, origin, behind: production, now })
+  const media = createMedia({ db, bucket, now, log })
   const rules = pageRules({ production })
   // What every page is drawn from (server/render/layout.js).
-  const base = { assets, origin, locked: Boolean(preview), forms: Boolean(forms), mails: Boolean(mail), page: null, form: null }
-  const admin = createAdmin({ db, origin, production, secret, mail, now, log, base, content, send })
+  const base = { assets, origin, locked: Boolean(preview), forms: Boolean(forms), mails: Boolean(mail), photos: media.on, page: null, form: null }
+  const admin = createAdmin({ db, origin, production, secret, mail, now, log, base, content, media, send })
 
   app.use(securityHeaders({ production, locked: Boolean(preview) }))
 
@@ -147,6 +152,8 @@ export function createApp({ db, origin = 'http://localhost:3000', production = f
     res.send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${paths.map(p => `<url><loc>${origin}${p}</loc></url>`).join('\n')}\n</urlset>\n`)
   })
 
+  app.get('/media/:file', media.serving({ content, whoIs: admin.whoIs }))
+
   // A gift is made on the PSA's page on JustGiving. This counts the tap,
   // under a name the site already knows, and sends the visitor on,
   // telling JustGiving nothing of where they came from. It works with the
@@ -206,5 +213,5 @@ export function createApp({ db, origin = 'http://localhost:3000', production = f
     await send(req, res, theirs ? renderUnread(base) : renderAway(base), { status: theirs ? err.status : 503, keepOut: true })
   })
 
-  return Object.assign(app, { forgetContent: () => content.forget() })
+  return Object.assign(app, { forgetContent: () => content.forget(), media })
 }

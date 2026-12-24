@@ -2,7 +2,7 @@
 // that each piece of it touches. npm run check tries it in a real browser.
 
 import { test, expect } from 'vitest'
-import { keyIn, startEnter, startKeep, startOnce, startTotals } from './desk.js'
+import { keyIn, startCut, startEnter, startKeep, startOnce, startSend, startTotals } from './desk.js'
 
 const KEY = 'abcdefghijkmnpqrstuvwxyz23456789'
 
@@ -52,6 +52,76 @@ test('a total is given today as its day, unless a day has been chosen', () => {
   expect(day.value).toBe('2027-01-02')
 })
 
+// The form a photograph is added with. A picture is as wide as its file
+// says, and one that says nothing cannot be read.
+function send({ canvas = true } = {}) {
+  const drawn = []
+  const input = Object.assign(new EventTarget(), { files: [], wrong: '', setCustomValidity(words) { input.wrong = words }, reportValidity() {} })
+  const shown = canvas ? { hidden: true, getContext: () => ({ drawImage: (picture, x, y, w, h) => drawn.push([picture.of, w, h]) }) } : null
+  const button = { textContent: 'Add it', dataset: { sending: 'Sending it...' } }
+  const form = Object.assign(new EventTarget(), { dataset: { send: '15' }, querySelector: what => ({ 'input[type="file"]': input, '[data-chosen]': shown, '[data-sending]': button })[what] })
+  const page = Object.assign(new EventTarget(), { createImageBitmap: async (file) => { await file.slow; if (!file.width) throw new Error('unread'); return { of: file.name, width: file.width, height: file.width / 2, close() {} } } })
+  startSend(form, page)
+  const choose = async (...files) => { input.files = files; input.dispatchEvent(happens('change')); await new Promise(resolve => { setTimeout(resolve) }) }
+  return { input, shown, button, form, page, drawn, choose }
+}
+
+test('a photograph is shown when it is chosen, no larger than it needs to be', async () => {
+  const at = send()
+  await at.choose({ name: 'match.jpg', size: 4e6, width: 4000 })
+  expect(at.drawn).toEqual([['match.jpg', 640, 320]])
+  expect([at.shown.hidden, at.shown.width, at.shown.height, at.input.wrong]).toEqual([false, 640, 320, ''])
+  // One that cannot be read is not shown, and is still sent to be told why.
+  await at.choose({ name: 'words.jpg', size: 10 })
+  expect([at.shown.hidden, at.input.wrong]).toEqual([true, ''])
+  await at.choose()
+  expect(at.shown.hidden).toBe(true)
+})
+
+test('one that is too large is said to be before it is sent', async () => {
+  const at = send()
+  await at.choose({ name: 'huge.png', size: 15 * 1024 * 1024 + 1, width: 9000 })
+  expect(at.input.wrong).toBe('That is 16 MB, and the most is 15. Please choose a smaller copy of it.')
+  expect(at.drawn).toEqual([])
+  await at.choose({ name: 'small.png', size: 15 * 1024 * 1024, width: 300 })
+  expect([at.input.wrong, at.drawn]).toEqual(['', [['small.png', 300, 150]]])
+  // A film has nowhere to be shown, and is measured the same.
+  const film = send({ canvas: false })
+  await film.choose({ name: 'huge.mp4', size: 1e9 })
+  expect(film.input.wrong).toMatch(/^That is 954 MB/)
+})
+
+test('the last one chosen is the one that is shown, however long each takes', async () => {
+  const at = send()
+  let ready
+  const slow = new Promise(resolve => { ready = resolve })
+  await at.choose({ name: 'first.jpg', size: 1, width: 100, slow })
+  await at.choose({ name: 'second.jpg', size: 1, width: 200 })
+  ready()
+  await new Promise(resolve => { setTimeout(resolve) })
+  expect(at.drawn).toEqual([['second.jpg', 200, 100]])
+})
+
+test('the button says that it is being sent, until someone comes back', () => {
+  const at = send()
+  at.form.dispatchEvent(happens('submit'))
+  expect(at.button.textContent).toBe('Sending it...')
+  at.page.dispatchEvent(happens('pageshow'))
+  expect(at.button.textContent).toBe('Add it')
+})
+
+test('what is to stay in a photograph is shown as it is chosen', () => {
+  const has = new Set(['photo', 'photo-top'])
+  const form = Object.assign(new EventTarget(), { querySelector: () => ({ classList: { toggle: (name, on) => { if (on) has.add(name); else has.delete(name) } } }) })
+  startCut(form)
+  const change = (name, value) => { const e = happens('change'); Object.defineProperty(e, 'target', { value: { name, value } }); form.dispatchEvent(e) }
+  change('focus', 'left')
+  expect([...has]).toEqual(['photo', 'photo-left'])
+  change('words', 'bottom')
+  change('focus', 'middle')
+  expect([...has]).toEqual(['photo'])
+})
+
 // A form, of which only what is typed in it is looked at.
 function keep({ said = false } = {}) {
   const typed = { title: 'As it was' }
@@ -77,6 +147,11 @@ test('leaving asks first only when something has been typed and not saved', () =
   expect(at.leaving()).toBe(true)
   // Coming back to it is.
   at.page.dispatchEvent(happens('pageshow'))
+  expect(at.leaving()).toBe(false)
+  // A file that has been chosen would have to be chosen again.
+  at.typed.title = 'As it was'
+  expect(at.leaving()).toBe(true)
+  at.typed.file = { name: 'match.jpg' }
   expect(at.leaving()).toBe(false)
   at.done()
   // One that came back with something to put right has not been saved yet.

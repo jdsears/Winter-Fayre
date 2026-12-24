@@ -49,6 +49,13 @@ export const bandHead = (id, { over = null, title, words = null }) => html`<div 
       ${words}
     </div>`
 
+// The head of a band with a photograph to the side of it, once there is
+// one. On a phone it is under the words.
+export const beside = (head, photo) => (photo ? html`<div class="beside">
+    ${head}
+    ${photo}
+  </div>` : head)
+
 // A sum written as large as its place allows. A longer one is written
 // smaller, to stay inside it.
 export const largeSum = (sum, cls, inside = sum) => html`<div class="sum-in"><p class="${cls}${sum.length > 7 ? ' sum-long' : ''}">${inside}</p></div>`

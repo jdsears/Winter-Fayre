@@ -7,7 +7,7 @@
 //   /admin/sign-out
 //   /admin/log        who changed what and when, for owners
 //   and the rest      routes/: totals, passages, pages, slabs, people,
-//                     awards, and last every list in lists.js
+//                     awards, photographs, and last every list in lists.js
 //
 // It has a lock of its own, so it stands outside the preview password.
 // Every answer is kept from search engines and never kept by a browser.
@@ -32,6 +32,7 @@ import { pageRoutes } from './routes/pages.js'
 import { slabRoutes } from './routes/slabs.js'
 import { peopleRoutes } from './routes/people.js'
 import { awardRoutes } from './routes/awards.js'
+import { photoRoutes } from './routes/photos.js'
 import { listRoutes } from './routes/lists.js'
 
 const digest = (text) => crypto.createHash('sha256').update(String(text ?? '')).digest()
@@ -45,8 +46,9 @@ const OWNERS_ONLY = ['totals', 'words', 'pages', 'slabs', 'people', 'log', ...[.
 // db, origin, production, secret, mail, now, log   as in ../app.js
 // base      what every page is drawn from
 // content   the site as visitors have it, to be read again after a change
+// media     the photographs and film (../media/)
 // send      puts a page on its way
-export function createAdmin({ db, origin, production, secret, mail, now, log, base, content, send }) {
+export function createAdmin({ db, origin, production, secret, mail, now, log, base, content, media, send }) {
   const people = createPeople({ db, now })
   const COOKIE = production ? '__Host-psa_admin' : 'psa_admin'
   const cookie = (value, forMs) => `${COOKIE}=${value}; Path=/; Max-Age=${Math.floor(forMs / 1000)}; HttpOnly; SameSite=Lax${production ? '; Secure' : ''}`
@@ -77,6 +79,7 @@ export function createAdmin({ db, origin, production, secret, mail, now, log, ba
     db,
     now,
     content,
+    media,
     people,
     sendLink,
     hasMail: Boolean(mail),
@@ -168,7 +171,7 @@ export function createAdmin({ db, origin, production, secret, mail, now, log, ba
   router.get('/', async (req, res) => {
     const owner = req.who.role === 'owner'
     const [missing, changes] = await Promise.all([
-      whatIsMissing(db, { owner, who: req.who, now: now(), locked: base.locked, forms: base.forms }),
+      whatIsMissing(db, { owner, who: req.who, now: now(), locked: base.locked, forms: base.forms, photos: media.on }),
       latest(db, { owner }),
     ])
     await desk.show(req, res, renderDesk(desk.view(req), { missing, changes, owner }))
@@ -178,7 +181,7 @@ export function createAdmin({ db, origin, production, secret, mail, now, log, ba
     await desk.show(req, res, renderLog(desk.view(req), { changes: await latest(db, { owner: true, most: 50, before }), before }))
   })
 
-  for (const add of [totalRoutes, wordRoutes, pageRoutes, slabRoutes, peopleRoutes, awardRoutes, listRoutes]) add(router, desk)
+  for (const add of [totalRoutes, wordRoutes, pageRoutes, slabRoutes, peopleRoutes, awardRoutes, photoRoutes, listRoutes]) add(router, desk)
   router.use((req, res) => desk.say(req, res, 404, { title: 'There is nothing at this address', words: 'It may have a slip in it. Everything here starts from the first screen.', back: ['/admin', 'Admin'] }))
 
   return { router, whoIs }

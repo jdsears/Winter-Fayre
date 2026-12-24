@@ -11,6 +11,8 @@
 // it is never given.
 
 import { PAGES, pageByKey } from './pages.js'
+import { PLACES } from './places.js'
+import { PHOTO } from './media/index.js'
 import { TEXTS } from './texts.js'
 import { dayOf } from './days.js'
 
@@ -19,12 +21,12 @@ export const KEPT_FOR_MS = 10 * 1000
 const LISTS = {
   pages: 'select key, published from pages',
   texts: 'select key, value from texts',
-  projects: 'select id, slug, name, place, summary, details, button, facts, status, amount_pence as amount, amount_unit as unit, raised_pence as raised, raised_on as "raisedOn" from projects where published order by position, id',
+  projects: 'select id, slug, name, place, summary, details, button, facts, status, amount_pence as amount, amount_unit as unit, raised_pence as raised, raised_on as "raisedOn", photograph_id as "photographId" from projects where published order by position, id',
   sports: 'select id, name, team_count as "teamCount", honours, teams, alumni_words as "alumniWords" from sports where published order by position, id',
   alumni: 'select sport_id as "sportId", name, note from alumni where published order by position, id',
   awards: 'select year, award, category, detail, winner from awards where published order by position, id',
-  quotes: 'select speaker, name, words from quotes where published order by position, id',
-  committee: 'select name, role from committee where published order by position, id',
+  quotes: 'select speaker, name, words, photograph_id as "photographId" from quotes where published order by position, id',
+  committee: 'select name, role, photograph_id as "photographId" from committee where published order by position, id',
   events: 'select name, happens, on_day as "onDay", words, label, link, leads_to as "leadsTo" from events where published order by position, id',
   // Only a business the College has approved, and never what is noted about it.
   supporters: 'select name, link from supporters where approved and published order by position, id',
@@ -32,7 +34,9 @@ const LISTS = {
   slabs: "select row_number as row, column_number as column, paid as gold, case when paid then shown_name else '' end as name from slabs order by row_number, column_number",
   // A kind of slab is shown once the PSA has agreed what it costs.
   levels: 'select name, recognition, price_pence as price from slab_levels where published and price_pence is not null order by position, id',
-  stories: 'select slug, title, label, summary, body, leads_to as "leadsTo", published_at as "at" from stories where published_at <= $1 order by published_at desc, id',
+  stories: 'select slug, title, label, summary, body, leads_to as "leadsTo", published_at as "at", photograph_id as "photographId" from stories where published_at <= $1 order by published_at desc, id',
+  photographs: `select ${PHOTO} from photographs`,
+  places: 'select key, photograph_id as "photographId" from places',
 }
 
 // Those that ask what is out by now are told what time it is, by the same
@@ -40,6 +44,9 @@ const LISTS = {
 const TOLD = { stories: now => [new Date(now)] }
 
 const linesOf = (text) => text.split(/\r?\n/).map(l => l.trim()).filter(Boolean)
+// The photographs between the paragraphs of a story, by their numbers.
+const PHOTO_LINE = /^\s*\[photo (\d{1,9})\]\s*$/gim
+export const photosIn = (body) => [...body.matchAll(PHOTO_LINE)].map(m => Number(m[1]))
 
 // built   the pages that have been written (server/render/index.js)
 export function createContent({ db, built, now = () => Date.now(), log = console }) {
@@ -63,18 +70,32 @@ export function createContent({ db, built, now = () => Date.now(), log = console
     // when there is somewhere to go.
     const to = (key) => (isOpen(key) ? pageByKey(key).path : null)
 
+    // A photograph is a visitor's to see only while it is beside something
+    // they may see (media/index.js), so each is marked as it is given out.
+    const photographs = new Map(got.photographs.map(p => [p.id, p]))
+    const seen = new Map()
+    const photoOf = (id, page = null) => {
+      const photo = photographs.get(id) || null
+      if (photo && (!page || isOpen(page))) seen.set(id, photo)
+      return photo
+    }
+    const withPhoto = (page) => ({ photographId, ...rest }) => ({ ...rest, photo: photoOf(photographId, page) })
+    const places = new Map(got.places.filter(p => PLACES[p.key]).map(p => [p.key, photoOf(p.photographId, PLACES[p.key].page)]))
+
     // What is about a page that is hidden goes with it.
     const stays = ({ leadsTo }) => !leadsTo || leadsTo === 'give' || isOpen(leadsTo)
     const today = dayOf(now())
     const events = got.events.filter(e => stays(e) && (!e.onDay || e.onDay >= today))
     // A story leads to its own page, or to the page it is about, or to
     // where a gift is made.
-    const stories = got.stories.filter(stays)
+    const stories = got.stories.filter(stays).map(withPhoto('news'))
       .map(s => ({ ...s, path: s.body ? `/news/${s.slug}` : s.leadsTo === 'give' ? '/give' : to(s.leadsTo) }))
     const storyPages = isOpen('news') ? stories.filter(s => s.body) : []
-    const byStatus = (status) => got.projects.filter(p => p.status === status)
+    for (const s of storyPages) for (const id of photosIn(s.body)) photoOf(id)
+    const projects = got.projects.map(withPhoto())
+    const byStatus = (status) => projects.filter(p => p.status === status)
     // Something that can still be given to, by the name in its address.
-    const fund = (slug) => got.projects.find(p => p.slug === slug && p.status !== 'funded') || null
+    const fund = (slug) => projects.find(p => p.slug === slug && p.status !== 'funded') || null
 
     return {
       isOpen,
@@ -98,8 +119,8 @@ export function createContent({ db, built, now = () => Date.now(), log = console
       wish: byStatus('wish'),
       sports: got.sports.map(s => ({ ...s, teams: linesOf(s.teams), alumni: got.alumni.filter(a => a.sportId === s.id) })),
       awards: got.awards,
-      quotes: got.quotes,
-      committee: got.committee,
+      quotes: got.quotes.map(withPhoto('story')),
+      committee: got.committee.map(withPhoto('about')),
       supporters: got.supporters,
       slabs: got.slabs,
       levels: got.levels,
@@ -107,6 +128,15 @@ export function createContent({ db, built, now = () => Date.now(), log = console
       stories,
       // Those with a page of their own.
       storyPages,
+      // The photograph in one of the places on the pages, or null, and
+      // one that is between the paragraphs of a story, by its number.
+      photoAt(key) {
+        if (!PLACES[key]) throw new Error(`There is no place called ${key} (server/places.js)`)
+        return places.get(key) || null
+      },
+      photo: id => photographs.get(id) || null,
+      // All of those that a visitor may see.
+      get photographs() { return [...seen.values()] },
     }
   }
 
