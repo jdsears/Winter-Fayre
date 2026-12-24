@@ -79,6 +79,10 @@
 .pounds { display: flex; align-items: center; gap: 8px; font-size: 20px }
 .pounds input { font-size: 18px }
 .desk-form textarea { line-height: 1.5 }
+/* An iPhone would set a date in the middle of its box, and by its own
+ * measure of how wide that is. */
+.desk-form input[type='date'] { appearance: none }
+.desk-form ::-webkit-date-and-time-value { min-height: 1.4em; margin: 0; text-align: left }
 .desk-form input[type='file'] { padding: 10px }
 .desk-form input[type='file']::file-selector-button { min-height: 32px; margin-right: 12px; padding: 4px 14px; border: 1.5px solid var(--purple); border-radius: 999px; background: var(--white); color: var(--purple); font: 600 16px/1.2 var(--body) }
 .facts, .fund { min-width: 0; margin: 0; padding: 0; border: 0 }
@@ -134,6 +138,10 @@
 .guide ul { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none }
 .guide li { padding-left: 16px; border-left: 3px solid var(--gold); line-height: 1.45 }
 .guide-at { overflow-wrap: anywhere }
+@supports not (overflow: clip) {
+  .entries, .shot-small, .shot-top, .shot-one { overflow: hidden }
+}
+
 @media print {
   @page { size: A4; margin: 12mm }
   .desk { display: block; min-height: 0; background: none }

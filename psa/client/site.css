@@ -82,8 +82,10 @@ a { color: inherit }
 button, input, textarea, select { font: inherit; color: inherit }
 main:focus { outline: none }
 
-/* Where the keyboard is: a ring that shows on every colour here. */
-:focus-visible { outline: 3px solid var(--white); outline-offset: 2px; box-shadow: 0 0 0 7px var(--deep) }
+/* Where the keyboard is: a ring that shows on every colour here. A box
+ * with a pound sign in it has the ring round both. */
+:focus-visible, .money:focus-within { outline: 3px solid var(--white); outline-offset: 2px; box-shadow: 0 0 0 7px var(--deep) }
+.money input:focus-visible { outline: none; box-shadow: none }
 
 .unseen { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0 }
 .skip { position: absolute; left: var(--side); top: -80px; z-index: 30; display: inline-flex; align-items: center; min-height: 48px; padding: 0 20px; border-radius: 999px; background: var(--gold); color: var(--purple); font-weight: 700; text-decoration: none }
@@ -242,9 +244,11 @@ h3 { font-family: var(--display); font-weight: 700; font-size: 24px; line-height
 .cards { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--least, 260px)), 1fr)) }
 .cards-small { --least: 210px }
 /* Cards of very different heights are packed down each column in turn, so
- * that none leaves a hole beside it. */
-.cards-packed { display: block; columns: 320px; column-gap: 16px }
-.cards-packed > * { break-inside: avoid; margin-bottom: 16px }
+ * that none leaves a hole beside it. The gap under a card is within what
+ * holds it: Safari would take a margin, and the shadow that falls on it,
+ * over to the top of the next column. */
+.cards-packed { columns: 320px; column-gap: 16px }
+.cards-packed > li { break-inside: avoid; padding-bottom: 16px }
 .cards-lists { gap: 36px 32px }
 .stack-close { gap: 20px }
 .stack-wide { gap: clamp(40px, 5vw, 64px) }
@@ -391,7 +395,7 @@ h3 { font-family: var(--display); font-weight: 700; font-size: 24px; line-height
 .pill { padding: 7px 14px; border-radius: 16px; background: var(--white); font-weight: 600; font-size: 16px; line-height: 1.4 }
 .pill-gold { background: var(--gold) }
 .pill-cream { background: var(--cream) }
-.badge { justify-self: start; align-self: start; padding: 6px 12px; border-radius: 999px; background: var(--gold); color: var(--deep); font: 700 14px/1.3 var(--display); letter-spacing: .14em; text-transform: uppercase }
+.badge { justify-self: start; align-self: start; width: max-content; max-width: 100%; padding: 6px 12px; border-radius: 999px; background: var(--gold); color: var(--deep); font: 700 14px/1.3 var(--display); letter-spacing: .14em; text-transform: uppercase }
 
 /* What a fund has raised, and giving to it. */
 .raised { display: grid; gap: 6px }
@@ -519,7 +523,7 @@ h3 { font-family: var(--display); font-weight: 700; font-size: 24px; line-height
 .amount :focus-visible + span { outline: 3px solid var(--purple); outline-offset: 2px }
 .calc-sums { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px }
 .calc-sum { container-type: inline-size; display: grid; align-content: space-between; gap: 8px; padding: 16px; border-radius: 12px; background: var(--cream); font-size: 16px; line-height: 1.3 }
-.calc-sum dd { justify-self: start; font: 800 min(32cqi, 48px)/1 var(--display); font-variant-numeric: tabular-nums }
+.calc-sum dd { justify-self: start; font: 800 34px/1 var(--display); font-size: min(32cqi, 48px); font-variant-numeric: tabular-nums }
 .calc-sum-main, .calc-total { background: radial-gradient(110% 130% at 80% 0, var(--lamp), var(--purple) 46%, var(--deep)); color: var(--soft) }
 .calc .give { justify-items: stretch; text-align: center }
 .money { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; padding-left: 16px; border: 1.5px solid var(--field); border-radius: 12px; font: 800 34px/1 var(--display) }
@@ -534,8 +538,8 @@ h3 { font-family: var(--display); font-weight: 700; font-size: 24px; line-height
 .share-match .share-bar { fill: var(--gold) }
 .calc-total { container-type: inline-size; display: grid; gap: 6px; padding: 18px 20px 20px; border-radius: 12px }
 .calc-total output { justify-self: start; font: 800 60px/1 var(--display); font-variant-numeric: tabular-nums }
-.calc-total [data-size='long'] { font-size: min(17cqi, 60px) }
-.calc-total [data-size='longest'] { font-size: min(11.5cqi, 60px) }
+.calc-total [data-size='long'] { font-size: 40px; font-size: min(17cqi, 60px) }
+.calc-total [data-size='longest'] { font-size: 28px; font-size: min(11.5cqi, 60px) }
 .card-edged { border-top: 4px solid var(--gold); border-radius: 6px }
 .amount-name { font-weight: 800; font-size: 60px; line-height: .9 }
 .comes { align-self: end; font: 700 22px/1.2 var(--display) }
@@ -619,6 +623,9 @@ h3 { font-family: var(--display); font-weight: 700; font-size: 24px; line-height
 .field { display: grid; gap: 6px; font-weight: 600; font-size: 16px }
 .field input, .field textarea, .field select { width: 100%; min-height: 48px; padding: 11px 14px; border: 1.5px solid var(--field); border-radius: 10px; background: var(--white); font: 400 16px/1.4 var(--body); color: var(--purple) }
 .field textarea { display: block; min-height: 118px; resize: vertical }
+/* A list to choose from has an arrow of ours, drawn as two strokes: left to
+ * itself each browser dresses it in its own way, and Safari in grey. */
+.field select { appearance: none; padding-right: 46px; background: linear-gradient(45deg, var(--none) 35%, var(--purple) 39% 61%, var(--none) 65%) right 23.5px top 52% / 8px 8px no-repeat, linear-gradient(-45deg, var(--none) 35%, var(--purple) 39% 61%, var(--none) 65%) right 16px top 52% / 8px 8px no-repeat, var(--white); cursor: pointer }
 .field [aria-invalid] { border-color: var(--wrong) }
 .field-note { font-weight: 400; color: var(--muted) }
 .ticks { gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0 }
@@ -812,6 +819,9 @@ h3 { font-family: var(--display); font-weight: 700; font-size: 24px; line-height
   .shimmer .home-shield::after { content: ''; position: absolute; top: 0; left: 0; width: 45%; height: 100%; background: linear-gradient(90deg, var(--none), var(--pale), var(--none)); opacity: .75; transform: translateX(-130%) skewX(-18deg); animation: shimmer 1.6s ease-out .5s 1 both }
   /* What is still below the screen, until it is seen (client/rise.js). */
   .rise-wait { opacity: 0; transform: translateY(28px) }
+  /* In columns they only fade: Safari works out how tall a column is from
+   * where its cards are, so the page would jump as they rose. */
+  .cards-packed .rise-wait { transform: none }
   .rise-now { opacity: 1; transform: none; transition: opacity .6s ease, transform .6s ease }
   /* One page fades into the next, and the bar at the top stays put. */
   @view-transition { navigation: auto }
@@ -833,6 +843,14 @@ h3 { font-family: var(--display); font-weight: 700; font-size: 24px; line-height
   .with-script { display: none }
   .without-script { display: block }
 }
+/* An iPhone with iOS 15 has no clip. There, as anywhere, nothing may make
+ * a page wider or stand out of a rounded corner. The one about a band is by
+ * itself, because the first of those phones would leave out all of a list
+ * with :has in it. */
+@supports not (overflow: clip) {
+  .hero, .hero-picture, .post, .case, .feature, .photo, .sums-table, .type, .lock, .awards { overflow: hidden }
+  .band:has(.top-picture) { overflow: hidden }
+}
 @keyframes shimmer { from { transform: translateX(-130%) skewX(-18deg) } to { transform: translateX(230%) skewX(-18deg) } }
 @keyframes gild { from { opacity: .3; transform: scale(.86) } to { opacity: 1; transform: none } }
 @keyframes settle { from { transform: scale(1.07) } to { transform: scale(1) } }
@@ -841,6 +859,7 @@ h3 { font-family: var(--display); font-weight: 700; font-size: 24px; line-height
 /* Where someone has chosen their own colours, gold leaf is theirs too. */
 @media (forced-colors: active) {
   * { -webkit-text-fill-color: currentcolor }
+  .field select { appearance: auto }
 }
 
 /* On paper, which is white, and where a browser leaves out what is behind

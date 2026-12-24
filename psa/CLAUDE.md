@@ -230,6 +230,7 @@ Checked at **360, 375 and 390** wide, and at 768, 1024 and 1440, the admin inclu
 - The header is shield, name, Donate and Menu on one row. The menu is full width and one column, scrolls inside itself, and closes with Escape and on choosing a link.
 - The home 3D is pinned at no more than half the screen, with at least 320 pixels left for words, and is not pinned on a screen under 480 high. A finger over 3D always scrolls the page.
 - Below 600 wide an award table's rows become cards with their year labels, and the slab grid is five across with row labels.
+- **An iPhone lays some things out its own way,** and `npm run check` is in Chrome. Styles are built for iOS 15 and later (`cssTarget`, `vite.config.js`). Cards packed in columns only fade in, with their gap inside them, and a new use of `overflow: clip` has `hidden` beside it. Look at anything new in how a page is set out in Safari's engine as well (`docs/HANDOVER.md` says how).
 - Pictures are WebP with `srcset`, `sizes`, width and height, lazy below the first screen, and no wider than 960 on a phone.
 - Body text and form fields are at least 16 pixels, nothing is under 14, and headings use `clamp()`. Everything works at 200 percent zoom.
 
