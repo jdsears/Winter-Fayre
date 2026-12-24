@@ -19,12 +19,14 @@ import crypto from 'node:crypto'
 import express from 'express'
 import { connectionOf, createLimit, fromHere, KEEP_OUT } from '../security.js'
 import { cookieIn } from '../preview.js'
+import { A_DAY } from '../mail.js'
 import { createOnce, newOnce } from './once.js'
 import { pack, unpack } from './carry.js'
 import { createPeople, emailFrom, KEY_LIKE, SESSION_LASTS_MS } from './people.js'
 import { invitation, signInLink } from './letters.js'
 import { latest } from './log.js'
 import { LISTS } from './lists.js'
+import { MOST_ROWS } from './awards.js'
 import { pageByKey } from '../pages.js'
 import { whatIsMissing } from './missing.js'
 import { readUpload } from './upload.js'
@@ -58,20 +60,42 @@ const firstOf = (path) => { try { return decodeURIComponent(path.split('/').find
 // send      puts a page on its way
 export function createAdmin({ db, origin, production, secret, mail, now, log, base, content, media, send }) {
   const people = createPeople({ db, now })
-  const COOKIE = production ? '__Host-psa_admin' : 'psa_admin'
-  const cookie = (value, forMs) => `${COOKIE}=${value}; Path=/; Max-Age=${Math.floor(forMs / 1000)}; HttpOnly; SameSite=Lax${production ? '; Secure' : ''}`
-  const tokenFor = (who) => crypto.createHmac('sha256', secret).update(`admin form ${who.mark}`).digest('base64url')
-  // Ten tries in ten minutes from one connection. Then five links in an
-  // hour to one address, for each connection that asks: a stranger who
-  // knows an owner's address uses up their own five and not the owner's.
-  // And so many in all, whoever asks, so that nobody's inbox is filled.
-  const HOUR = 60 * 60 * 1000
-  const tries = createLimit({ tries: 10, within: 10 * 60 * 1000, now })
-  const links = createLimit({ tries: 5, within: HOUR, now })
-  const linksInAll = createLimit({ tries: 20, within: HOUR, now })
+  const [COOKIE, KNOWN] = ['psa_admin', 'psa_known'].map(name => (production ? `__Host-${name}` : name))
+  const cookie = (value, forMs, name = COOKIE) => `${name}=${value}; Path=/; Max-Age=${Math.floor(forMs / 1000)}; HttpOnly; SameSite=Lax${production ? '; Secure' : ''}`
+  const sealed = (words) => crypto.createHmac('sha256', secret).update(words).digest('base64url')
+  const tokenFor = (who) => sealed(`admin form ${who.mark}`)
   const connection = (req) => connectionOf(req, { behind: production })
-  const mayTry = (req) => tries.take(connection(req))
-  const isAgain = createOnce({ now })
+  const HOUR = 60 * 60 * 1000
+  const DAY = 24 * HOUR
+
+  // A browser that someone has signed in with is known again when they
+  // next ask for a link, by a mark that only this site could have made. It
+  // is counted by itself, and not with the others on its connection or
+  // with everyone who has asked for a link to that address: whatever they
+  // do, nobody is kept from a link of their own, least of all when a
+  // photograph has to come down. The mark does not say whose it is.
+  const KNOWN_FOR = 180 * DAY
+  const markFor = (email) => sealed(`has signed in as ${email}`)
+  const marked = (email) => { const mark = markFor(email); return `${mark}.${sealed(`a mark ${mark}`)}` }
+  const markIn = (req) => {
+    const [mark, seal] = String(cookieIn(req.headers.cookie, KNOWN) || '').split('.')
+    return seal && same(seal, sealed(`a mark ${mark}`)) ? mark : null
+  }
+
+  // Thirty tries in ten minutes from one connection: a committee may all
+  // be signing in on the same wifi. Then five links in an hour to one
+  // address, for each connection that asks. And so many in a day, to one
+  // address and to all of them, so that a stranger who knows somebody's
+  // address cannot fill their inbox or use up the day's emails.
+  const tries = createLimit({ tries: 30, within: HOUR / 6, now })
+  const mayTry = (req) => tries.take(markIn(req) || connection(req))
+  const links = createLimit({ tries: 5, within: HOUR, now })
+  const linksInADay = createLimit({ tries: 10, within: DAY, now })
+  const strangers = createLimit({ tries: A_DAY.strangers, within: DAY, now, full: () => log.warn?.(`${A_DAY.strangers} links to sign in have been sent in a day to browsers that nobody had signed in with before, which is all there may be. Anyone else is sent theirs as ever.`) })
+
+  // How many changes have been made, by anyone (once.js).
+  let made = 0
+  const isAgain = createOnce({ now, changes: () => made })
 
   // Who has sent a request, or null. A visitor's browser has no such
   // cookie, and then nothing is asked of the database.
@@ -108,6 +132,7 @@ export function createAdmin({ db, origin, production, secret, mail, now, log, ba
     // to be answering. It is saved by now, whatever becomes of that.
     async change(work) {
       const out = await db.together(work)
+      made += 1
       content.forget()
       await content.get().catch(() => {})
       return out
@@ -156,7 +181,9 @@ export function createAdmin({ db, origin, production, secret, mail, now, log, ba
     res.set('Cache-Control', 'private, no-store').set('X-Robots-Tag', KEEP_OUT).set('Referrer-Policy', 'same-origin')
     next()
   })
-  router.use(express.urlencoded({ extended: false, limit: '1mb', parameterLimit: 1000 }))
+  // As many boxes as a year of winners has, with every trophy that a file
+  // of them could bring.
+  router.use(express.urlencoded({ extended: false, limit: '1mb', parameterLimit: 3 * MOST_ROWS + 100 }))
   router.use(async (req, res, next) => { req.body ??= {}; req.who = await whoIs(req); next() })
 
   // The link someone was sent, or the end of it, however it was pasted.
@@ -167,8 +194,9 @@ export function createAdmin({ db, origin, production, secret, mail, now, log, ba
     if (!mayTry(req)) return desk.show(req, res, renderEnter(view, 'wait'), 429)
     const link = String(req.body?.link || '').trim().split('#').at(-1)
     const key = KEY_LIKE.test(link) && await people.begin(link)
-    if (!key) return desk.show(req, res, renderSignIn(view, { said: 'spent', hasMail: desk.hasMail }), 422)
-    res.set('Set-Cookie', cookie(key, SESSION_LASTS_MS))
+    const who = key && await people.whoHas(key)
+    if (!who) return desk.show(req, res, renderSignIn(view, { said: 'spent', hasMail: desk.hasMail }), 422)
+    res.set('Set-Cookie', [cookie(key, SESSION_LASTS_MS), cookie(marked(who.email), KNOWN_FOR, KNOWN)])
     desk.go(res, '/admin')
   })
 
@@ -185,10 +213,11 @@ export function createAdmin({ db, origin, production, secret, mail, now, log, ba
     if (!email) return again('address', 422, { packed, typed: String(req.body.email || '').slice(0, 254) })
     if (!mayTry(req)) return again('wait', 429, { packed, typed: email })
     await desk.show(req, res, renderSent(desk.view(req), { packed, back }))
-    if (!links.take(`${connection(req)} ${email}`) || !linksInAll.take(email)) return
+    const own = markIn(req) === markFor(email)
+    if (!links.take(`${own ? 'their own' : connection(req)} ${email}`) || !(own || linksInADay.take(email))) return
     try {
       const who = await people.byEmail(email)
-      if (who) await sendLink(who)
+      if (who && (own || strangers.take('everyone'))) await sendLink(who)
     } catch (err) {
       log.error?.(`A link to sign in could not be made: ${err.code || err.name}`)
     }

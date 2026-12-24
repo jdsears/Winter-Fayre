@@ -45,7 +45,8 @@ server/       index.js starts it, app.js has the routes, pages.js the list of pa
               seed.js and starting.js the database and what it starts with, preview.js the lock,
               security.js the browser rules and limits, counts.js the anonymous totals, assets.js and
               small.js the files and how they are sent, places.js where on the pages a photograph can
-              stand, instagram.js the PE Department's latest posts, render/ the pages (parts.js has what they share, form.js draws a form)
+              stand, naming.js what may be somebody's whole name in words about something else,
+              instagram.js the PE Department's latest posts, render/ the pages (parts.js has what they share, form.js draws a form)
               media/ the photographs and film: photo.js and film.js read what is sent, bucket.js is the
               storage, index.js puts them in it, takes them out and gives them to visitors
               admin/ the admin: index.js its way in and its gate, people.js who may sign in, lists.js
@@ -65,7 +66,8 @@ client/       site.css and main.js: the menu, the figure that counts up, heading
 migrations/   the database, one numbered file at a time
 assets/       brand/ the logo and shield, pictures/ the fields and the equipment at each size they are
               shown, walk/ the model and the paintings of the walk, 3d/ the Blender scripts that make
-              all of those (its README.md says how)
+              all of those (its README.md says how), cards/ what a link to each page brings with it
+              where it is shared
 tests/        node:test against a real Postgres, and a word search of the whole repository;
               support/invented.js fills every list with invented entries, for the tests and the check;
               support/forms.js has a stand-in for the email: no test or check ever sends one;
@@ -74,7 +76,8 @@ tests/        node:test against a real Postgres, and a word search of the whole 
               photographs and a film: no picture of anyone, or of anywhere, is a file here;
               support/behold.js has a stand-in for the list of posts from Instagram;
               support/seen.js works out where in a 3D picture a thing should be
-tools/        check.mjs (npm run check), migrate.js, admin-link.js, names.mjs (see above)
+tools/        check.mjs (npm run check), migrate.js, admin-link.js, names.mjs (see above), cards.mjs
+              (draws assets/cards)
 ```
 
 ```bash
@@ -149,7 +152,7 @@ Figures live in the database, in whole pence, and are edited in the admin. Total
 
 At `/admin`, `noindex` and never cached. The people using it are volunteers on phones, so it is calm and obvious.
 
-- **Signing in** is by invitation, with an emailed link: 15 minutes, used once, no passwords. Opening the link shows a Sign in button, because email scanners open links and would use it up. The answer is the same whether or not an address is known. Attempts are limited by address and by connection. Only a hash of each link and session is stored. The session cookie is `HttpOnly`, `Secure`, `SameSite=Lax`, 7 days, and ends at once on signing out or being removed. Every change carries a cross-site request token. `npm run admin:link` prints a link for an owner if email fails.
+- **Signing in** is by invitation, with an emailed link: 15 minutes, used once, no passwords. Opening the link shows a Sign in button, because email scanners open links and would use it up. The answer is the same whether or not an address is known. Attempts are limited by address and by connection. Only a hash of each link and session is stored. The session cookie is `HttpOnly`, `Secure`, `SameSite=Lax`, 7 days, and ends at once on signing out or being removed. A second one, for 180 days, marks a browser that someone has signed in with, so that strangers cannot use up the links or the tries of anyone who has. It says nothing of whose it is and lets nobody in. Every change carries a cross-site request token. `npm run admin:link` prints a link for an owner if email fails.
 - **Two roles.** An owner does everything, including people, page switches, slabs and figures. The last owner cannot be removed. An editor has news, events, photographs, quotes, awards and committee.
 - Deleting asks first. There is a preview before publishing. News takes plain paragraphs, headings, links and photographs, never raw HTML. The log says who changed what and when, for 12 months.
 - **Photographs:** JPEG, PNG and WebP. (HEIC is not taken: `sharp` is built without it, and an iPhone sends a JPEG where it is not asked for.) The real file type is checked. 15 MB for a picture, 60 MB for film. They are turned the right way up, **stripped of all hidden data including location**, and stored as WebP at 480, 960 and 1600 wide. Alt text is required, and so is a tick that the College's photo consent covers everyone shown, kept with who ticked it and when. Deleting one removes every size from the bucket and the pages at once.
@@ -161,11 +164,11 @@ How it is made, and what a change to it must keep:
 - **A list is one entry in `LISTS`** (`server/admin/lists.js`) and a table in `migrations/`. Its screens, its saving, its log and its tests are all made from that. Passages and key figures come from `server/texts.js` in the same way.
 - **What is an owner's is behind one gate** (`OWNERS_ONLY` and `mayGoOn`, `server/admin/index.js`), by the first part of its address, before any route is reached. That part is read as the routes read it, however it was spelled: `/admin/%6cevels` is `/admin/levels`. A new screen for owners goes in it.
 - **Every change** asks `desk.ours(req)` first, or is a `desk.button`, and is made by `desk.change` with its line in the log beside it, so that neither is ever there without the other. Visitors see it at once.
-- **A form is taken once.** Its page gives it a number (`once`, in `tokenIn`), and a second press is led to where the first was (`once.js`). A form with a file in it is read by `desk.upload`, which asks again who sent it when all of it is here: that can be minutes later, and they may have been taken off the list.
+- **A form is taken once.** Its page gives it a number (`once`, in `tokenIn`), and a second press is led to where the first was (`once.js`). That holds only until something is changed: then it is a new press, from an older page, and does what its button says. What adds something, or moves it along by one, is never done twice, so its address ends in `/new`, `/add` or `/move`. A form with a file in it is read by `desk.upload`, which asks again who sent it when all of it is here: that can be minutes later, and they may have been taken off the list.
 - **The log says which parts were changed and never what they said.** That may have been a pupil's name, taken off because someone asked.
-- **Never say that something is on the site unless it is.** `whyNot` and `hiddenWith` know why it is not.
+- **Never say that something is on the site unless it is,** nor that it is off it. `whyNot` and `hiddenWith` know why it is not. What a page says has been done comes to it in its address, which may be opened again a week later: look at how things are before saying it.
 - **Nothing typed is lost.** Whatever goes wrong, the form comes back as it was with what to do in plain words. Two people cannot write over each other unseen: a form carries when it was drawn from (`seen`), and a year of winners what was in each of its boxes. Someone who was signed out as they saved takes what they typed with them while they sign in (`carry.js`), inside the page and nowhere else.
-- **A whole name is asked about, and never refused** (`names.js`), since it may be right. A new box that a pupil's name could be typed in asks too (`newNamesIn`), and is not asked about again for what was in it already.
+- **A whole name is asked about, and never refused** (`names.js`, and `../naming.js` for words about something else), since it may be right. It would sooner ask once too often than miss one, but it must never ask about a name written as it should be, or people will learn to tick without looking. A new box that a pupil's name could be typed in asks too (`newNamesIn`), and is not asked about again for what was in it already.
 - **A story's address** is made from its headline and does not change once the story has been out, so that a link to it goes on working. A name taken out of the headline would still be in it, so there is a tick to give it a new one (`slugs.js`).
 - **Looking first is the site's own page,** drawn from the change made and then undone (`supposing`), and never a copy of how a page looks.
 - **A photograph is the consent behind it.** None is added without the tick, a visitor is given one only while it is on a page they can open (`photographs` in `server/content.js`) and a film only while it plays there (`films`), and deleting one is never an owner's alone. Its files are written down as loose before they are put in the storage and before they are let go of (`loose_files`), so that whatever goes wrong in between they are found and deleted. A new place for one is an entry in `server/places.js`, or `photo` on a list, and the page must read well without it.
@@ -178,11 +181,13 @@ How it is made, and what a change to it must keep:
 - A form is an entry in `FORMS` (`server/forms.js`) and a `formBand` on its page. Nothing else is needed for it to be sent, limited, checked and tested. While the site has no email there is no form, and the page must read well without one.
 - **Nothing from a form is written to the database or the logs.** If the email cannot be sent, the page says so, keeps what was typed and offers another try. Never show a thank you for a message that was not sent.
 - A hidden trap field, a minimum time, rate limits, length limits and a cross-site token. No outside captcha.
+- **Resend's free plan sends a hundred emails a day,** and then nobody could sign in. So the forms, and links asked for by strangers, each have a share of the day (`A_DAY`, `server/mail.js`). Anything new that sends an email has to fit in what is left.
+- **A limit counts lines and not addresses** (`connectionOf`, `server/security.js`): one home has more IPv6 addresses than could ever be counted.
 - Under each form: "We use this only to reply to you", with a link to the privacy page. If a form is for more than that, it says what (`use`).
 
 ## Giving
 
-- Every Give button goes to the site's own `/give` or `/give/<fund>`, which adds one to an anonymous daily total and sends the visitor to the PSA's page on JustGiving. Only known fund names are accepted.
+- Every Give button goes to the site's own `/give` or `/give/<fund>`, which adds one to an anonymous daily total and sends the visitor to the PSA's page on JustGiving. Only known fund names are accepted. Whatever is wrong, the visitor is sent on: the gift matters more than the count.
 - Beside a fund's button: "Please name the fund in your JustGiving message." On Give Monthly: "Choose monthly on JustGiving and enter £10." Nothing may suggest that a choice carries over.
 - Calculators work on the page and send nothing. They read sensibly with an empty, negative or very large figure.
 
@@ -204,6 +209,7 @@ The look is **golden hour on the College fields, with the finish of an honours b
 - **The photographs John sends are to work from.** None goes on the site or into the repository unless he has said that one may, and never one with a pupil in it but through the admin.
 - On an evening sky stand only the line over the heading and the heading itself. On a phone everything else is below the picture. `npm run check` measures words against what is really behind them.
 - Gold leaf (`.leaf`) is for figures, and for a heading's last words. It takes no `text-shadow`: a browser draws that over the gold and dulls it.
+- **The card a shared link brings** (`server/render/cards.js`) is the page's name over one of the site's own pictures. If a page is renamed, `node tools/cards.mjs` draws it again, and a test fails until it has been. No figure goes on one, nothing an editor types, and no photograph: the places a link is posted keep a copy that nobody here can take back. A page that starts hidden has the home page's.
 - WCAG 2.2 AA: visible focus, a skip link, labelled fields, one main heading a page, tables with proper headers.
 - Animate only `transform` and `opacity`. Never take over scrolling. No sound anywhere.
 - **The home page's 3D story** is a walk round the College fields (`client/walk/`), and began as the arcade's (`client/story/`). Its words are the cards of what the PSA has funded: the page has them once, whole and with no script, and where 3D can be drawn the script makes each one a stop on the walk, with the fields pinned above the words on a phone and beside them on a wide screen. The words are the story and are never covered, nothing on the screen moves when it begins, and drawing eases off on a slow phone. If it stops working the cards come back, with the visitor still at the same one. The setting is a summer evening on the College fields in purple dusk and gold light: no snow, Christmas trees, snowmen, presents, stars or fayre boards. Captions and amounts come from the database.

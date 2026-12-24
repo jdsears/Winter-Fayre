@@ -1,14 +1,15 @@
 // What must hold in the admin when things go amiss: an address written
 // some other way, a form that arrives twice or is cut short, a page that
 // has been open for an hour, someone taken off the list half way through
-// what they were doing, and a stranger who knows somebody's address.
+// what they were doing, an older page whose button is pressed again, and
+// a stranger who knows somebody's address.
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { startAdmin, holds, withFile, OWNER, EDITOR } from './support/admin.js'
+import { startAdmin, holds, linkIn, withFile, OWNER, EDITOR } from './support/admin.js'
 import { boxesOf } from './support/forms.js'
 import { standInBucket } from './support/bucket.js'
-import { aFilm, aPhoto } from './support/photos.js'
+import { aFilm, aPhoto, fillWithPhotographs } from './support/photos.js'
 import { fillWithInvented, INVENTED } from './support/invented.js'
 import { wordsOf } from './support/site.js'
 import { LISTS } from '../server/admin/lists.js'
@@ -178,27 +179,148 @@ test('a form that is sent twice is taken once, and something typed afresh is not
   assert.deepEqual(await order(), [was[0], was[1], was[3], was[2], ...was.slice(4)])
 })
 
-test('a stranger who asks for links cannot keep an owner from being sent one', async (t) => {
+// The forms on a page, with what is in each.
+const formsOn = (page) => page.split('<form').slice(1).map(f => ({ to: /action="([^"#]*)/.exec(f)?.[1], boxes: boxesOf(`<form${f}`, '<form') }))
+
+test('a button on an older page does what it says, whatever has been done since', async (t) => {
+  const bucket = standInBucket()
+  const site = await startAdmin({ t, bucket: bucket.bucket })
+  await fillWithInvented(site.db)
+  await fillWithPhotographs({ db: site.db, bucket: bucket.bucket })
+  const [owner, editor] = [await site.signIn(OWNER), await site.signIn(EDITOR)]
+  const toldAt = async (who, res) => { assert.equal(res.status, 303); return wordsOf(await who.page(res.headers.get('location'))) }
+
+  // A page is hidden, shown again from elsewhere, and hidden once more by
+  // the button that hid it first. Pressed again at once, it is not shown.
+  const hide = async () => ({ ...formsOn(await owner.page('/admin/pages')).find(f => f.boxes?.page === 'events').boxes })
+  const old = await hide()
+  for (let i = 0; i < 2; i++) assert.match(await toldAt(owner, await owner.post('/admin/pages', { ...old, do: 'hide' })), /It is hidden now, and so is every link to it/)
+  assert.equal((await site.get('/events')).status, 404)
+  await owner.post('/admin/pages', { ...await hide(), do: 'show' })
+  assert.equal((await site.get('/events')).status, 200)
+  assert.match(await toldAt(owner, await owner.post('/admin/pages', { ...old, do: 'hide' })), /It is hidden now/)
+  assert.equal((await site.get('/events')).status, 404)
+
+  // A photograph is taken off, put back, and taken off again.
+  const at = '/admin/places/alumni-then'
+  const { id } = await site.db.one("select photograph_id as id from places where key = 'alumni-then'")
+  const isOn = async () => (await site.db.one("select photograph_id as id from places where key = 'alumni-then'"))?.id === id
+  const { boxes: off } = formsOn(await editor.page(at)).find(f => f.to === `${at}/off`)
+  assert.match(await toldAt(editor, await editor.post(`${at}/off`, off)), /It has been taken off/)
+  assert.equal(await isOn(), false)
+  assert.equal((await editor.post(at, { token: off.token, seen: '', photo: String(id), do: 'save' })).status, 303)
+  assert.equal(await isOn(), true)
+  assert.match(await toldAt(editor, await editor.post(`${at}/off`, off)), /It has been taken off/)
+  assert.equal(await isOn(), false)
+
+  // Something saved is not saved over by somebody's slow second press.
+  const { id: event } = await site.db.one('select id from events order by id limit 1')
+  const typed = { ...boxesOf(await editor.page(`/admin/events/${event}`)), name: 'A quiet supper', do: 'save' }
+  const first = await editor.post(`/admin/events/${event}`, typed)
+  await owner.fill('/admin/people/new', { name: THIRD.name, email: THIRD.email, role: 'editor' })
+  const second = await editor.post(`/admin/events/${event}`, typed)
+  assert.deepEqual([second.status, second.headers.get('location')], [303, first.headers.get('location')])
+  await owner.fill(`/admin/events/${event}`, { name: 'A loud supper' })
+  assert.equal((await editor.post(`/admin/events/${event}`, typed)).status, 409)
+  assert.equal((await site.db.one('select name from events where id = $1', [event])).name, 'A loud supper')
+})
+
+test('what is said to have been done is looked at first, and never said when it is no longer so', async (t) => {
+  const bucket = standInBucket()
+  const site = await startAdmin({ t, bucket: bucket.bucket })
+  await fillWithInvented(site.db)
+  const { match, coat } = await fillWithPhotographs({ db: site.db, bucket: bucket.bucket })
+  const [owner, editor] = [await site.signIn(OWNER), await site.signIn(EDITOR)]
+  // Something added, then deleted, and the form that added it sent again.
+  const typed = { ...boxesOf(await editor.page('/admin/events/new')), name: 'Tea', happens: 'In June', do: 'save' }
+  const { headers } = await editor.post('/admin/events/new', typed)
+  assert.match(wordsOf(await editor.page(headers.get('location'))), /Added/)
+  const { id: tea } = await site.db.one("select id from events where name = 'Tea'")
+  await owner.post(`/admin/events/${tea}/delete`, { token: await owner.token() })
+  const again = await editor.post('/admin/events/new', typed)
+  assert.equal(again.status, 303)
+  assert.match(wordsOf(await editor.page(again.headers.get('location'))), /That has been deleted since, so it is not on the site\./)
+  assert.equal(await site.db.one("select id from events where name = 'Tea'"), null)
+
+  // The addresses that say something, opened when it is not so.
+  const { id: quote } = await site.db.one("select id from quotes where speaker = 'Parent'")
+  const { id: bare } = await site.db.one('select id from quotes where photograph_id is null limit 1')
+  await owner.fill('/admin/words/wish.words', { words: 'Something else.' })
+  for (const [at, words] of [
+    ['/admin/pages?done=hidden&page=news', /It is hidden now/], ['/admin/pages?done=shown&page=monthly-draw', /It is on show now/],
+    [`/admin/quotes?done=photoOff&entry=${quote}`, /taken off/i], [`/admin/quotes?done=photo&entry=${bare}`, /photograph is|on the site now/i],
+    ['/admin/photos?done=photoOff&entry=home-sport', /It has been taken off/], ['/admin/photos?done=photo&entry=alumni-now', /It is on the site now/],
+    [`/admin/photos/${match}?done=filmOff`, /The film has been deleted/], [`/admin/photos/${coat}?done=film`, /The film is with it now/], [`/admin/photos/${coat}?done=added`, /not on the site until it is put somewhere/],
+    ['/admin/words?done=back&entry=wish.words', /the words it began with again/], ['/admin/people?done=invited&entry=999', /on its way to them/],
+  ]) {
+    const res = await owner.get(at)
+    assert.equal(res.status, 200, at)
+    assert.doesNotMatch(wordsOf(await res.text()), words, at)
+  }
+  // And when it is.
+  await site.db.rows("update pages set published = false where key = 'events'")
+  site.app.forgetContent()
+  for (const [at, words] of [
+    ['/admin/pages?done=hidden&page=events', /It is hidden now/], ['/admin/pages?done=shown&page=news', /It is on show now/],
+    ['/admin/photos?done=photo&entry=home-sport', /It is on the site now/], [`/admin/photos/${match}?done=film`, /The film is with it now/], [`/admin/photos/${coat}?done=filmOff`, /The film has been deleted/],
+    ['/admin/words?done=saved&entry=wish.words', /Saved\. It is on the site now\./], ['/admin/people?done=removed&entry=999', /They have been taken off the list since\./],
+  ]) assert.match(wordsOf(await owner.page(at)), words, at)
+})
+
+test('a stranger who asks for links cannot keep anyone from being sent their own', async (t) => {
   let clock = Date.now()
   const site = await startAdmin({ t, production: true, origin: 'https://sport.example.org', now: () => clock })
-  const ask = (from, email = OWNER.email) => site.post('/admin/sign-in', { email }, { 'x-real-ip': from })
+  const [owner, editor] = [await site.signIn(OWNER), await site.signIn(EDITOR)]
+  clock += 25 * 60 * 60 * 1000
+  site.box.tried.length = 0
+  const ask = (from, email = OWNER.email, cookie = '') => site.post('/admin/sign-in', { email }, { 'x-real-ip': from, cookie })
   // A letter goes once the answer has, so it is given a moment.
   const letters = async () => { await new Promise(resolve => { setTimeout(resolve, 80) }); return site.box.tried.length }
   const answers = []
-  for (let i = 0; i < 9; i++) answers.push(await (await ask('203.0.113.9')).text())
+  // Five from one home, for all the addresses that it has.
+  for (let i = 1; i < 10; i++) answers.push(await (await ask(`2001:db8:1:1::${i}`)).text())
   assert.equal(await letters(), 5)
-  answers.push(await (await ask('198.51.100.7')).text())
+  answers.push(await (await ask('2001:db8:1:2::1')).text())
   assert.equal(await letters(), 6)
-  // Nor do many of them together fill anyone's inbox.
+  // Nor do many of them together fill anyone's inbox, or use up the day's
+  // emails.
   for (let i = 0; i < 30; i++) answers.push(await (await ask(`192.0.2.${i}`)).text())
-  assert.equal(await letters(), 20)
+  assert.equal(await letters(), 10)
+  for (let i = 0; i < 9; i++) answers.push(await (await ask(`198.51.100.${i}`, EDITOR.email)).text())
+  assert.equal(await letters(), 19)
   assert.equal(new Set(answers).size, 1, 'and nobody is told any of this')
-  // Somebody else's are their own.
-  await ask('192.0.2.200', EDITOR.email)
-  assert.equal(await letters(), 21)
-  clock += 60 * 60 * 1000
-  await ask('198.51.100.7')
+  await site.db.rows("insert into admins (name, email, role) values ('Barnaby Thistle', 'barnaby@example.org', 'editor')")
+  for (let i = 0; i < 3; i++) await ask(`203.0.113.${i}`, THIRD.email)
+  assert.equal(await letters(), 20)
+  assert.equal(site.logged.filter(l => /20 links to sign in have been sent in a day/.test(l)).length, 1)
+
+  // All the while, anyone who has signed in before is sent theirs, even
+  // where the stranger has used up all the tries of the same connection.
+  while ((await ask('203.0.113.77', 'nobody@example.org')).status === 200);
+  assert.equal((await ask('203.0.113.77', EDITOR.email)).status, 429)
+  for (const [i, who, own] of [[1, OWNER, owner], [2, EDITOR, editor]]) {
+    assert.equal(await (await ask('203.0.113.77', who.email, own.known)).text(), answers[0])
+    assert.equal(await letters(), 20 + i)
+    const res = await site.post('/admin/enter', { link: linkIn(site.box.tried.at(-1)) }, { 'x-real-ip': '203.0.113.77', cookie: own.known })
+    assert.equal(res.status, 303)
+  }
+  // One browser's mark is no good for another person, and nobody can make
+  // one up. It does not say whose it is, nor how to sign in.
+  const [mark, seal] = owner.known.split('=')[1].split('.')
+  assert.ok(!Buffer.from(mark, 'base64url').toString('latin1').includes(OWNER.email.split('@')[0]))
+  for (const cookie of [owner.known, `__Host-psa_known=${mark}`, `__Host-psa_known=${mark}.${mark}`, `__Host-psa_known=${seal}.${seal}`, '__Host-psa_known=x.y', '__Host-psa_known=.']) await ask('198.51.100.200', EDITOR.email, cookie)
   assert.equal(await letters(), 22)
+  assert.match(wordsOf(await (await site.get('/admin', { headers: { cookie: owner.known } })).text()), /Send me a link/)
+  // It is limited too, by itself.
+  for (let i = 0; i < 9; i++) await ask('198.51.100.201', OWNER.email, owner.known)
+  assert.equal(await letters(), 26)
+  // An invitation is an owner's to send.
+  await owner.fill('/admin/people/new', { name: 'Clementine Thistle', email: 'clementine@example.org', role: 'editor' })
+  assert.equal(await letters(), 27)
+  // And a day later all is as it was.
+  clock += 24 * 60 * 60 * 1000
+  await ask('192.0.2.1')
+  assert.equal(await letters(), 28)
 })
 
 test('what was being read while something was changed is not kept', async () => {
@@ -319,8 +441,8 @@ test('someone who was signed out as they saved finds all that they typed when th
     assert.deepEqual({ ...still, admins: '' }, { ...before, admins: '' })
     assert.equal((await owner.post(at, { ...now, do: then })).status, end, at)
     assert.notDeepEqual(await holds(site.db), before)
-    // Only so many links are sent in an hour.
-    clock += 61 * 60 * 1000
+    // Only so many links are sent in a day.
+    clock += 24 * 60 * 60 * 1000
   }
   // Nothing of it is in the log, but what was done in the end.
   assert.ok((await site.db.rows('select did from audit_log')).every(({ did }) => !/scones|barnaby@/.test(did)))

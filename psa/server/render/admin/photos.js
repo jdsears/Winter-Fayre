@@ -94,7 +94,7 @@ const agreedBy = (who, when) => `${who} said on ${fullDay(dayOf(when))} that the
 
 // One by itself.
 //   used    what it is beside, and places, where else it could go
-export function renderPhoto(view, { photo, form, words, said, done, used, places, owner }) {
+export function renderPhoto(view, { photo, form, words, said, done, used, places }) {
   const free = places.filter(p => p.photoId !== photo.id)
   return screen(view, {
     title: `Photograph ${photo.id}`,
@@ -104,8 +104,8 @@ ${large(view, photo)}
 <p class="muted small">${agreedBy(photo.agreedBy, photo.agreedAt)}</p>
 <section class="desk-part-of" aria-labelledby="where">
   <h2 class="desk-under" id="where">Where it is</h2>
-  ${used.length ? ways(used.map(u => (u.owners && !owner ? html`
-    <li class="entry entry-plain"><span class="entry-words"><span class="entry-name">${u.name}</span></span></li>` : way({ to: u.to, name: u.name })))) : html`<p class="desk-empty">Nowhere yet, so no visitor can see it.</p>`}
+  ${used.length ? ways(used.map(u => (u.to ? way({ to: u.to, name: u.name }) : html`
+    <li class="entry entry-plain"><span class="entry-words"><span class="entry-name">${u.name}</span></span></li>`))) : html`<p class="desk-empty">Nowhere yet, so no visitor can see it.</p>`}
   ${free.length > 0 && html`<details class="earlier"${!used.length && html` open`}><summary>Put it on a page</summary>${ways(free.map(p => way({ to: `${p.at}?photo=${photo.id}`, name: p.name, state: p.photoId ? 'Has one now' : null })))}</details>`}
   <p class="muted small">For a news story, a quote, someone on the committee or a project, open it and choose this one there. To put it between two paragraphs of a news story, write [photo ${photo.id}] on a line of its own.</p>
 </section>

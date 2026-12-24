@@ -31,20 +31,23 @@ export async function startAdmin({ t = null, people = [OWNER, EDITOR], ...option
     }
     return null
   }
-  const cookieOf = (res) => res.headers.get('set-cookie')?.split(';')[0] || null
+  const cookiesOf = (res) => res.headers.getSetCookie().map(c => c.split(';')[0])
+  const cookieOf = (res) => cookiesOf(res)[0] || null
 
-  // Someone signed in, from asking for a link to pressing Sign in.
+  // Someone signed in, from asking for a link to pressing Sign in, in a
+  // browser that nobody has signed in with before.
   async function signIn({ email }) {
     box.tried.length = 0
     await post('/admin/sign-in', { email })
     const res = await post('/admin/enter', { link: linkIn(await letterTo(email)) })
-    return browser(cookieOf(res))
+    return browser(...cookiesOf(res))
   }
 
-  // A browser with this cookie.
-  function browser(cookie) {
+  // A browser with this cookie, and the mark by which it is known again.
+  function browser(cookie, known = '') {
     const own = {
       cookie,
+      known,
       get: (to, options = {}) => site.get(to, { ...options, headers: { cookie, ...options.headers } }),
       page: async to => (await own.get(to)).text(),
       post: (to, boxes, headers = {}) => post(to, boxes, { cookie, ...headers }),

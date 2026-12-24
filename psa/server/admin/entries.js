@@ -47,17 +47,18 @@ export const CHANGED = 'changed'
 
 // Saves an entry: a new one, or the one with this id. seen is what the
 // form was drawn from. If someone else has saved it since, theirs is not
-// written over, and the answer is CHANGED.
+// written over, and the answer is CHANGED, unless it is just as this one
+// would have it.
 export async function save(q, list, { id = null, seen, values, who, now }) {
   // Two people adding something of the same name at once take turns, so
   // that each has an address of its own.
   if (list.slug) await q.rows(`lock table ${list.table} in share row exclusive mode`)
   const before = id && made(list, await q.one(`select ${columns(list)} from ${list.table} where id = $1 for update`, [id]))
   if (id && !before) return GONE
-  if (id && seen !== before.seen) return CHANGED
+  const changed = id ? list.fields.filter(f => !f.when && !isSame(before[f.id], values[f.id])).map(f => f.label.toLowerCase()) : []
+  if (id && seen !== before.seen) return changed.length || list.moves?.(before, values, now) ? CHANGED : before
   const kept = Object.entries(list.keep ? list.keep(values, before, now) : values).map(([key, value]) => { const f = list.fields.find(x => x.id === key); return [f ? columnOf(f) : key, value] })
   if (id) {
-    const changed = list.fields.filter(f => !f.when && !isSame(before[f.id], values[f.id])).map(f => f.label.toLowerCase())
     if (list.moves?.(before, values, now)) {
       const slug = await freeSlug(q, list.table, values[list.slug], id)
       if (slug !== before.slug) { kept.push(['slug', slug]); changed.push('its address') }

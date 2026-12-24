@@ -3,6 +3,8 @@
 //   /health              whether the service is ready, and how its database is
 //   /assets, /brand      the built files and the PSA's logo, kept for a year
 //   /pictures            and the site's own pictures
+//   /cards               and what a link to a page brings with it where it is
+//                        shared
 //   /robots.txt
 //   /admin               the admin, which has a lock of its own (admin/)
 //   the lock             everything below asks for the password until launch
@@ -21,9 +23,9 @@ import { JUSTGIVING } from './site.js'
 import { createContent } from './content.js'
 import { createCounts, isMachine } from './counts.js'
 import { stateOf } from './migrate.js'
-import { pageRules, securityHeaders, KEEP_OUT } from './security.js'
+import { createLimit, pageRules, securityHeaders, KEEP_OUT } from './security.js'
 import { createPreview, safeNext } from './preview.js'
-import { readBuilt, readBrand, readPictures } from './assets.js'
+import { readBuilt, readBrand, readCards, readPictures } from './assets.js'
 import { smallest, squeeze } from './small.js'
 import { FORMS, createForms } from './forms.js'
 import { createMedia } from './media/index.js'
@@ -56,11 +58,12 @@ export function createApp({ db, origin = 'http://localhost:3000', production = f
   if (!built.script) log.warn?.('There is no built script or stylesheet in dist. Run npm run build.')
   const brand = readBrand()
   const pictures = readPictures()
-  const assets = { built, brand, pictures }
+  const cards = readCards()
+  const assets = { built, brand, pictures, cards }
   const content = createContent({ db, built: new Set(RENDER.keys()), now, log })
   const counts = createCounts({ db, now, log })
   const preview = createPreview({ password: previewPassword, secret, production, now })
-  const forms = createForms({ mail, to: formsTo, secret, origin, behind: production, now })
+  const forms = createForms({ mail, to: formsTo, secret, origin, behind: production, now, log })
   const media = createMedia({ db, bucket, log })
   const rules = pageRules({ production })
   // What every page is drawn from (server/render/layout.js).
@@ -111,7 +114,12 @@ export function createApp({ db, origin = 'http://localhost:3000', production = f
   app.get('/brand/:name', (req, res, next) => {
     const file = brand.files.get(req.params.name)
     if (!file) return next()
-    // The sharing picture is shown by the places a link is posted.
+    res.set('Cache-Control', A_YEAR).type(file.type).send(file.bytes)
+  })
+  app.get('/cards/:name', (req, res, next) => {
+    const file = cards.files.get(req.params.name)
+    if (!file) return next()
+    // These are shown by the places a link is posted.
     res.set('Cross-Origin-Resource-Policy', 'cross-origin')
     res.set('Cache-Control', A_YEAR).type(file.type).send(file.bytes)
   })
@@ -161,16 +169,24 @@ export function createApp({ db, origin = 'http://localhost:3000', production = f
   // under a name the site already knows, and sends the visitor on,
   // telling JustGiving nothing of where they came from. It works with the
   // database away: the gift matters more than the count.
+  //
+  // What a browser fetches before anyone has asked it to is not a tap, and
+  // no more are counted in a minute than a hall full of people would make.
+  // Who made them is not looked at, even for that.
+  const taps = createLimit({ tries: 200, within: 60 * 1000, now })
+  const isTap = (req) => req.method === 'GET' && !/prefetch|prerender/i.test(`${req.get('sec-purpose')} ${req.get('purpose')} ${req.get('x-moz')}`) && !isMachine(req.get('user-agent'))
   function toJustGiving(req, res, name) {
-    if (!isMachine(req.get('user-agent'))) counts.add(name)
+    if (name && isTap(req) && taps.take('everyone')) counts.add(name)
     res.set('Cache-Control', 'no-store').set('Referrer-Policy', 'no-referrer').set('X-Robots-Tag', KEEP_OUT)
     res.redirect(302, JUSTGIVING)
   }
   app.get('/give', (req, res) => toJustGiving(req, res, 'give'))
   app.get('/give/:fund', async (req, res, next) => {
-    const fund = (await content.get()).fund(req.params.fund)
-    if (!fund) return next()
-    toJustGiving(req, res, `give:${fund.slug}`)
+    // With nothing to look a fund up in, they are sent on all the same.
+    const site = await content.get().catch(() => null)
+    const fund = site?.fund(req.params.fund)
+    if (site && !fund) return next()
+    toJustGiving(req, res, fund && `give:${fund.slug}`)
   })
 
   // A page may have a form on it, which is sent to the page's own address.

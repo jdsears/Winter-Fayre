@@ -10,7 +10,7 @@ Every picture, film, 3D model and font in `psa/`, where it came from and why it 
 | `assets/brand/logo-960.webp` | The PSA's full logo, 960 wide, and what the shield on the balls is cut from | As above | As above | 23 December 2026 |
 | `assets/brand/icon.png` | The shield, for a browser's tab | As above | As above | 23 December 2026 |
 | `assets/brand/touch-icon.png` | The shield, for a phone's home screen | As above | As above | 23 December 2026 |
-| `assets/brand/share.jpg` | The full logo on its own purple, shown when a link to the site is shared | As above | As above | 23 December 2026 |
+| `assets/cards/about.jpg`, `assets/cards/alumni.jpg`, `assets/cards/awards.jpg`, `assets/cards/business.jpg`, `assets/cards/double.jpg`, `assets/cards/events.jpg`, `assets/cards/home.jpg`, `assets/cards/member.jpg`, `assets/cards/monthly.jpg`, `assets/cards/news.jpg`, `assets/cards/pavilion.jpg`, `assets/cards/projects.jpg`, `assets/cards/story.jpg`, `assets/cards/support.jpg` | The cards that links to the site bring with them where they are shared: a page's name over one of the site's own pictures, with the PSA's shield as supplied | Drawn by `tools/cards.mjs` from the pictures and fonts in this list | The site's own | 24 December 2026 |
 | `client/fonts/barlow-400.woff2` | Barlow, regular | The Barlow Project, from the package `@fontsource/barlow` 5.3.1 | SIL Open Font License 1.1, in `client/fonts/OFL-barlow.txt` | 23 December 2026 |
 | `client/fonts/barlow-500.woff2` | Barlow, medium | As above | As above | 23 December 2026 |
 | `client/fonts/barlow-600.woff2` | Barlow, semi bold | As above | As above | 23 December 2026 |

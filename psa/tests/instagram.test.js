@@ -5,7 +5,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import sharp from 'sharp'
-import { createInstagram, isFeed, mayName, readFeed, wordsOf } from '../server/instagram.js'
+import { createInstagram, isFeed, readFeed, wordsOf } from '../server/instagram.js'
+import { mayName } from '../server/naming.js'
 import { INSTAGRAM } from '../server/site.js'
 import { FEED, SIX, aPost, standInBehold } from './support/behold.js'
 import { HIDDEN, aPhoto } from './support/photos.js'
@@ -163,8 +164,11 @@ test('a post is said to be what its caption says, but for anybody\'s whole name'
   assert.equal(said('Ottoline Penhaligon in the mist'), 'A post from 12 December 2026')
   assert.equal(wordsOf({ said: ['New tables'], film: true, day: null }), 'A film: New tables')
   assert.equal(wordsOf({ said: [''], film: true, day: null }), 'A film from the PE Department')
-  for (const name of ['Player of the match: Ottoline Penhaligon!', 'Well done Peregrine Quill-Penhaligon', 'Congratulations to Zo\u00eb O\u2019Quince.', '(Ada Quince)', 'Mr Quince and the U12s']) assert.ok(mayName(name), name)
-  for (const none of ['Wymondham College won', 'U14 Netball v Norwich School', 'Well done Ada Q and Bertie Z.', 'Saturday\u2019s Fixtures. Good luck everyone', '1st XI Cricket', 'Congratulations Ottoline, Peregrine and Leocadia', 'WHAT A RESULT']) assert.ok(!mayName(none), none)
+  for (const name of ['Player of the match: Ottoline Penhaligon!', 'Well done Peregrine Quill-Penhaligon', 'Congratulations to Zo\u00eb O\u2019Quince.', '(Ada Quince)', 'Mr Quince and the U12s',
+    'Tries from O Penhaligon and B Quill', 'O. Penhaligon scored twice', 'O.Penhaligon scored twice', 'Penhaligon, Ottoline', 'Ottoline-Penhaligon', 'Scorers:Penhaligon,Quill', 'Ottoline \u2013 Penhaligon', 'Ada J Penhaligon and Bertie Z', 'Ottoline Day scored', 'Ada Norfolk won', 'April Quince wins',
+    'Well done to ottoline penhaligon on her call up', 'goals by o penhaligon tonight', 'Congratulations Ottoline, Peregrine and Leocadia']) assert.ok(mayName(name), name)
+  for (const none of ['Wymondham College won', 'U14 Netball v Norwich School', 'Well done Ada Q and Bertie Z.', 'Saturday\u2019s Fixtures. Good luck everyone', '1st XI Cricket', 'Congratulations to Ottoline and Peregrine', 'WHAT A RESULT', 'Well done Ada Q, Bertie Z and Dorian V',
+    'Well done to both teams', 'Huge thanks to all the parents', 'Off to Norwich for the county finals', 'From start to finish, what a match', 'Sports Day is here', 'Our Year 7s on the AstroTurf']) assert.ok(!mayName(none), none)
 })
 
 test('the pages have them where they have a list of them, and read as well without', async () => {

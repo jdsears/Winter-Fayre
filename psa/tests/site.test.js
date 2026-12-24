@@ -9,6 +9,7 @@ import zlib from 'node:zlib'
 import { request } from 'node:http'
 import { PAGES, pageByKey } from '../server/pages.js'
 import { RENDER } from '../server/render/index.js'
+import { cardFor } from '../server/render/cards.js'
 import { JUSTGIVING } from '../server/site.js'
 import { KEPT_FOR_MS } from '../server/content.js'
 import { TEXTS } from '../server/texts.js'
@@ -233,6 +234,10 @@ test('a gift goes to the PSA\'s page on JustGiving, counted, with nothing said o
   for (const to of ['/give/football-goals', '/give/evil', '/give/https:%2F%2Felsewhere.example', '/give/%3Cscript%3E']) assert.equal((await at.get(to)).status, 404, to)
   // A machine is sent on like anyone else, and not counted.
   assert.equal((await at.get('/give', { headers: { 'user-agent': 'WhatsApp/2.0' } })).status, 302)
+  // So is a browser that fetches what might be asked for next, or asks
+  // only whether there is anything there.
+  for (const headers of [{ 'sec-purpose': 'prefetch' }, { 'sec-purpose': 'prefetch;prerender' }, { purpose: 'prefetch' }, { 'x-moz': 'prefetch' }]) assert.equal((await at.get('/give', { headers })).status, 302)
+  assert.equal((await at.get('/give', { method: 'HEAD' })).status, 302)
   await new Promise(r => setTimeout(r, 60))
   assert.equal(await total('give'), 1)
   assert.equal((await at.db.one('select count(*) as n from counts')).n, 2)
@@ -453,6 +458,21 @@ test('what John decided about the cricket covers', async () => {
   assert.match(words, /Indicative total about £4,750/)
 })
 
+test('nobody who holds a button down can make the count of gifts mean nothing', async (t) => {
+  let clock = Date.parse('2027-02-01T10:00:00Z')
+  const at = await startSite({ t, now: () => clock })
+  const total = async () => (await at.db.one("select total from counts where name = 'give'"))?.total ?? 0
+  const press = async (times) => { for (let i = 0; i < times; i += 50) for (const res of await Promise.all(Array.from({ length: 50 }, () => at.get('/give')))) assert.equal(res.headers.get('location'), JUSTGIVING) }
+  await press(500)
+  for (let i = 0; i < 50 && await total() < 200; i++) await new Promise(r => setTimeout(r, 20))
+  await new Promise(r => setTimeout(r, 60))
+  assert.equal(await total(), 200)
+  clock += 60 * 1000
+  await press(50)
+  for (let i = 0; i < 50 && await total() < 250; i++) await new Promise(r => setTimeout(r, 20))
+  assert.equal(await total(), 250)
+})
+
 test('if the database goes away the last copy is shown, and giving still works', async (t) => {
   const at = await corner(t)
   let clock = 0
@@ -487,7 +507,8 @@ test('a new copy with no database says so, and never replaces one that works', a
   const page = await res.text()
   assert.match(wordsOf(page), /Back in a moment/)
   assert.ok(linksIn(page).includes('/give'))
-  assert.equal((await s.get('/give')).status, 302)
+  // Nor is there anywhere to look a fund up, and a gift matters more.
+  for (const to of ['/give', '/give/cricket-covers', '/give/anything']) assert.equal((await s.get(to)).headers.get('location'), JUSTGIVING, to)
 })
 
 test('a new copy whose database has not been brought up to date never takes over', async (t) => {
@@ -568,12 +589,20 @@ test('only the files the site made are served, and a browser may keep them', asy
   for (const to of ['/assets/site-abc123.js.br', '/assets/manifest.json', '/assets/..%2F..%2Fpackage.json', '/assets/%2Fetc%2Fpasswd', '/brand/shield.webp', '/brand/..%2F..%2F.env.example', '/.vite/manifest.json']) assert.equal((await site.get(to)).status, 404, to)
 })
 
-test('a link that is shared has a picture and words of its own', async () => {
-  for (const p of [...OPEN, { path: STORY_PATH }]) {
+test('a link that is shared has words of its own, and the card for its page', async () => {
+  for (const p of [...OPEN, { key: 'news', path: STORY_PATH }]) {
     const page = await full.page(p.path)
-    const picture = /property="og:image" content="https:\/\/example\.org(\/brand\/share\.[0-9a-f]{10}\.jpg)"/.exec(page)
-    assert.ok(picture, p.path)
-    assert.equal((await site.get(picture[1])).headers.get('content-type'), 'image/jpeg')
+    const [, card, key] = /property="og:image" content="https:\/\/example\.org(\/cards\/([a-z]+)\.[0-9a-f]{10}\.jpg)"/.exec(page) || []
+    assert.equal(key, cardFor(p.key), p.path)
+    const res = await site.get(card)
+    assert.equal(res.status, 200, p.path)
+    assert.equal(res.headers.get('content-type'), 'image/jpeg')
+    assert.equal(res.headers.get('cache-control'), 'public, max-age=31536000, immutable')
+    // It is shown inside other sites. The rest of what is kept here is not.
+    assert.equal(res.headers.get('cross-origin-resource-policy'), 'cross-origin')
     assert.ok(page.includes(`<meta property="og:url" content="https://example.org${p.path}">`))
   }
+  for (const to of ['/cards/home.jpg', '/cards/draw.jpg', '/cards/..%2F..%2Fpackage.json']) assert.equal((await site.get(to)).status, 404, to)
+  const [shield] = /\/brand\/shield\.[0-9a-f]{10}\.webp/.exec(await site.page('/'))
+  assert.equal((await site.get(shield)).headers.get('cross-origin-resource-policy'), 'same-origin')
 })

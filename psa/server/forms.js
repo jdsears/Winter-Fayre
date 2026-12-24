@@ -17,6 +17,7 @@
 //   too many from one connection, or too many altogether.
 
 import crypto from 'node:crypto'
+import { A_DAY } from './mail.js'
 import { connectionOf, createLimit, fromHere } from './security.js'
 
 const MINUTE = 60 * 1000
@@ -185,16 +186,17 @@ export function emailOf(form, values, address) {
 // to       where the forms go, as a list of addresses
 // secret   what the stamps are made with
 // behind   whether Railway's word for a visitor's address is to be believed
-export function createForms({ mail, to, secret, origin, behind = false, now = () => Date.now() }) {
+export function createForms({ mail, to, secret, origin, behind = false, now = () => Date.now(), log = console }) {
   if (!mail || !to?.length) return null
   // With no secret set, one that lasts until the site next starts.
   const key = secret || crypto.randomBytes(32)
   const sign = (...parts) => crypto.createHmac('sha256', key).update(JSON.stringify(parts)).digest('base64url')
   // Many people may share one connection: everyone at an event on the
-  // College's wifi, for one. A slip in a form is never counted.
+  // College's wifi, for one. A slip in a form is never counted. All of
+  // them together may use only their share of a day's emails (mail.js).
   const each = createLimit({ tries: 20, within: 10 * MINUTE, now })
-  const eachDay = createLimit({ tries: 60, within: DAY, now })
-  const all = createLimit({ tries: 100, within: 60 * MINUTE, now })
+  const eachDay = createLimit({ tries: 40, within: DAY, now })
+  const all = createLimit({ tries: A_DAY.forms, within: DAY, now, full: () => log.warn?.(`The forms have sent ${A_DAY.forms} messages in a day, which is all they may. Visitors are asked to try again later.`) })
 
   const stamp = (page, at = now(), salt = crypto.randomBytes(9).toString('base64url')) => [at.toString(36), salt, sign('stamp', page, at, salt)].join('.')
   // How long ago a stamp was made for this form, or null if it was not.

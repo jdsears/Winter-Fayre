@@ -103,6 +103,12 @@ test('tries run out for one connection, and not for its neighbour, and come back
   assert.equal((await send(PASSWORD, { headers: from(7) })).status, 303)
   clock += 10 * 60 * 1000
   assert.equal((await send(PASSWORD, { headers: from(6) })).status, 303)
+  // One home has more addresses of the newer kind than could be tried, and
+  // is one connection by all of them.
+  const home = (n, i) => ({ 'x-real-ip': `2001:db8:0:${n}::${i}`, 'sec-fetch-site': 'same-origin' })
+  for (let i = 1; i < 11; i++) assert.equal((await send('wrong', { headers: home(1, i) })).status, 403)
+  assert.equal((await send(PASSWORD, { headers: home(1, 99) })).status, 429)
+  assert.equal((await send(PASSWORD, { headers: home(2, 1) })).status, 303)
 })
 
 test('after the password a visitor goes to a page of this site and nowhere else', () => {

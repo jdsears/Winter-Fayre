@@ -88,9 +88,12 @@ export function awardRoutes(router, desk) {
     await desk.show(req, res, renderFound(desk.view(req), { ...found, text, weighed: await weigh(db, found.winners) }))
   })
   router.post('/awards/import/add', desk.button(async (req, res) => {
-    const { winners: list, wrong } = readWinners(req.body.text)
-    if (wrong.length) return desk.show(req, res, renderImport(desk.view(req), { wrong }), 422)
-    await desk.change(q => putIn(q, list, { who: req.who, did: n => `loaded ${winners(n)} from a file into Award winners` }))
+    const text = String(req.body.text || '')
+    const found = readWinners(text)
+    if (found.wrong.length) return desk.show(req, res, renderImport(desk.view(req), { wrong: found.wrong }), 422)
+    const weighed = await weigh(db, found.winners)
+    if (weighed.whole.length && !req.body.sure) return desk.show(req, res, renderFound(desk.view(req), { ...found, text, weighed, said: 'Nothing has been added yet. If what is marked below is right as it is, please tick the box to say so.' }), 422)
+    await desk.change(q => putIn(q, found.winners, { who: req.who, did: n => `loaded ${winners(n)} from a file into Award winners` }))
     desk.go(res, '/admin/awards?done=loaded#said')
   }))
 }
