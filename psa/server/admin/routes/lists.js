@@ -12,6 +12,8 @@ import { all, one, calls, fieldsOf, move, remove, save, supposing, CHANGED, GONE
 import { readAll, showAll } from '../fields.js'
 import { idOf } from '../index.js'
 import { asItWouldBe } from '../looking.js'
+import { onePhoto } from '../photographs.js'
+import { html } from '../../html.js'
 import { renderList, renderOrder, renderEntry, renderDelete } from '../../render/admin/lists.js'
 import { carried } from '../../render/admin/boxes.js'
 
@@ -23,6 +25,8 @@ const DONE = {
   added: state => (state ? `Added. It is not on the site: ${state}.` : 'Added. It is on the site now.'),
   saved: state => (state ? `Saved. It is not on the site: ${state}.` : 'Saved. It is on the site now.'),
   deleted: () => 'Deleted. It is gone from the site and from here.',
+  photo: state => (state ? `Its photograph is with it now. It is not on the site: ${state}.` : 'Its photograph is on the site now.'),
+  photoOff: () => 'Its photograph has been taken off.',
   loaded: state => (state ? `The winners from the file are here. They are not on the site: ${state}.` : 'The winners from the file are on the site now.'),
 }
 
@@ -36,6 +40,7 @@ export async function partsOf(db, list, rows) {
 
 export function listRoutes(router, desk) {
   const { db, now } = desk
+  const photoOf = row => (row?.photoId ? onePhoto(db, row.photoId) : null)
 
   // The list in the address, if there is one. Whether it is for owners has
   // been seen to already (../index.js).
@@ -54,7 +59,9 @@ export function listRoutes(router, desk) {
     const { isOpen } = await desk.content.get()
     const why = r => whyNot(list, r, { now: now(), isOpen })
     const closed = hiddenWith(list, { isOpen })
-    const said = Object.hasOwn(DONE, req.query.done || '') ? DONE[req.query.done]((row && lower(why(row))) || (closed && `the page ${closed.label} is hidden`)) : null
+    const told = Object.hasOwn(DONE, req.query.done || '') ? DONE[req.query.done]((row && lower(why(row))) || (closed && `the page ${closed.label} is hidden`)) : null
+    // Something new can have a photograph once it is there to be beside.
+    const said = req.query.done === 'added' && row && list.photo && desk.media.on ? html`${told} <a href="/admin/${key}/${row.id}/photo">Add a photograph to it</a>` : told
     await desk.show(req, res, renderList(desk.view(req), { key, list, parts: await partsOf(db, list, rows), why, closed, said, entry: row ? entry : null }))
   })
 
@@ -80,7 +87,7 @@ export function listRoutes(router, desk) {
     const row = id && await one(db, list, id)
     if (id && !row) return desk.gone(req, res, [`/admin/${key}`, list.name])
     const fields = await fieldsOf(db, list)
-    await desk.show(req, res, renderEntry(desk.view(req), { key, list, id, name: row && list.title(row), at: placeOf(list, row), fields, form: { typed: showAll(fields, row), errors: {}, seen: row?.seen || '' } }))
+    await desk.show(req, res, renderEntry(desk.view(req), { key, list, id, name: row && list.title(row), photo: await photoOf(row), at: placeOf(list, row), fields, form: { typed: showAll(fields, row), errors: {}, seen: row?.seen || '' } }))
   })
 
   // What is sent from it, to be saved or to be looked at first.
@@ -94,7 +101,8 @@ export function listRoutes(router, desk) {
     const fields = await fieldsOf(db, list)
     const { typed, values, errors } = readAll(fields, req.body)
     const form = { typed, errors, cautions: {}, seen: String(req.body.seen || '') }
-    const again = (said = null, status = 422) => desk.show(req, res, renderEntry(desk.view(req), { key, list, id, name: before && list.title(before), at: placeOf(list, before), fields, form, said }), status)
+    const photo = await photoOf(before)
+    const again = (said = null, status = 422) => desk.show(req, res, renderEntry(desk.view(req), { key, list, id, name: before && list.title(before), photo, at: placeOf(list, before), fields, form, said }), status)
     if (!desk.ours(req)) return again(STALE, 403)
     if (req.body.do === 'edit') return again(null, 200)
     if (!Object.keys(errors).length && list.check) Object.assign(errors, list.check(values))

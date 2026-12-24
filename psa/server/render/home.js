@@ -7,7 +7,7 @@ import { SITE } from '../site.js'
 import { document, giveLink } from './layout.js'
 import { duskTop, giveToFund, instagramBand, largeSum, inCase, SLAB } from './parts.js'
 import { sportsRow } from './art.js'
-import { picture, picturesOf, standsAt } from './pictures.js'
+import { film, picture, picturesOf, standsAt } from './pictures.js'
 import { pounds, roughly, priceOf, totalOf, inWords } from '../figures.js'
 import { worth } from '../../shared/giving.js'
 
@@ -96,9 +96,10 @@ function raising(view) {
 
 function story(view) {
   const { content } = view
+  const photo = content.photoAt('home-sport')
   return html`<section class="band band-cream" aria-labelledby="not-an-extra">
   <div class="wrap story-band">
-    ${picture(view, 'sports', { cls: 'story-picture', sizes: '(min-width: 1000px) 620px, 100vw' })}
+    ${photo?.film ? film(photo, { cls: 'story-picture' }) : picture(view, photo || 'sports', { cls: 'story-picture', sizes: '(min-width: 1000px) 620px, 100vw' })}
     <div class="column">
       <p class="eyebrow">Our sporting story</p>
       <h2 class="rise" id="not-an-extra">Sport is not an extra here</h2>

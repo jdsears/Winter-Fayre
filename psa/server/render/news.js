@@ -7,7 +7,7 @@ import { dayOf, fullDay } from '../days.js'
 import { pounds, totalOf } from '../figures.js'
 import { document, eyebrow, giveLink, titled } from './layout.js'
 import { pageTop, instagramBand, slab, caseOf } from './parts.js'
-import { pictureFor } from './pictures.js'
+import { picture, pictureFor } from './pictures.js'
 
 function figures({ content }) {
   const total = totalOf(content.funded)
@@ -90,7 +90,7 @@ export function renderNewsStory(view, story) {
     view,
     title: titled(story.title),
     description: story.summary,
-    body: html`<section class="band band-purple">
+    body: html`<section class="band band-purple${story.photo && ' band-over'}">
   <div class="wrap page-top">
     <div class="page-words">
       ${eyebrow(story.label || 'News and thank you')}
@@ -101,6 +101,7 @@ export function renderNewsStory(view, story) {
 </section>
 <section class="band band-white" aria-label="The story">
   <div class="wrap">
+    ${picture(view, story.photo, { cls: 'story-photo', sizes: '(min-width: 1000px) 960px, 100vw', now: true })}
     <div class="prose">
       ${story.summary && html`<p class="prose-first">${story.summary}</p>`}
       ${prose(story.body)}

@@ -15,6 +15,7 @@ const MORE = [
   { to: '/admin/people', name: 'People', words: 'Who may sign in' },
   { to: '/admin/log', name: 'The log', words: 'Who changed what, for the last twelve months' },
 ]
+const PHOTOS = { to: '/admin/photos', name: 'Photographs', words: 'Adding one, and where each of them is' }
 const listsFor = (owners) => [...LISTS].filter(([, list]) => Boolean(list.owners) === owners).map(([key, list]) => ({ to: `/admin/${key}`, name: list.name, words: list.what }))
 
 const changesIn = (view, changes) => html`<ul class="log">${changes.map(c => html`
@@ -41,7 +42,7 @@ export function renderDesk(view, { missing, changes, owner }) {
 </section>`}
 <section class="desk-part-of" aria-labelledby="look-after">
   <h2 class="desk-under" id="look-after">${owner ? 'News, people and awards' : 'What you can change'}</h2>
-  ${ways(listsFor(false).map(way))}
+  ${ways([...listsFor(false), PHOTOS].map(way))}
 </section>
 ${owner && html`<section class="desk-part-of" aria-labelledby="owners">
   <h2 class="desk-under" id="owners">For owners</h2>

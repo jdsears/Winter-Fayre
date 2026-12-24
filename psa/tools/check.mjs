@@ -6,7 +6,8 @@
 // becomes when it is made twice as large.) They have something in every
 // list, all of it invented (tests/support/invented.js), so that every
 // part of them is seen; and those that differ are looked at again as
-// they are when the site is first set up. On each:
+// they are when the site is first set up, and with a photograph wherever
+// one can go. On each:
 //
 //   nothing is wider than the screen, cut off, or on top of something else;
 //   everything tapped is at least 44 by 44 pixels and 8 from the next
@@ -24,20 +25,20 @@
 // typed in them, and the slabs; the same words with no script;
 // nothing moving where movement is not wanted, and everything on show once
 // it has moved; one page fading into the next; nothing jumping as the page
-// loads; how much a phone has to fetch; the admin, screen by screen and
-// then as a volunteer would use it, from the link in the email to signing
-// out, with a script and without; and the two pictures in 3D, the walk
-// round the fields and the pavilion's terrace, with the page as it was if
-// one stops working.
+// loads; how much a phone has to fetch; the film, which plays only where
+// it is welcome; the admin, screen by screen and then as a volunteer would
+// use it, from the link in the email to signing out, with a script and
+// without; and the two pictures in 3D, the walk round the fields and the
+// pavilion's terrace, with the page as it was if one stops working.
 //
 // It starts the site itself, on a corner of the database in
 // TEST_DATABASE_URL, and takes the corner away afterwards. Run it after
 // a build (npm run check does both). Pictures go to CHECK_SCREENSHOTS
 // (./screenshots, which git ignores). CHECK_ONLY names a few parts to run
-// while something is being put right (pages, first, menu, forms, used,
-// script, moving, loading, fading, desk, admin, walk, terrace, lock): a
-// push needs them all. It uses the Playwright installed on the machine,
-// which is not one of the site's dependencies.
+// while something is being put right (pages, first, photos, film, menu,
+// forms, used, script, moving, loading, fading, desk, admin, walk,
+// terrace, lock): a push needs them all. It uses the Playwright installed
+// on the machine, which is not one of the site's dependencies.
 
 import { createRequire } from 'node:module'
 import { once } from 'node:events'
@@ -53,7 +54,9 @@ import { FORMS } from '../server/forms.js'
 import { PAGES } from '../server/pages.js'
 import { RENDER } from '../server/render/index.js'
 import { layOut, viewOf } from '../client/terrace/plan.js'
+import { standInBucket } from '../tests/support/bucket.js'
 import { fillWithInvented, INVENTED, STORY } from '../tests/support/invented.js'
+import { aPhoto, fillWithPhotographs } from '../tests/support/photos.js'
 import { seen } from '../tests/support/seen.js'
 
 const { chromium } = createRequire(import.meta.url)('playwright')
@@ -84,9 +87,10 @@ const WILL_NOT_GO = 'This one will not go.'
 const emails = []
 const mail = { async send(email) { const goes = !email.text.includes(WILL_NOT_GO); if (goes) emails.push(email); return goes } }
 
-// The site four times: with something in every list, as it is first set
-// up with no email yet, locked as it is before launch, and once more with
-// something in every list and people to look after it.
+// The site five times: with something in every list, as it is first set
+// up with no email yet, locked as it is before launch, with photographs as
+// well, and with all of that and people to look after it. Photographs are
+// kept in a stand-in for the storage, which is in memory.
 const whole = createDb({ url: DATABASE, max: 1 })
 const corners = []
 async function corner(name, fill = async () => {}) {
@@ -105,7 +109,10 @@ async function fillTheDesk(db) {
   for (const p of [OWNER, EDITOR]) await db.rows('insert into admins (name, email, role) values ($1, $2, $3)', [p.name, p.email, p.role])
   for (const did of ['brought the totals for Cricket covers and Colours Legacy Fund up to date', 'invited someone to look after the site', 'changed a winner in Award winners: the winner']) await db.rows('insert into audit_log (who, did, owners) values ($1, $2, true)', [EDITOR.name, did])
 }
-const [full, fresh, desk] = [await corner('full', fillWithInvented), await corner('fresh'), await corner('desk', fillTheDesk)]
+const { bucket, held } = standInBucket()
+const album = {}
+const withPhotographs = (name, fill) => async (db) => { await fill(db); album[name] = await fillWithPhotographs({ db, bucket }) }
+const [full, fresh, pictured, desk] = [await corner('full', fillWithInvented), await corner('fresh'), await corner('pictured', withPhotographs('pictured', fillWithInvented)), await corner('desk', withPhotographs('desk', fillTheDesk))]
 const logged = []
 const log = { log() {}, warn: (...w) => logged.push(w.join(' ')), error: (...w) => logged.push(w.join(' ')) }
 const servers = []
@@ -118,11 +125,13 @@ async function start(options) {
 const open = await start({ db: full, mail, formsTo: ['psa@example.org'] })
 const asSetUp = await start({ db: fresh })
 const locked = await start({ db: fresh, previewPassword: PASSWORD })
-const looked = await start({ db: desk, mail, formsTo: ['psa@example.org'] })
+const shown = await start({ db: pictured, mail, formsTo: ['psa@example.org'], bucket })
+const looked = await start({ db: desk, mail, formsTo: ['psa@example.org'], bucket })
 const listed = PAGES.filter(p => RENDER.has(p.key) && p.starts).map(p => ({ name: p.key, path: p.path }))
 const pages = [...listed.map(p => ({ ...p, base: open })), { name: 'news-story', path: `/news/${STORY.slug}`, base: open }]
 const everywhere = [...pages, { name: 'not-found', path: '/nothing-here', base: open, status: 404 }, { name: 'lock', path: '/', base: locked, status: 403 }]
 const atFirst = ['story', 'awards', 'projects', 'news', 'alumni', 'about', 'events', 'business', 'pavilion'].map(key => ({ ...listed.find(p => p.name === key), name: `${key}-at-first`, base: asSetUp }))
+const withPhotos = ['home', 'story', 'support', 'projects', 'events', 'alumni', 'news', 'news-story', 'about'].map(key => ({ ...pages.find(p => p.name === key), name: `${key}-photos`, base: shown }))
 
 // Told to draw 3D by itself, slowly, where the machine has nothing to do it
 // with. A browser of someone's own would say that it would be slow, and
@@ -147,7 +156,7 @@ async function visit(where, { base, path: to, status = 200 }, options, work, ans
   // Taking a picture of a whole page makes the window tiny for an instant,
   // and the browser may ask for a phone's picture and then think better of
   // it. One that is wanted and does not come is found in look().
-  page.on('requestfailed', r => { if (r.failure()?.errorText !== 'net::ERR_ABORTED' || !new URL(r.url()).pathname.startsWith('/pictures/')) problem(where, `did not load: ${r.url()}`) })
+  page.on('requestfailed', r => { if (r.failure()?.errorText !== 'net::ERR_ABORTED' || !/^\/(pictures|media)\//.test(new URL(r.url()).pathname)) problem(where, `did not load: ${r.url()}`) })
   page.on('request', r => { if (!r.url().startsWith(base) && !r.url().startsWith('data:')) problem(where, `asked another site: ${r.url()}`) })
   try {
     const res = await page.goto(base + to, { waitUntil: 'load' })
@@ -600,7 +609,11 @@ async function loading(at) {
   await wire.send('Network.enable')
   let [bytes, pictures] = [0, 0]
   const isPicture = new Set()
-  wire.on('Network.requestWillBeSent', e => { if (new URL(e.request.url).pathname.startsWith('/pictures/')) isPicture.add(e.requestId) })
+  wire.on('Network.requestWillBeSent', (e) => {
+    const file = new URL(e.request.url).pathname
+    if (/^\/(pictures|media)\//.test(file)) isPicture.add(e.requestId)
+    if (/-1600\.webp$|\.mp4$/.test(file)) problem(where, `is sent ${file}`)
+  })
   wire.on('Network.loadingFinished', e => { if (isPicture.has(e.requestId)) pictures += e.encodedDataLength; else bytes += e.encodedDataLength })
   // A slow phone signal, so that fonts and pictures arrive after the words.
   await wire.send('Network.emulateNetworkConditions', { offline: false, latency: 150, downloadThroughput: 200 * 1024, uploadThroughput: 90 * 1024 })
@@ -613,6 +626,92 @@ async function loading(at) {
   if (pictures > MOST_PICTURES) problem(where, `${Math.round(pictures / 1024)} KB of pictures before anyone has scrolled, over ${MOST_PICTURES / 1024}`)
   console.log(`  ${at.name}: ${Math.round(bytes / 1024)} KB on a phone and ${Math.round(pictures / 1024)} KB of pictures, layout movement ${jumped.toFixed(3)}`)
   await context.close()
+}
+
+// A film that this browser made for itself, since what a browser will play
+// is not something the site can be asked to make (tests/support/photos.js
+// has one that none will).
+async function aFilmToPlay() {
+  const made = await measurer.evaluate(async () => {
+    const canvas = Object.assign(document.createElement('canvas'), { width: 320, height: 240 })
+    const draw = canvas.getContext('2d')
+    const parts = []
+    const recorder = new MediaRecorder(canvas.captureStream(12), { mimeType: 'video/mp4;codecs=vp9' })
+    recorder.ondataavailable = e => parts.push(e.data)
+    const done = new Promise(resolve => { recorder.onstop = resolve })
+    recorder.start()
+    for (let i = 0; i < 24; i++) {
+      draw.fillStyle = '#4d2341'
+      draw.fillRect(0, 0, 320, 240)
+      draw.fillStyle = '#ffe9b0'
+      draw.fillRect(i * 12, 100, 40, 40)
+      await new Promise(resolve => { setTimeout(resolve, 80) })
+    }
+    recorder.stop()
+    await done
+    return [...new Uint8Array(await new Blob(parts).arrayBuffer())]
+  })
+  return Buffer.from(made)
+}
+
+// The film on the home page: it plays by itself where movement is welcome,
+// for as long as it is on the screen, and waits to be asked where it is
+// not. Until then nothing of it is fetched.
+async function film({ width, calm = false, script = true, plays = true }) {
+  const where = `the film at ${width}${calm ? ', where movement is not wanted' : ''}${script ? '' : ', with no script'}${plays ? '' : ', where it will not play'}`
+  const at = withPhotos[0]
+  await visit(where, at, { viewport: { width, height: WIDTHS[width] }, reducedMotion: calm ? 'reduce' : 'no-preference', javaScriptEnabled: script }, async (page) => {
+    if (!plays) await page.route('**/media/*.mp4', r => r.fulfill({ status: 200, contentType: 'video/mp4', body: 'Not a film.' }))
+    let asked = 0
+    page.on('request', r => { if (r.url().endsWith('.mp4')) asked += 1 })
+    const video = page.locator('main video')
+    const now = () => video.evaluate(v => ({ paused: v.paused, muted: v.muted, at: v.currentTime, controls: v.controls }))
+    const button = page.locator('[data-film-button]')
+    const words = async (wanted) => { if (!await page.waitForFunction(w => document.querySelector('[data-film-button]').innerText === w, wanted, { timeout: 2000 }).catch(() => null)) problem(where, `its button says "${await button.innerText()}", not "${wanted}"`) }
+    const goTo = q => page.evaluate(to => document.querySelector(to).scrollIntoView({ block: 'center', behavior: 'instant' }), q)
+    if (asked) problem(where, 'is fetched before anyone has come to it')
+    await goTo('main video')
+    await page.waitForTimeout(1500)
+    if (!script) {
+      if (!(await now()).controls || await button.isVisible()) problem(where, "has not the browser's own controls")
+      return
+    }
+    if (!plays) {
+      if (await button.isVisible() || !(await now()).paused) problem(where, 'has a button that does nothing')
+      // What is there is the photograph, which is of several colours.
+      if ((await video.screenshot({ path: path.join(SHOTS, 'film-not-played.png') })).length < 4000) problem(where, 'shows nothing')
+      return
+    }
+    let is = await now()
+    if (is.controls || !is.muted) problem(where, 'has controls of its own, or a sound')
+    if (calm) {
+      if (asked || !is.paused) problem(where, 'plays before it is asked')
+      await words('Play the film')
+      await button.click()
+      await page.waitForTimeout(800)
+      is = await now()
+    }
+    if (is.paused || !(is.at > 0)) problem(where, 'does not play')
+    await words('Stop the film')
+    for (const f of (await page.evaluate(look, 'main')).found) problem(where, f)
+    await page.screenshot({ path: path.join(SHOTS, `film-${width}${calm ? '-calm' : ''}.png`) })
+    // Off the screen it stops, and back on it goes on.
+    await goTo('footer')
+    await page.waitForTimeout(400)
+    if (!(await now()).paused) problem(where, 'plays on when no one can see it')
+    await goTo('main video')
+    await page.waitForTimeout(400)
+    if ((await now()).paused) problem(where, 'does not go on when it is seen again')
+    // Stopped by hand, it stays so.
+    await button.focus()
+    await page.keyboard.press('Enter')
+    await words('Play the film')
+    await goTo('footer')
+    await page.waitForTimeout(300)
+    await goTo('main video')
+    await page.waitForTimeout(400)
+    if (!(await now()).paused) problem(where, 'plays again after it was stopped')
+  })
 }
 
 // One page fades into the next where movement is welcome, and not where it
@@ -856,6 +955,9 @@ async function deskScreens() {
     { name: 'year', path: '/admin/awards/year/2026' }, { name: 'file', path: '/admin/awards/import' },
     { name: 'totals', path: '/admin/totals' }, { name: 'words', path: '/admin/words' }, { name: 'passage', path: '/admin/words/welcome.words' }, { name: 'pages', path: '/admin/pages' },
     { name: 'slabs', path: '/admin/slabs' }, { name: 'slab', path: '/admin/slabs/2/4' },
+    { name: 'photos', path: '/admin/photos' }, { name: 'photos-put', path: '/admin/photos?done=photo&entry=home-sport' }, { name: 'photos-new', path: '/admin/photos/new' },
+    { name: 'photo', path: `/admin/photos/${album.desk.match}` }, { name: 'photo-editor', path: `/admin/photos/${album.desk.board}`, who: EDITOR }, { name: 'photo-film', path: `/admin/photos/${album.desk.match}/film` }, { name: 'photo-delete', path: `/admin/photos/${album.desk.match}/delete` },
+    { name: 'place', path: '/admin/places/home-sport' }, { name: 'place-put', path: `/admin/places/story-welcome?photo=${album.desk.match}` }, { name: 'news-photo', path: `/admin/news/${entries.news}/photo` }, { name: 'news-photo-put', path: `/admin/news/${entries.news}/photo?photo=${album.desk.coat}` },
     { name: 'people', path: '/admin/people' }, { name: 'people-new', path: '/admin/people/new' }, { name: 'person', path: `/admin/people/${await one('admins', "role = 'editor'")}` }, { name: 'person-remove', path: `/admin/people/${await one('admins', "role = 'editor'")}/remove` },
     { name: 'log', path: '/admin/log' }, { name: 'nothing', path: '/admin/nothing-here', status: 404 }, { name: 'owners-only', path: '/admin/slabs', who: EDITOR, status: 403 },
   ]
@@ -867,7 +969,8 @@ async function deskUsed({ width, script = true }) {
   const where = `the admin at ${width}${script ? '' : ' with no script'}`
   const db = await corner(`used_${width}_${script}`, fillTheDesk)
   const letters = []
-  const base = await start({ db, mail: { async send(letter) { letters.push(letter); return true } }, formsTo: ['psa@example.org'] })
+  const store = standInBucket()
+  const base = await start({ db, mail: { async send(letter) { letters.push(letter); return true } }, formsTo: ['psa@example.org'], bucket: store.bucket })
   const height = WIDTHS[width]
   await visit(where, { base, path: '/admin' }, { viewport: { width, height }, hasTouch: width < 700, javaScriptEnabled: script }, async (page) => {
     const expect = async (what, ok) => { if (!await ok) problem(where, what) }
@@ -1006,6 +1109,39 @@ async function deskUsed({ width, script = true }) {
     await press('Save it')
     await told(/is gold now/)
 
+    // A photograph, from choosing it to its being on the page.
+    await page.goto(`${base}/admin/photos`, { waitUntil: 'load' })
+    await shot('no-photos')
+    await Promise.all([page.waitForNavigation({ waitUntil: 'load' }), page.locator('.entry-to', { hasText: 'Our Sporting Story, beside the Director' }).click()])
+    await page.getByLabel('The photograph').setInputFiles({ name: 'IMG_0001.jpeg', mimeType: 'image/jpeg', buffer: await aPhoto() })
+    await page.locator('[name=words]').fill('Someone by the touchline, in the rain.')
+    if (script) {
+      const canvas = page.locator('[data-chosen]')
+      await expect('does not show what was chosen', canvas.waitFor({ timeout: 4000 }).then(() => canvas.evaluate(c => c.width > 200 && c.getContext('2d').getImageData(c.width / 2, c.height * 0.9, 1, 1).data[1] > 60)).catch(() => false))
+      await shot('chosen')
+    }
+    await page.getByText(/photo consent covers everyone shown/).click()
+    await press('Add it')
+    await expect('does not ask which part is to stay in', says(/Its sides are cut off here/i))
+    await page.getByText('Left', { exact: true }).click()
+    await shot('put')
+    await press('See how it looks first')
+    if (!await page.locator('main .photo-left img[src^="/media/"]').isVisible()) problem(where, 'the look does not have the photograph')
+    if (await fetch(`${base}/our-sporting-story`).then(r => r.text()).then(t => t.includes('/media/'))) problem(where, 'a photograph only looked at is on the site')
+    await press('Save it')
+    await told(/It is on the site now/)
+    await page.goto(`${base}/our-sporting-story`, { waitUntil: 'load' })
+    const [file] = await page.locator('main img[src^="/media/"]').evaluateAll(all => all.map(i => i.getAttribute('src')))
+    if (!file || await fetch(base + file).then(r => r.status) !== 200) problem(where, 'a photograph on the site is not given to a visitor')
+
+    // Someone asks for it to be taken down. It is gone from the page, from
+    // its address and from the storage.
+    await page.goto(`${base}/admin/photos/1`, { waitUntil: 'load' })
+    await follow('Delete this photograph')
+    await press('Delete it')
+    await told(/Deleted\. It is gone from the site, and its files are gone too/)
+    if (store.held.size || await fetch(base + file).then(r => r.status) !== 404 || await fetch(`${base}/our-sporting-story`).then(r => r.text()).then(t => t.includes('/media/'))) problem(where, 'a photograph that was deleted is not gone')
+
     // A page is hidden, and says so to whoever is signed in and no one else.
     await page.goto(`${base}/admin/pages`, { waitUntil: 'load' })
     await Promise.all([page.waitForNavigation({ waitUntil: 'load' }), page.locator('.entry-switch', { hasText: 'News and thank you' }).getByRole('button').click()])
@@ -1055,6 +1191,8 @@ const parts = {
   forms: pages.filter(p => FORMS[p.name]).flatMap(p => [[320], [390], [1440], [360, false]].map(([width, script]) => () => formOn({ page: p, width, script }))),
   pages: everywhere.flatMap(p => Object.keys(WIDTHS).map(w => () => eachPage({ page: p, width: Number(w) }))),
   first: atFirst.flatMap(p => [360, 1440].map(width => () => eachPage({ page: p, width }))),
+  photos: withPhotos.flatMap(p => [320, 360, 375, 390, 768, 1024, 1440].map(width => () => eachPage({ page: p, width }))).concat([withPhotos[0], withPhotos.at(-2)].map(p => () => loading(p))),
+  film: [{ width: 390 }, { width: 1440 }, { width: 360, calm: true }, { width: 390, script: false }, { width: 390, plays: false }].map(how => () => film(how)),
   menu: [[320, 568], [360, 740], [390, 300], [768, 1024], [1440, 900]].map(([width, height]) => () => menu({ width, height })),
   used: [320, 390, 1440].flatMap(width => [() => monthly(width), () => double(width), () => slabs(width)]),
   script: everywhere.map(p => () => withoutScript(p)),
@@ -1079,6 +1217,8 @@ const parts = {
   ].map(way => () => no3d({ of: 'terrace', ...way }))),
   lock: [lock],
 }
+const playable = await aFilmToPlay()
+for (const [file, was] of held) if (file.endsWith('.mp4')) held.set(file, { ...was, bytes: playable })
 const only = (process.env.CHECK_ONLY || '').split(',').filter(Boolean)
 for (const part of only) if (!parts[part]) { console.error(`There is no part called ${part}.`); process.exit(1) }
 const jobs = Object.entries(parts).flatMap(([part, list]) => (!only.length || only.includes(part) ? list : []))

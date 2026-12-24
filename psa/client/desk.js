@@ -19,7 +19,8 @@ export function startEnter(form, { location, history }) {
 // form counts as changed only while it differs from how it arrived, or if
 // it came back with something to put right.
 export function startKeep(form, page) {
-  const now = () => new URLSearchParams([...new FormData(form)].map(([k, v]) => [k, String(v)])).toString()
+  // A file that has been chosen counts by its name.
+  const now = () => new URLSearchParams([...new FormData(form)].map(([k, v]) => [k, String(v?.name ?? v)])).toString()
   const was = form.querySelector('.form-said') ? null : now()
   let going = false
   form.addEventListener('submit', () => { going = true })
@@ -36,6 +37,52 @@ export function startOnce(doc, page) {
     else sent.add(e.target)
   })
   page.addEventListener('pageshow', () => sent.clear())
+}
+
+// A photograph or a film that has been chosen: a photograph is shown, one
+// too large to be taken is said to be before it is sent and not after,
+// and while it is on its way the button says so, since that may take a
+// while from the side of a pitch.
+const MEGABYTE = 1024 * 1024
+const WIDE = 640
+export function startSend(form, page) {
+  const input = form.querySelector('input[type="file"]')
+  const shown = form.querySelector('[data-chosen]')
+  const button = form.querySelector('[data-sending]')
+  const most = Number(form.dataset.send)
+  const said = button.textContent
+  input.addEventListener('change', async () => {
+    const file = input.files[0]
+    const large = Boolean(file) && file.size > most * MEGABYTE
+    input.setCustomValidity(large ? `That is ${Math.ceil(file.size / MEGABYTE)} MB, and the most is ${most}. Please choose a smaller copy of it.` : '')
+    if (large) input.reportValidity()
+    if (!shown) return
+    shown.hidden = true
+    if (!file || large) return
+    try {
+      const picture = await page.createImageBitmap(file)
+      // Another may have been chosen by now.
+      if (input.files[0] === file) {
+        const small = Math.min(1, WIDE / picture.width)
+        shown.width = Math.round(picture.width * small)
+        shown.height = Math.round(picture.height * small)
+        shown.getContext('2d').drawImage(picture, 0, 0, shown.width, shown.height)
+        shown.hidden = false
+      }
+      picture.close()
+    } catch { /* What it is that cannot be read is for the site to say. */ }
+  })
+  form.addEventListener('submit', () => { button.textContent = button.dataset.sending })
+  page.addEventListener('pageshow', () => { button.textContent = said })
+}
+
+// Which part of a photograph is to stay in, shown as it is chosen.
+const CUTS = { top: 'photo-top', bottom: 'photo-bottom', left: 'photo-left', right: 'photo-right' }
+export function startCut(form) {
+  const shot = form.querySelector('.shot-cut')
+  form.addEventListener('change', ({ target }) => {
+    if (target.name === 'focus') for (const [part, cls] of Object.entries(CUTS)) shot.classList.toggle(cls, target.value === part)
+  })
 }
 
 // A total that has just been typed is true today, until its day is

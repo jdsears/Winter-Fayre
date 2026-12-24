@@ -98,6 +98,30 @@
 .btn-words { min-height: 44px; padding: 0; border: 0; background: none; font-weight: 700; text-align: left; text-decoration: underline; text-underline-offset: 4px; cursor: pointer }
 .years [aria-current] { border-color: var(--gold); color: var(--gold) }
 
+/* Photographs: small, to know one by, and as large as there is room for,
+ * all of it or cut as it will be. */
+.shot-small, .shot-top, .shot-one { display: block; overflow: clip; border-radius: 10px; background: var(--edge) }
+.shot-small { width: 64px; height: 48px }
+.shot-top { aspect-ratio: 4 / 3; border-radius: 14px }
+.shot-one { width: min(240px, 100%) }
+:is(.shot-small, .shot-top) img { width: 100%; height: 100%; object-fit: cover }
+.entry-shows { grid-template-columns: auto minmax(0, 1fr) auto }
+.entry-shows .shot-small { grid-row: 1 / span 2 }
+.entry-shows .entry-state { grid-column: 2; grid-row: 2 }
+.entry-shows .chevron { grid-column: 3 }
+.shots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px }
+.shot { display: grid; gap: 8px; align-content: start; height: 100%; padding: 8px 8px 12px; border-radius: 18px; background: var(--white); text-decoration: none }
+.shot:hover .shot-words { text-decoration: underline; text-underline-offset: 4px }
+.shot-words { padding-inline: 4px; font-size: 16px; line-height: 1.35; overflow-wrap: anywhere }
+.shot-whole, .shot-film { aspect-ratio: auto; justify-self: start; width: auto; border-radius: 14px }
+.shot-whole img, .shot-film { width: auto; height: auto; max-width: 100%; max-height: 70vh }
+.shot-cut { width: 100%; max-width: 520px }
+/* The three ways to cut one, side by side. */
+[data-cut] .ticks { grid-template-columns: repeat(3, auto); justify-content: start; gap: 8px 24px }
+[data-cut] .ticks legend { margin-bottom: 4px }
+.chosen { justify-self: start; max-width: min(100%, 320px); border-radius: 14px }
+.agreed { padding: 8px 14px; border-radius: 12px; background: var(--cream) }
+
 /* The terrace, with what is someone's and not paid for yet marked. */
 .paving-desk { padding: 20px 16px; border-radius: 18px; background: linear-gradient(var(--deep), var(--night)) var(--deep) }
 .slab-kept, .slab-kept:nth-child(n) { background: var(--panel); color: var(--white); box-shadow: inset 0 0 0 2px var(--gold) }
@@ -124,6 +148,11 @@
   .entry-to { grid-template-columns: minmax(0, 1fr) auto auto }
   .entry-to .chevron { grid-column: 3; grid-row: 1 }
   .entry-state { grid-column: 2; grid-row: 1; margin: 0 }
+  .entry-shows { grid-template-columns: auto minmax(0, 1fr) auto auto }
+  .entry-shows .shot-small { grid-row: 1 }
+  .entry-shows .entry-state { grid-column: 3; grid-row: 1 }
+  .entry-shows .chevron { grid-column: 4 }
+  .shots { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px }
   .fact { grid-template-columns: 140px 1fr }
   .fund-boxes { grid-template-columns: 1fr 1fr }
   .has-bar { padding-bottom: 96px }

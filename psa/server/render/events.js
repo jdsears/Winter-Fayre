@@ -54,7 +54,7 @@ export function renderEvents(view) {
       over: 'Events and volunteering',
       title: 'Where the community comes together',
       words: html`<p class="soft hero-text">PSA events already bring families, staff and players together. Come along, lend a hand, and help us welcome new members and supporters at every one.</p>`,
-      beside: picture(view, 'refreshments', { cls: 'top-picture', sizes: '(min-width: 900px) 480px, 100vw', now: true }),
+      beside: picture(view, view.content.photoAt('events-top') || 'refreshments', { cls: 'top-picture', sizes: '(min-width: 900px) 480px, 100vw', now: true }),
     })}
 ${year(view)}
 ${formBand(view, {

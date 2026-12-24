@@ -66,7 +66,7 @@ export async function startAdmin({ t = null, people = [OWNER, EDITOR], ...option
 // Everything the database holds that an admin could change, as words, to
 // show that nothing has been.
 export async function holds(db) {
-  const tables = ['admins', 'pages', 'texts', 'projects', 'sports', 'alumni', 'awards', 'committee', 'quotes', 'events', 'stories', 'supporters', 'slab_levels', 'slabs', 'audit_log']
+  const tables = ['admins', 'pages', 'texts', 'projects', 'sports', 'alumni', 'awards', 'committee', 'quotes', 'events', 'stories', 'supporters', 'slab_levels', 'slabs', 'photographs', 'places', 'loose_files', 'audit_log']
   const out = {}
   for (const t of tables) out[t] = (await db.one(`select md5(coalesce(string_agg(x::text, '|' order by x::text), '')) as mark from ${t} x`)).mark
   return out

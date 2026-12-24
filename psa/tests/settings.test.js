@@ -8,10 +8,10 @@ import { fileURLToPath } from 'node:url'
 import { readSettings } from '../server/settings.js'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const FULL = { NODE_ENV: 'production', PORT: '8080', SITE_ORIGIN: 'https://example.org/', DATABASE_URL: 'postgres://localhost/x', SESSION_SECRET: 'a long random value', PREVIEW_PASSWORD: ' an invented password ', RESEND_API_KEY: ' re_invented ', MAIL_FROM: 'PSA sport <sport@example.org>', FORMS_TO: 'one@example.org, two@example.org', OWNER_EMAIL: ' First@Example.org ' }
+const FULL = { NODE_ENV: 'production', PORT: '8080', SITE_ORIGIN: 'https://example.org/', DATABASE_URL: 'postgres://localhost/x', SESSION_SECRET: 'a long random value', PREVIEW_PASSWORD: ' an invented password ', RESEND_API_KEY: ' re_invented ', MAIL_FROM: 'PSA sport <sport@example.org>', FORMS_TO: 'one@example.org, two@example.org', OWNER_EMAIL: ' First@Example.org ', BUCKET_NAME: ' an-invented-bucket ', BUCKET_ENDPOINT: 'https://storage.example.org', BUCKET_REGION: 'auto', BUCKET_KEY_ID: 'an-invented-id', BUCKET_SECRET: 'an invented key\n' }
 
 test('settings are read, and tidied where a slip is easy', () => {
-  assert.deepEqual(readSettings(FULL), { production: true, port: 8080, origin: 'https://example.org', databaseUrl: 'postgres://localhost/x', previewPassword: 'an invented password', secret: 'a long random value', mailKey: 're_invented', mailFrom: 'PSA sport <sport@example.org>', formsTo: ['one@example.org', 'two@example.org'], ownerEmail: 'First@Example.org', problems: [] })
+  assert.deepEqual(readSettings(FULL), { production: true, port: 8080, origin: 'https://example.org', databaseUrl: 'postgres://localhost/x', previewPassword: 'an invented password', secret: 'a long random value', mailKey: 're_invented', mailFrom: 'PSA sport <sport@example.org>', formsTo: ['one@example.org', 'two@example.org'], bucket: { name: 'an-invented-bucket', endpoint: 'https://storage.example.org', region: 'auto', keyId: 'an-invented-id', key: 'an invented key' }, ownerEmail: 'First@Example.org', problems: [] })
 })
 
 test('on Railway the site is as strict as it should be, even if a setting was forgotten', () => {
@@ -50,9 +50,24 @@ test('the site\'s email needs all three of its settings, and says which are not 
   assert.match(one.problems.join(), /FORMS_TO has something in it that is not an email address/)
 })
 
+test('the storage for photographs needs all five of its settings, and says which are not there', () => {
+  const read = (env) => { const { bucket, problems } = readSettings({ ...FULL, ...env }); return { bucket, said: problems.join('\n') } }
+  for (const name of ['BUCKET_NAME', 'BUCKET_ENDPOINT', 'BUCKET_REGION', 'BUCKET_KEY_ID', 'BUCKET_SECRET']) {
+    const { bucket, said } = read({ [name]: ' ' })
+    assert.equal(bucket, null, name)
+    assert.equal(said, `There is nowhere to keep photographs yet, so none can be added. Still to be set: ${name}.`)
+  }
+  for (const slip of ['storage.example.org', 'http://storage.example.org', 'https://storage.example.org/a-bucket', 'https://someone@storage.example.org']) {
+    const { bucket, said } = read({ BUCKET_ENDPOINT: slip })
+    assert.equal(bucket, null, slip)
+    assert.match(said, /^BUCKET_ENDPOINT is not a full address.*\n.*Still to be set: BUCKET_ENDPOINT\.$/, slip)
+    assert.doesNotMatch(said, /someone/)
+  }
+})
+
 test('a problem is said by the setting\'s name and never with its value', () => {
-  const said = readSettings({ NODE_ENV: 'production', SITE_ORIGIN: 'a wrong value', PREVIEW_PASSWORD: 'tiny', MAIL_FROM: 'a wrong sender', FORMS_TO: 'a wrong inbox', OWNER_EMAIL: 'a wrong owner' }).problems.join('\n')
-  for (const name of ['SITE_ORIGIN', 'DATABASE_URL', 'SESSION_SECRET', 'PREVIEW_PASSWORD', 'RESEND_API_KEY', 'MAIL_FROM', 'FORMS_TO', 'OWNER_EMAIL']) assert.ok(said.includes(name), name)
+  const said = readSettings({ NODE_ENV: 'production', SITE_ORIGIN: 'a wrong value', PREVIEW_PASSWORD: 'tiny', MAIL_FROM: 'a wrong sender', FORMS_TO: 'a wrong inbox', OWNER_EMAIL: 'a wrong owner', BUCKET_ENDPOINT: 'a wrong address', BUCKET_SECRET: 'a wrong key' }).problems.join('\n')
+  for (const name of ['SITE_ORIGIN', 'DATABASE_URL', 'SESSION_SECRET', 'PREVIEW_PASSWORD', 'RESEND_API_KEY', 'MAIL_FROM', 'FORMS_TO', 'OWNER_EMAIL', 'BUCKET_ENDPOINT', 'BUCKET_NAME']) assert.ok(said.includes(name), name)
   assert.doesNotMatch(said, /a wrong|tiny/)
 })
 

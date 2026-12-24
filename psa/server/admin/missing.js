@@ -5,6 +5,7 @@
 // Each has a name, a few words, and where to put it right (to). Those an
 // owner alone can put right are shown to owners alone.
 
+import { PLACES } from '../places.js'
 import { dayOf, dayAndMonth, fullDay } from '../days.js'
 import { inSentence } from '../figures.js'
 import { FIRST_OWNER } from './people.js'
@@ -21,12 +22,13 @@ const ASKS = {
   prices: 'select count(*) as n from slab_levels where published and price_pence is not null',
   waiting: 'select count(*) as n from supporters where not approved',
   hidden: 'select count(*) as n from pages where not published',
+  places: 'select key from places',
   raising: "select name, raised_pence as raised, raised_on as \"raisedOn\" from projects where published and status = 'raising' order by position, id",
   events: 'select name, on_day as "onDay" from events where published',
   story: 'select max(published_at) as at from stories where published_at <= $1',
 }
 
-export async function whatIsMissing(db, { owner, who, now, locked, forms }) {
+export async function whatIsMissing(db, { owner, who, now, locked, forms, photos }) {
   const names = Object.keys(ASKS)
   const got = Object.fromEntries((await Promise.all(names.map(n => db.rows(ASKS[n], n === 'story' ? [new Date(now)] : [])))).map((rows, i) => [names[i], rows]))
   const none = (name) => Number(got[name][0].n) === 0
@@ -46,6 +48,9 @@ export async function whatIsMissing(db, { owner, who, now, locked, forms }) {
   say(none('committee'), 'The committee', 'Nobody is listed yet, so the About page does not mention it', '/admin/committee')
   say(none('quotes'), 'Quotes', 'From a captain, a parent or an Old Wymondhamian', '/admin/quotes')
 
+  const bare = Object.keys(PLACES).filter(key => !got.places.some(p => p.key === key)).length
+  say(photos && bare > 0, 'Photographs', `${many(bare, 'place on the pages has', 'places on the pages have')} none yet`, '/admin/photos')
+
   const last = got.story[0].at
   say(last && now - last.getTime() > STORY_LASTS * DAY, 'A news story', `The last one was on ${last && fullDay(dayOf(last))}`, '/admin/news/new')
   const gone = got.events.filter(e => e.onDay && e.onDay < today)
@@ -56,6 +61,7 @@ export async function whatIsMissing(db, { owner, who, now, locked, forms }) {
   say(none('prices'), 'Prices for the slabs', 'Until the PSA has agreed them, none is shown', '/admin/levels', true)
   const hidden = Number(got.hidden[0].n)
   say(hidden > 0, 'Hidden pages', `${many(hidden, 'page is', 'pages are')} not on show`, '/admin/pages', true)
+  say(!photos, 'Somewhere to keep photographs', 'None can be added until the storage for them is set up in Railway', null, true)
   say(!forms, "The site's email", 'Until it is set up in Railway no form is shown on the site', null, true)
   say(locked, 'The password', 'Until the site is launched, nobody sees it without the password', null, true)
   return out

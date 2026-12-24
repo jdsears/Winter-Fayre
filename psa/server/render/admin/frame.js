@@ -71,10 +71,11 @@ export const saidBox = (words) => words && html`<p class="form-said" id="said" r
 
 // A way on to something, as large as a thumb: its name, what else there
 // is to say of it, and a word or two where something is not as usual.
-export const way = ({ to, name, words = null, state = null, id = null, done = null }) => html`
+//   shows   a small picture to start it with, if it has one
+export const way = ({ to, name, words = null, state = null, id = null, done = null, shows = null }) => html`
     <li class="entry"${id && html` id="${id}" tabindex="-1"`}>
-      <a class="entry-to" href="${to}">
-        <span class="entry-words"><span class="entry-name">${name}</span>${words && html` <span class="entry-note">${words}</span>`}</span>
+      <a class="entry-to${shows && ' entry-shows'}" href="${to}">
+        ${shows}<span class="entry-words"><span class="entry-name">${name}</span>${words && html` <span class="entry-note">${words}</span>`}</span>
         ${state && html`<span class="entry-state">${state}</span>`}
         ${chevron}
       </a>
