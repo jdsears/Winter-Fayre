@@ -197,7 +197,7 @@ export const PARTS = {
     at: 'terms',
     about: 'They are on several pages, and wherever the site says how many teams or acres there are.',
     texts: {
-      teams: { label: 'How many competitive teams', kind: 'line', most: 12, words: '69' },
+      teams: { label: 'How many competitive teams', kind: 'line', most: 12, words: '70' },
       acres: { label: 'How many acres', kind: 'line', most: 12, words: '83' },
       academies: { label: 'The academies, with commas between', kind: 'line', words: 'football, cricket, netball, tennis' },
       standing: { label: 'The last of the four figures', kind: 'line', most: 12, words: 'Top 25' },
