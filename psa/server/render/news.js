@@ -15,7 +15,7 @@ function figures({ content }) {
     total > 0 && ['Recently invested in sport', pounds(total)],
     content.funded.length > 0 && ['Projects funded', content.funded.length],
     content.raising.length > 0 && ['Funds you can give to', content.raising.length],
-    content.text('news.term') && ['Raised this term', content.text('news.term')],
+    content.text('news-top.raised') && ['Raised this term', content.text('news-top.raised')],
   ].filter(Boolean)
 }
 
@@ -28,12 +28,14 @@ function lead(story, looks = 'more more-gold') {
 }
 
 function stories(view) {
+  const { edit } = view
   const [first, ...rest] = view.content.stories
-  if (!first) return ''
-  return html`<section class="band band-cream" aria-label="Stories">
+  if (!first) return edit?.none('news')
+  return html`<section class="band band-cream" aria-label="Stories">${edit?.row(edit.add('news'), edit.all('news'))}
   <div class="wrap stack stack-close">
     <article class="rise">${slab(view, {
       shows: [pictureFor(first)].filter(Boolean),
+      pencil: edit?.entry('news', first),
       words: html`
         ${first.label && html`<p class="badge">${first.label}</p>`}
         <h2 class="feature-name">${first.title}</h2>
@@ -48,6 +50,7 @@ function stories(view) {
       name: s.title,
       words: s.summary,
       foot: lead(s),
+      pencil: edit?.entry('news', s),
     }))}
     </ul>`}
   </div>
@@ -55,7 +58,8 @@ function stories(view) {
 }
 
 export function renderNews(view) {
-  const { content } = view
+  const { content, edit } = view
+  const [top, thanks] = ['news-top', 'news-thanks'].map(content.part)
   const boxes = figures(view)
   const business = content.to('business')
   return document({
@@ -63,28 +67,30 @@ export function renderNews(view) {
     title: titled('News and thank you'),
     description: 'What support for sport at Wymondham College is doing: a story each term, running totals, and thanks to every supporter.',
     body: html`${pageTop({
-      over: 'News and thank you',
-      title: 'What your support is doing',
-      words: html`<p class="soft hero-text">One story each term, running totals and thanks to every supporter.</p>`,
+      over: top('over'),
+      title: top('title'),
+      words: writer(view).paragraphs(top('words'), 'soft hero-text'),
+      pencils: edit?.row(edit.words('news-top')),
       below: boxes.length > 0 && html`<dl class="totals">${boxes.map(([words, figure]) => html`<div class="total-panel"><dt>${words}</dt><dd>${figure}</dd></div>`)}</dl>`,
     })}
 ${stories(view)}
-<section class="band band-white" aria-labelledby="with-thanks">
+<section class="band band-white" aria-labelledby="with-thanks">${edit?.row(edit.words('news-thanks'))}
   <div class="wrap">
     <div class="column">
-      <p class="eyebrow">With thanks</p>
-      <h2 class="rise" id="with-thanks">Businesses and supporters</h2>
-      <p class="muted">Every parent, carer, member of staff and volunteer who has given to the PSA.${business ? ' Business supporters are thanked by name, with a link to their website.' : ''}</p>
+      ${thanks('over') && html`<p class="eyebrow">${thanks('over')}</p>`}
+      <h2 class="rise" id="with-thanks">${thanks('title')}</h2>
+      <p class="muted">${thanks('words')}${business ? ' Business supporters are thanked by name, with a link to their website.' : ''}</p>
       ${business && html`<p><a class="more" href="${business}">Business supporters</a></p>`}
     </div>
   </div>
 </section>
-${instagramBand(view, 'players', 'Proud of our players today', 'Match reports and photographs from every fixture on the PE Department Instagram.')}`,
+${instagramBand(view, 'players', 'news-instagram')}`,
   })
 }
 
 // A story on a page of its own.
 export function renderNewsStory(view, story) {
+  const { edit } = view
   const { prose } = writer(view)
   return document({
     view,
@@ -99,7 +105,7 @@ export function renderNewsStory(view, story) {
     </div>
   </div>
 </section>
-<section class="band band-white" aria-label="The story">
+<section class="band band-white" aria-label="The story">${edit?.row(edit.story(story), edit.photoOf('news', story))}
   <div class="wrap">
     ${picture(view, story.photo, { cls: 'story-photo', sizes: '(min-width: 1000px) 960px, 100vw', now: true })}
     <div class="prose">

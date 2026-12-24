@@ -12,13 +12,14 @@ import sharp from 'sharp'
 import { readPictures } from '../server/assets.js'
 import { PAGES, pageByKey } from '../server/pages.js'
 import { SITE } from '../server/site.js'
-import { CARDS, CARD_SIZE, cardFor, told, wordsOn } from '../server/render/cards.js'
+import { CARDS, CARD_SIZE, SMALL_CARD, cardFor, told, wordsOn } from '../server/render/cards.js'
 
 const FOLDER = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../assets/cards')
 
 test('each page in the menu has a card of its own, and one that starts hidden has none', () => {
   assert.deepEqual(Object.keys(CARDS).sort(), PAGES.filter(p => p.starts && p.group).map(p => p.key).sort())
-  assert.deepEqual(readdirSync(FOLDER).sort(), Object.keys(CARDS).map(k => `${k}.jpg`).sort())
+  assert.deepEqual(readdirSync(FOLDER).sort(), [...Object.keys(CARDS).map(k => `${k}.jpg`), 'small'].sort())
+  assert.deepEqual(readdirSync(path.join(FOLDER, 'small')).sort(), Object.keys(CARDS).map(k => `${k}.webp`).sort())
   for (const p of PAGES) assert.equal(cardFor(p.key), CARDS[p.key] ? p.key : 'home', p.key)
   for (const odd of ['constructor', '__proto__', undefined, null]) assert.equal(cardFor(odd), 'home')
 })
@@ -47,5 +48,18 @@ test('it is the size it is said to be, and light enough for a message', async ()
     const { width, height, format } = await sharp(bytes).metadata()
     assert.deepEqual([format, width, height], ['jpeg', CARD_SIZE.width, CARD_SIZE.height], key)
     assert.ok(bytes.length < 200 * 1024, `${key} is ${Math.round(bytes.length / 1024)} KB`)
+  }
+})
+
+test('there is a small copy of each for the admin, and it is of the same picture', async () => {
+  for (const key of Object.keys(CARDS)) {
+    const [large, bytes] = [readFileSync(path.join(FOLDER, `${key}.jpg`)), readFileSync(path.join(FOLDER, 'small', `${key}.webp`))]
+    const { width, height, format } = await sharp(bytes).metadata()
+    assert.deepEqual([format, width, height], ['webp', SMALL_CARD.width, SMALL_CARD.height], key)
+    assert.ok(bytes.length < 20 * 1024, `${key} is ${Math.round(bytes.length / 1024)} KB`)
+    // Drawn small enough, the two are as good as alike.
+    const [a, b] = await Promise.all([large, bytes].map(from => sharp(from).resize(48, 25, { fit: 'fill' }).removeAlpha().raw().toBuffer()))
+    const apart = a.reduce((sum, v, i) => sum + Math.abs(v - b[i]), 0) / a.length
+    assert.ok(apart < 10, `${key}: run node tools/cards.mjs ${key}`)
   }
 })

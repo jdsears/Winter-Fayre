@@ -62,7 +62,8 @@ test('only place and see-through move, and only where movement is welcome', () =
     const moved = [...body.matchAll(/([a-z-]+):/g)].map(m => m[1])
     for (const m of moved) assert.ok(['transform', 'opacity'].includes(m), `${name} moves ${m}`)
   }
-  const welcome = /@media \(prefers-reduced-motion: no-preference\) \{([\s\S]*?)\n\}/.exec(css)[1]
+  const welcome = /@media \(prefers-reduced-motion: no-preference\) \{([\s\S]*?)\n\}/g
+  assert.ok(css.match(welcome).length > 1)
   assert.doesNotMatch(css.replace(welcome, ''), /\banimation(?:-name)?:/)
   // An easing curve has commas of its own, so those are taken out first.
   for (const [, what] of css.matchAll(/transition: ([^;}]+)/g)) for (const part of what.replace(/\([^)]*\)/g, '').split(',')) assert.match(part.trim(), /^(transform|opacity|none)\b/)
@@ -106,6 +107,21 @@ test('cards packed in columns are still while they wait, with their gap inside t
 
 test('nothing is asked of another site', () => {
   assert.doesNotMatch(css, /https?:|@import|url\((?!'\.\/fonts\/)/)
+})
+
+test('what the admin adds to the look leaves the site as it is', () => {
+  // Someone signed in has both on every page of the site, so whatever the
+  // admin's dresses must be the admin's own, or be inside something that is.
+  const quoted = (code) => [...code.matchAll(/'([^']*)'/g)].map(m => m[1]).join(' ')
+  const wordsIn = (text) => text.replace(/\$\{[^}]*\}/g, code => ` ${quoted(code)} `).match(/[a-z][a-z0-9-]*/g) || []
+  const theirs = new Set(scriptsIn('server/render').filter(f => !f.endsWith('/layout.js')).flatMap(f => [...read(f).matchAll(/class="([^"]*)"|cls(?::| =) '([^']*)'|\s(data-[a-z-]+)/g)].flatMap(m => wordsIn(m[1] || m[2] || m[3] || ''))))
+  assert.ok(theirs.has('tile-words') && !theirs.has('tile-to'))
+  const selectors = styles('client/admin.css').replace(/@(?:media|supports)[^{]*\{|@font-face[^}]*\}/g, '').matchAll(/([^{}]+)\{[^{}]*\}/g)
+  const outside = (s) => s.split(/,(?![^(]*\))/).map(one => one.trim())
+  for (const s of [...selectors].flatMap(m => outside(m[1]))) {
+    const names = [...s.matchAll(/(?:\.|\[(?=data-))([a-z][a-z0-9-]*)/g)].map(m => m[1])
+    assert.ok(!names.length || names.some(n => !theirs.has(n)), s)
+  }
 })
 
 test('nothing is left in it that no page uses', () => {

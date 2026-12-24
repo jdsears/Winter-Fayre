@@ -9,7 +9,8 @@ import { boxesOf } from './support/forms.js'
 import { fillWithInvented, INVENTED } from './support/invented.js'
 import { wordsOf } from './support/site.js'
 import { LISTS } from '../server/admin/lists.js'
-import { TEXTS } from '../server/texts.js'
+import { PARTS } from '../server/texts.js'
+import { pageByKey } from '../server/pages.js'
 
 const [ADA, BERTIE] = INVENTED
 const OWNERS = [...LISTS].filter(([, l]) => l.owners).map(([key]) => key)
@@ -89,8 +90,8 @@ test('no form changes anything without the token its page gave it', async (t) =>
   const forms = [
     ...[...LISTS.keys()].flatMap(k => [[`/admin/${k}/new`], [`/admin/${k}/${ids[k]}`], [`/admin/${k}/${ids[k]}/delete`]]),
     ...['quotes', 'events', 'projects'].map(k => [`/admin/${k}/order`, `/admin/${k}/move`, 'class="moves"']),
-    ['/admin/awards/order', '/admin/awards/move', 'class="moves"'], ['/admin/awards/year/2027'], ['/admin/totals'], ['/admin/words/sport.teams'],
-    ['/admin/pages', '/admin/pages', '<form method="post" action="/admin/pages"'], ['/admin/slabs'], ['/admin/slabs/1/1'],
+    ['/admin/awards/order', '/admin/awards/move', 'class="moves"'], ['/admin/awards/year/2027'], ['/admin/totals'], ['/admin/words/sport'],
+    ['/admin/site', '/admin/pages', '<form method="post" action="/admin/pages"'], ['/admin/slabs'], ['/admin/slabs/1/1'],
     ['/admin/people/new'], ['/admin/people/1'], ['/admin/people/1/remove'],
   ]
   const before = await holds(site.db)
@@ -466,7 +467,7 @@ test('a business is listed only once the College has approved it, and what is no
   assert.doesNotMatch(page + looked.page.replace(/<form class="bar-in"[\s\S]*?<\/form>/, ''), /umbrellas/)
 })
 
-test('every passage has a page to be looked at on, and every list one that is there', () => {
-  for (const [key, text] of Object.entries(TEXTS)) assert.ok(text.page, key)
+test('every part of a page has one to be looked at on, and every list one that is there', () => {
+  for (const [key, { page }] of Object.entries(PARTS)) assert.ok(pageByKey(page), key)
   for (const [key, list] of LISTS) assert.ok(list.page && list.what && list.about && list.one, key)
 })

@@ -3,7 +3,8 @@
 //
 // A spot is anything that can have a photograph: an entry of a list that
 // says so (lists.js), or a place on a page (../places.js). Both are used
-// in the same way, so what is asked and shown is written once.
+// in the same way, so what is asked and shown is written once. What is to
+// be said and where to go once that is done is in finished (index.js).
 
 import { photosIn } from '../content.js'
 import { PHOTO, fileOf, newName } from '../media/index.js'
@@ -26,7 +27,7 @@ export const entrySpot = (key, list, row) => ({
   shape: list.photo.shape,
   photoId: row.photoId,
   back: [`/admin/${key}/${row.id}`, list.title(row)],
-  done: did => `/admin/${key}?done=${did}&entry=${row.id}#e${row.id}`,
+  finished: did => ({ at: key, done: did, entry: row.id, marks: [`edit-photo-${key}-${row.id}`, `edit-${key}-${row.id}`, `edit-${key}`], otherwise: `/admin/${key}?done=${did}&entry=${row.id}#e${row.id}` }),
   logged: { on: `put a photograph beside ${calls(list, row)} in ${list.name}`, off: `took the photograph off ${calls(list, row)} in ${list.name}` },
   owners: Boolean(list.owners),
   put: (q, id) => q.rows(`update ${list.table} set photograph_id = $2 where id = $1`, [row.id, id]),
@@ -47,7 +48,7 @@ export const placeSpot = (key, photoId) => ({
   shape: PLACES[key].shape,
   photoId,
   back: ['/admin/photos', 'Photographs'],
-  done: did => `/admin/photos?done=${did}&entry=${key}#p-${key}`,
+  finished: did => ({ at: 'places', done: did, entry: key, marks: [`edit-places-${key}`], otherwise: `/admin/photos?done=${did}&entry=${key}#p-${key}` }),
   logged: { on: `put a photograph on a page: ${PLACES[key].label}`, off: `took the photograph off a page: ${PLACES[key].label}` },
   owners: false,
   put: (q, id) => (id ? q.rows('insert into places (key, photograph_id) values ($1, $2) on conflict (key) do update set photograph_id = $2, changed_at = now()', [key, id]) : q.rows('delete from places where key = $1', [key])),

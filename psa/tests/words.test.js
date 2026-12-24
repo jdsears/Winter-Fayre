@@ -7,7 +7,7 @@ import { writer } from '../server/words.js'
 import { typeset } from '../server/typeset.js'
 
 // A site with two pages open, About and News.
-const content = { isAt: (to) => ['/about', '/news'].includes(to.split(/[?#]/)[0]) }
+const content = { isAt: (to) => ['/about', '/news'].includes(to.split(/[?#]/)[0]), linkTo: to => to }
 const write = writer({ content, origin: 'https://example.org' })
 const page = (made) => made.map(String).join('\n')
 

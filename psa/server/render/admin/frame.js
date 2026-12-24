@@ -6,18 +6,26 @@
 // view   as for any page (../layout.js), and:
 //   who      who is signed in
 //   at       the address of the screen, after /admin
+//   from     the page of the site it was come to from, if it was from one
+//            (../../admin/from.js)
 //   token    what each change must carry (../../admin/index.js)
 //   once     the number of this page's forms (../../admin/once.js)
 
 import { html } from '../../html.js'
 import { typeset } from '../../typeset.js'
 import { PURPLE } from '../../site.js'
+import { withFrom } from '../../admin/from.js'
 import { chevron, eye } from './icons.js'
 import { menu, tabs } from './menu.js'
 
 // The way back may be to something with a long name, and has half of a
 // phone's width.
 const brief = (words) => (words.length > 34 ? `${words.slice(0, 32).replace(/\s\S*$/, '')}...` : words)
+
+// One step back from a screen that a pencil on a page may have led to, and
+// an address that has to remember that it did.
+export const backTo = ({ from }, otherwise) => (from ? [from.at, from.name] : otherwise)
+export const on = ({ from }, address) => withFrom(from, address)
 
 // title    the heading, and the words in the browser's tab
 // back     where one step back is: [address, words]
@@ -43,7 +51,7 @@ ${built.fonts.map(f => html`<link rel="preload" href="${f}" as="font" type="font
 </head>
 <body class="desk${saves && ' desk-saves'}">
 <a class="skip" href="#words" data-behind>Skip to the page</a>
-${menu(view, { at: view.at, who: view.who, token: tokenIn(view) })}
+${menu(view, { at: view.at, who: view.who, token: tokenIn({ ...view, from: null }) })}
 <div class="desk-page" data-behind>
 <header class="desk-top">
   <div class="desk-row desk-bar">
@@ -67,10 +75,12 @@ ${!saves && tabs(view.at)}
 </html>`}\n`)
 }
 
-export const tokenIn = (view) => html`<input type="hidden" name="token" value="${view.token}"><input type="hidden" name="once" value="${view.once}">`
+// What every form carries: that it is from this session's own page, that it
+// is to be taken once, and the page of the site to go back to.
+export const tokenIn = (view) => html`<input type="hidden" name="token" value="${view.token}"><input type="hidden" name="once" value="${view.once}">${view.from && html`<input type="hidden" name="from" value="${view.from.key}">`}`
 
 // What has just been done, said once.
-export const doneBox = (words, id = 'said') => words && html`<p class="done" id="${id}" role="status" tabindex="-1">${words}</p>`
+export const doneBox = (words, id = 'said') => words && html`<p class="desk-done" id="${id}" role="status" tabindex="-1">${words}</p>`
 
 // What went wrong, or needs a second look.
 export const saidBox = (words) => words && html`<p class="form-said" id="said" role="alert" tabindex="-1">${words}</p>`
@@ -88,9 +98,10 @@ export const saveBar = (buttons, stands = null) => html`<div class="desk-save"><
 // A way on to something, as large as a thumb: its name, what else there
 // is to say of it, and a word or two of how it stands.
 //   shows   what it starts with, if anything (marks.js)
+//   says    what else it may be found by (lists.js)
 //   state   what is not as usual about it, and isOn, that it is on the site
-export const way = ({ to, name, words = null, state = null, isOn = false, id = null, done = null, shows = null }) => html`
-    <li class="entry"${id && html` id="${id}" tabindex="-1"`}>
+export const way = ({ to, name, words = null, says = null, state = null, isOn = false, id = null, done = null, shows = null }) => html`
+    <li class="entry"${id && html` id="${id}" tabindex="-1"`}${says && html` data-says="${says}"`}>
       <a class="entry-to${shows && ' entry-shows'}${state && ' entry-told'}" href="${to}">
         ${shows}<span class="entry-words"><span class="entry-name">${name}</span>${words && html` <span class="entry-note">${words}</span>`}</span>
         ${standing(state, isOn)}

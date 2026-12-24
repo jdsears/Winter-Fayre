@@ -8,9 +8,9 @@ import { sportIcon } from '../art.js'
 import { pictureFor, picturesOf } from '../pictures.js'
 import { events, news, paving, pound, speech, trophy } from './icons.js'
 
-// A photograph as small as it is kept, with nothing said of it: whatever
-// stands beside it does that.
-export const smallShot = (photo, cls = 'shot-small') => html`<span class="${cls}">${photo && html`<img src="/media/${photo.name}-${photo.widths[0]}.webp" width="${photo.width}" height="${photo.height}" alt="" loading="lazy" decoding="async">`}</span>`
+// A photograph as small as it is kept, with nothing said of it (says) if
+// whatever stands beside it does that.
+export const smallShot = (photo, cls = 'shot-small', says = '') => html`<span class="${cls}">${photo && html`<img src="/media/${photo.name}-${photo.widths[0]}.webp" width="${photo.width}" height="${photo.height}" alt="${says}" loading="lazy" decoding="async">`}</span>`
 
 function smallDrawing({ assets }, name) {
   const [file] = assets.pictures.get(name) || []

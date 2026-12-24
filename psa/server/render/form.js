@@ -47,7 +47,8 @@ function field(form, f) {
       `
 }
 
-function drawn({ form, content, page }) {
+// While its page is being edited it is only to be looked at.
+function drawn({ form, content, page, edit }) {
   if (form.said === 'sent') {
     return html`<div class="form form-sent" id="${form.at}-said" role="status" tabindex="-1">
       <h3 class="form-thanks">Thank you</h3>
@@ -55,25 +56,26 @@ function drawn({ form, content, page }) {
     </div>`
   }
   const privacy = content.to('privacy')
-  return html`<form class="form" method="post" action="${page.path}#${form.at}-said">
-      <input type="hidden" name="stamp" value="${form.stamp}">
+  const [open, close] = edit ? [html`<div class="form" inert>`, html`</div>`] : [html`<form class="form" method="post" action="${page.path}#${form.at}-said">
+      <input type="hidden" name="stamp" value="${form.stamp}">`, html`</form>`]
+  return html`${open}
       ${form.said && html`<p class="form-said" id="${form.at}-said" role="alert" tabindex="-1">${SAID[form.said](form)}</p>`}
       ${form.fields.map(f => field(form, f))}<div class="unseen" aria-hidden="true"><label>Leave this empty <input name="${TRAP}" tabindex="-1" autocomplete="off"></label></div>
       <button class="btn btn-purple" type="submit">${form.button}</button>
       <p class="small muted">${form.use || 'We use this only to reply to you.'}${privacy && html` <a href="${privacy}">Privacy</a>`}</p>
-    </form>`
+    ${close}`
 }
 
 // The part of a page that its form is in.
-//   title     its heading
+//   part      the words it has of its own (../texts.js)
 //   words     what stands beside the form
 //   without   what is said instead while the site has no email to send
 //             with, when there is no form
-export function formBand(view, { title, words, without }) {
+export function formBand(view, { part, words, without }) {
   const { form, page } = view
   const { at } = FORMS[page.key]
-  const heading = html`<h2 class="rise" id="${at}">${title}</h2>`
-  return html`<section class="band band-deep" aria-labelledby="${at}">
+  const heading = html`<h2 class="rise" id="${at}">${view.content.part(part)('title')}</h2>`
+  return html`<section class="band band-deep" aria-labelledby="${at}">${view.edit?.row(view.edit.words(part))}
   <div class="wrap halves${form && ' halves-form'}">
     ${form ? html`<div class="column">
       ${heading}

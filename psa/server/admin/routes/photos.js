@@ -9,6 +9,10 @@
 //   .../new, .../look, .../off
 
 import { idOf } from '../index.js'
+import { withFrom } from '../from.js'
+import { saidOfPlace } from '../said.js'
+import { PLACES } from '../../places.js'
+import { pageByKey } from '../../pages.js'
 import { readAll, showAll } from '../fields.js'
 import { asItWouldBe } from '../looking.js'
 import { note } from '../log.js'
@@ -74,21 +78,30 @@ export function photoRoutes(router, desk) {
   const takePhoto = (req, res, again, then) => (media.on ? take(req, res, {
     most: MOST_PHOTO_BYTES, ask: [WORDS, AGREED], again,
     large: 'That is more than 15 MB. Please save a smaller copy of it, about 4,000 pixels across, and choose that.',
-    work: async (bytes, { words }) => then(await addPhoto(desk, { bytes, words, who: req.who })),
+    work: async (bytes, { words }) => then(await addPhoto(desk, { bytes, words, who: req.who }), words),
   }) : nowhere(req, res))
   const empty = { typed: { words: '', agreed: false }, errors: {} }
+
+  // What there is to say of the photograph for a place on a page, for the
+  // screen of them all and for the page itself (site.js).
+  desk.saidOf.places = async (req, done, key) => {
+    const spot = await findSpot(db, { place: key })
+    if (!spot) return null
+    const { page } = PLACES[key]
+    return saidOfPlace(done, { photoId: spot.photoId, without: spot.without, closed: (await desk.content.get()).isOpen(page) ? null : pageByKey(page) })
+  }
 
   router.get('/photos', async (req, res) => {
     const [photos, places, used] = await Promise.all([everyPhoto(db), everyPlace(db), usedBy(req)])
     const place = places.find(p => p.key === req.query.entry)
-    const put = place && { photo: place.photoId && await desk.saved(place.page(), 'It is on the site now.'), photoOff: !place.photoId && 'It has been taken off.' }[req.query.done]
+    const put = place && await desk.saidOf.places(req, req.query.done, place.key)
     const said = { deleted: 'Deleted. It is gone from the site, and its files are gone too.', going: 'Deleted. It is gone from the site. The storage did not answer, so its files will be deleted from there as soon as it does.' }[req.query.done]
-    await desk.show(req, res, renderLibrary(desk.view(req), { photos, places, used, said: said || null, put: put ? { key: place.key, words: put } : null, on: media.on }))
+    await desk.show(req, res, renderLibrary(desk.view(req), { photos, places, used, said: said || null, put: put ? { key: place.key, words: put } : null, keeps: media.on }))
   })
 
   const upload = (req, res, form, status) => desk.show(req, res, renderUpload(desk.view(req), { form, ask: [WORDS, AGREED], action: '/admin/photos/new', back: libraryBack }), status)
   router.get('/photos/new', (req, res) => (media.on ? upload(req, res, empty) : nowhere(req, res)))
-  router.post('/photos/new', (req, res) => takePhoto(req, res, (form, status) => upload(req, res, form, status), id => desk.go(res, `/admin/photos/${id}?done=added#said`)))
+  router.post('/photos/new', (req, res) => takePhoto(req, res, (form, status) => upload(req, res, form, status), (id, words) => desk.go(res, `/admin/photos/${id}?done=${naming({ words }).words ? 'asked' : 'added'}#said`)))
 
   // One of them. One that has just been added may have somebody's whole
   // name in its words. That is asked about here, where it can be put right,
@@ -96,7 +109,7 @@ export function photoRoutes(router, desk) {
   async function show(req, res, photo, { form = null, said = null, status = 200 } = {}) {
     const used = (await usedBy(req)).get(photo.id) || []
     const added = [used.length ? 'It is here now.' : 'It is here now, and is not on the site until it is put somewhere.', naming(photo).words].filter(Boolean).join(' ')
-    const done = { added, saved: 'Saved.', film: photo.film && 'The film is with it now.', filmOff: !photo.film && 'The film has been deleted.' }[req.query.done]
+    const done = { added, asked: added, saved: 'Saved.', film: photo.film && 'The film is with it now.', filmOff: !photo.film && 'The film has been deleted.' }[req.query.done]
     await desk.show(req, res, renderPhoto(desk.view(req), {
       photo, said, done, words: WORDS, used, places: await everyPlace(db),
       form: form || { typed: showAll([WORDS], photo), errors: {}, seen: photo.seen },
@@ -152,14 +165,14 @@ export function photoRoutes(router, desk) {
     }
     // With one chosen, it is asked whether to put it there. Without, there
     // is adding one, or choosing from those that are here.
-    const choose = async (req, res, spot, form = empty, status = 200) => desk.show(req, res, renderChoose(desk.view(req), { spot, photos: await everyPhoto(db), form, ask: [WORDS, AGREED], on: media.on, cuts: photo => cutsOf(photo, spot.shape).length > 0 }), status)
+    const choose = async (req, res, spot, form = empty, status = 200) => desk.show(req, res, renderChoose(desk.view(req), { spot, photos: await everyPhoto(db), form, ask: [WORDS, AGREED], keeps: media.on, cuts: photo => cutsOf(photo, spot.shape).length > 0 }), status)
     const put = (req, res, spot, photo, { typed, errors = {}, said = null, status = 200 }) => desk.show(req, res, renderPut(desk.view(req), { spot, photo, naming: naming(photo).words, asks: cutsOf(photo, spot.shape), form: { typed, errors, seen: spot.photoId || '' }, said }), status)
 
     router.get(base, withSpot(async (req, res, spot) => {
       const photo = idOf(req.query.photo) && await onePhoto(db, idOf(req.query.photo))
       return photo ? put(req, res, spot, photo, { typed: showAll(cutsOf(photo, spot.shape)) }) : choose(req, res, spot)
     }))
-    router.post(`${base}/new`, withSpot((req, res, spot) => takePhoto(req, res, (form, status) => choose(req, res, spot, form, status), id => desk.go(res, `${spot.at}?photo=${id}`))))
+    router.post(`${base}/new`, withSpot((req, res, spot) => takePhoto(req, res, (form, status) => choose(req, res, spot, form, status), id => desk.go(res, withFrom(desk.view(req).from, `${spot.at}?photo=${id}`)))))
 
     async function save(req, res, spot, looking) {
       const photo = idOf(req.body.photo) && await onePhoto(db, idOf(req.body.photo))
@@ -178,7 +191,7 @@ export function photoRoutes(router, desk) {
       if (looking) {
         const site = await supposing(db, async (q) => { await work(q); await spot.reveal(q, now()); return desk.content.readWith(q) })
         return desk.show(req, res, asItWouldBe(desk.view(req), {
-          site, page: spot.page(site), action: spot.at, seen: spot.photoId || '', quiet: spot.quiet(now()),
+          site, page: spot.page(site), action: spot.at, seen: spot.photoId || '', quiet: spot.quiet(now()), live: Boolean(req.body.live),
           fields: carried([{ id: 'photo' }, ...asks], { photo: photo.id, ...typed }),
         }))
       }
@@ -186,7 +199,7 @@ export function photoRoutes(router, desk) {
         await work(q)
         if (spot.photoId !== photo.id) await note(q, req.who, spot.logged.on, { owners: spot.owners })
       })
-      return desk.go(res, spot.done('photo'))
+      return desk.finish(req, res, spot.finished('photo'))
     }
     router.post(base, withSpot((req, res, spot) => save(req, res, spot, false)))
     router.post(`${base}/look`, withSpot((req, res, spot) => save(req, res, spot, true)))
@@ -195,7 +208,7 @@ export function photoRoutes(router, desk) {
         await spot.put(q, null)
         if (spot.photoId) await note(q, req.who, spot.logged.off, { owners: spot.owners })
       })
-      return desk.go(res, spot.done('photoOff'))
+      return desk.finish(req, res, spot.finished('photoOff'))
     })))
   }
   spotRoutes('/places/:place', req => ({ place: req.params.place }))

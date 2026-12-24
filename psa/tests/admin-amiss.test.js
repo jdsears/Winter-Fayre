@@ -34,7 +34,7 @@ test("what is an owner's is an owner's however its address is written", async (t
   const coded = (word, which) => [...word].map((c, i) => (which(i) ? `%${c.charCodeAt(0).toString(16)}` : c)).join('')
   const ways = [word => word, word => word.toUpperCase(), word => coded(word, i => i === 0), word => coded(word, i => i === 2).toUpperCase(), word => coded(word, () => true), word => `/${word}`, word => `//${coded(word, i => i === 1)}`]
   const paths = [
-    'totals', 'words', 'words/sport.teams', 'words/sport.teams/look', 'pages', 'slabs', 'slabs/1/1', 'slabs/1/1/look', 'people', 'people/new', `people/${person}`, `people/${person}/remove`, 'log',
+    'totals', 'totals/look', 'words', 'words/sport', 'words/sport/look', 'pages', 'slabs', 'slabs/1/1', 'slabs/1/1/look', 'people', 'people/new', `people/${person}`, `people/${person}/remove`, 'log',
     ...[...LISTS].filter(([, l]) => l.owners).flatMap(([k]) => [k, `${k}/new`, `${k}/1`, `${k}/1/look`, `${k}/1/delete`, `${k}/order`, `${k}/move`, `${k}/1/photo`, `${k}/1/photo/new`, `${k}/1/photo/look`, `${k}/1/photo/off`]),
   ]
   const token = await editor.token()
@@ -73,7 +73,7 @@ test('a number far beyond anything in an address is nothing, and so is a form wi
     assert.equal((await owner.get(`/admin/log?before=${n}`)).status, 200)
     for (const list of ['news', 'people', 'photos']) assert.equal((await owner.get(`/admin/${list}?done=saved&entry=${n}`)).status, 200)
   }
-  for (const path of ['sign-in', 'enter', 'totals', 'words/sport.teams', 'pages', 'slabs', 'slabs/1/1', 'people/new', 'people/1', 'awards/move', 'awards/import', 'awards/import/add', 'awards/year/2026', 'photos/new', 'places/home-sport', 'places/home-sport/new', ...[...LISTS.keys()].flatMap(k => [`${k}/new`, `${k}/new/look`, `${k}/move`])]) {
+  for (const path of ['sign-in', 'enter', 'totals', 'totals/look', 'words/sport', 'pages', 'slabs', 'slabs/1/1', 'people/new', 'people/1', 'awards/move', 'awards/import', 'awards/import/add', 'awards/year/2026', 'photos/new', 'places/home-sport', 'places/home-sport/new', ...[...LISTS.keys()].flatMap(k => [`${k}/new`, `${k}/new/look`, `${k}/move`])]) {
     for (const who of [site, owner]) {
       const res = await who.get(`/admin/${path}`, { method: 'POST', headers: { 'sec-fetch-site': 'same-origin' } })
       assert.ok(res.status >= 400 && res.status < 500, `${path}: ${res.status}`)
@@ -192,7 +192,7 @@ test('a button on an older page does what it says, whatever has been done since'
 
   // A page is hidden, shown again from elsewhere, and hidden once more by
   // the button that hid it first. Pressed again at once, it is not shown.
-  const hide = async () => ({ ...formsOn(await owner.page('/admin/pages')).find(f => f.boxes?.page === 'events').boxes })
+  const hide = async () => ({ ...formsOn(await owner.page('/admin/site')).find(f => f.boxes?.page === 'events').boxes })
   const old = await hide()
   for (let i = 0; i < 2; i++) assert.match(await toldAt(owner, await owner.post('/admin/pages', { ...old, do: 'hide' })), /It is hidden now, and so is every link to it/)
   assert.equal((await site.get('/events')).status, 404)
@@ -245,13 +245,13 @@ test('what is said to have been done is looked at first, and never said when it 
   // The addresses that say something, opened when it is not so.
   const { id: quote } = await site.db.one("select id from quotes where speaker = 'Parent'")
   const { id: bare } = await site.db.one('select id from quotes where photograph_id is null limit 1')
-  await owner.fill('/admin/words/wish.words', { words: 'Something else.' })
+  await owner.fill('/admin/words/wish', { words: 'Something else.' })
   for (const [at, words] of [
-    ['/admin/pages?done=hidden&page=news', /It is hidden now/], ['/admin/pages?done=shown&page=monthly-draw', /It is on show now/],
+    ['/admin/site?done=hidden&page=news', /It is hidden now/], ['/admin/site?done=shown&page=draw', /It is on show now/],
     [`/admin/quotes?done=photoOff&entry=${quote}`, /taken off/i], [`/admin/quotes?done=photo&entry=${bare}`, /photograph is|on the site now/i],
     ['/admin/photos?done=photoOff&entry=home-sport', /It has been taken off/], ['/admin/photos?done=photo&entry=alumni-now', /It is on the site now/],
     [`/admin/photos/${match}?done=filmOff`, /The film has been deleted/], [`/admin/photos/${coat}?done=film`, /The film is with it now/], [`/admin/photos/${coat}?done=added`, /not on the site until it is put somewhere/],
-    ['/admin/words?done=back&entry=wish.words', /the words it began with again/], ['/admin/people?done=invited&entry=999', /on its way to them/],
+    ['/admin/words?done=back&entry=wish', /the words it began with again/], ['/admin/people?done=invited&entry=999', /on its way to them/],
   ]) {
     const res = await owner.get(at)
     assert.equal(res.status, 200, at)
@@ -261,9 +261,9 @@ test('what is said to have been done is looked at first, and never said when it 
   await site.db.rows("update pages set published = false where key = 'events'")
   site.app.forgetContent()
   for (const [at, words] of [
-    ['/admin/pages?done=hidden&page=events', /It is hidden now/], ['/admin/pages?done=shown&page=news', /It is on show now/],
+    ['/admin/site?done=hidden&page=events', /It is hidden now/], ['/admin/site?done=shown&page=news', /It is on show now/],
     ['/admin/photos?done=photo&entry=home-sport', /It is on the site now/], [`/admin/photos/${match}?done=film`, /The film is with it now/], [`/admin/photos/${coat}?done=filmOff`, /The film has been deleted/],
-    ['/admin/words?done=saved&entry=wish.words', /Saved\. It is on the site now\./], ['/admin/people?done=removed&entry=999', /They have been taken off the list since\./],
+    ['/admin/words?done=saved&entry=wish', /Saved\. It is on the site now\./], ['/admin/people?done=removed&entry=999', /They have been taken off the list since\./],
   ]) assert.match(wordsOf(await owner.page(at)), words, at)
 })
 
@@ -399,7 +399,8 @@ test('someone who was signed out as they saved finds all that they typed when th
     ['/admin/news/new', { title: 'Another', summary: 'Something', body: words }, { to: '/admin/news/new/look', press: 'look', then: 'save' }],
     [`/admin/news/${story}`, { body: words }],
     ['/admin/projects/new', { 'name': 'A project', 'amount': '12.50', 'facts-figure-1': '<b>9</b>', 'facts-words-1': 'something' }],
-    ['/admin/words/wish.words', { words }],
+    ['/admin/words/wish', { words }],
+    ['/admin/words/member-types', { 'types-5-name': 'Tea & "scones"', 'types-5-who': words, 'types-5-has': 'One\nTwo' }],
     ['/admin/slabs/1/1', { name: 'The "Quinces" & co' }],
     ['/admin/people/new', { name: 'Barnaby Thistle', email: 'barnaby@example.org', role: 'editor' }],
     [`/admin/people/${person}`, { name: 'Peregrine Quill & co' }],

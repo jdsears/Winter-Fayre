@@ -8,6 +8,7 @@ import { FORMS, TRAP, emailOf, formOf, readForm } from '../server/forms.js'
 import { createMail } from '../server/mail.js'
 import { PAGES } from '../server/pages.js'
 import { createLimit, lineOf } from '../server/security.js'
+import { TEXTS } from '../server/texts.js'
 import { startSite, wordsOf } from './support/site.js'
 import { TYPED, boxesOf, sendForm, standInMail } from './support/forms.js'
 import { busyFor } from './support/work.js'
@@ -34,7 +35,7 @@ const said = (page) => wordsOf(page.match(/<p class="form-said"[\s\S]*?<\/p>/)?.
 const isThanked = (page) => /class="form form-sent"/.test(page)
 
 // A site with nothing in any list, and every page hidden.
-const BARE = { raising: [], wish: [], text: () => '', to: () => null }
+const BARE = { raising: [], wish: [], text: key => TEXTS[key].words, to: () => null }
 
 test('each form belongs to a page, and asks for a name and an address to reply to', () => {
   assert.deepEqual(PLACES.map(p => PAGES.find(q => q.path === p).key).sort(), Object.keys(FORMS).sort(), 'the tests fill in every one')
@@ -113,11 +114,26 @@ test('each other form says in its email what its page asked', async () => {
     assert.ok(isThanked((await fillIn(to, typed)).page), to)
     return [box.sent[0].subject, ...box.sent[0].text.split('\n\n')[1].split('\n')]
   }
-  assert.deepEqual(await lines('/events'), ['Volunteering: Ottoline Penhaligon', 'Name: Ottoline Penhaligon', 'Email: ottoline@example.org', 'I could help with: Sports Day, Introductions to businesses and sponsors'])
+  assert.deepEqual(await lines('/events'), ['Volunteering: Ottoline Penhaligon', 'Name: Ottoline Penhaligon', 'Email: ottoline@example.org', 'I could help with: Sports Day, Introductions'])
   assert.deepEqual(await lines('/become-a-member'), ['Supporter subscriptions: Peregrine Quill', 'Full name: Peregrine Quill', 'Email: peregrine.quill@example.org', 'The subscription for me: Alumni', 'My connection to the College: Old Wymondhamian'])
   // The PSA thinks of a business by its own name.
   assert.deepEqual(await lines('/business-supporters'), ["Business supporters: Quince & Daughters' Umbrellas", "Business name: Quince & Daughters' Umbrellas", 'Website address for your listing: quince.example.org', 'Contact name: Leocadia Quince', 'Email: leocadia@example.org', 'Your gift is for: Cricket covers'])
   assert.deepEqual(await lines('/pave-the-pavilion'), ['Pave the Pavilion: Leocadia Quince', 'Name: Leocadia Quince', 'Email: leocadia@example.org', 'My slab would be for: A team or a House'])
+})
+
+test('what a visitor is told once it has gone is for the PSA to say, and only then is it said', async (t) => {
+  const at = await startSite({ t, production: true, origin: 'https://psa.example.org', secret: 'an invented secret', mail: box.mail, formsTo: TO, now })
+  await at.db.together(async (q) => { for (const key of Object.keys(FORMS)) await q.rows('insert into texts (key, value) values ($1, $2)', [`${key}-form.thanks`, `Marmalade for ${key}, & "more".`]) })
+  at.app.forgetContent()
+  for (const [i, to] of PLACES.entries()) {
+    const { key } = PAGES.find(p => p.path === to)
+    const told = `Marmalade for ${key}, & "more".`
+    assert.ok(!wordsOf(await at.page(to)).includes('Marmalade'), to)
+    const slip = await fillIn(to, { email: 'ottoline' }, { at, headers: from(40 + i) })
+    assert.ok(!wordsOf(slip.page).includes('Marmalade'), to)
+    const { page } = await fillIn(to, {}, { at, headers: from(40 + i) })
+    assert.ok(isThanked(page) && wordsOf(page).includes(`Thank you ${told}`), to)
+  }
 })
 
 test('of what is ticked, only what there was to tick is read, and nothing need be', async () => {

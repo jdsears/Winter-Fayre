@@ -8,8 +8,10 @@
 //   /admin/password   where someone chooses a password, or changes it
 //   /admin/sign-out
 //   /admin/log        who changed what and when, for owners
-//   and the rest      routes/: totals, passages, pages, slabs, people,
-//                     awards, photographs, and last every list in lists.js
+//   /admin/site       every page of the site, whether it is on show, and
+//                     each with a pencil beside whatever can be changed
+//   and the rest      routes/: totals, words, slabs, people, awards,
+//                     photographs, and last every list in lists.js
 //
 // It has a lock of its own, so it stands outside the preview password.
 // Every answer is kept from search engines and never kept by a browser.
@@ -28,6 +30,8 @@ import { createPeople, emailFrom, KEY_LIKE, SESSION_LASTS_MS } from './people.js
 import { createPasswords, TOO_MANY } from './passwords.js'
 import { invitation, passwordChanged, signInLink } from './letters.js'
 import { latest } from './log.js'
+import { fromOf } from './from.js'
+import { drawEditing } from './editing.js'
 import { OWNERS_ONLY } from './lists.js'
 import { MOST_ROWS } from './awards.js'
 import { pageByKey } from '../pages.js'
@@ -39,8 +43,8 @@ import { renderDesk, renderLog, renderPlain } from '../render/admin/desk.js'
 import { renderGuide } from '../render/admin/guide.js'
 import { passwordRoutes } from './routes/password.js'
 import { totalRoutes } from './routes/totals.js'
+import { siteRoutes } from './routes/site.js'
 import { wordRoutes } from './routes/words.js'
-import { pageRoutes } from './routes/pages.js'
 import { slabRoutes } from './routes/slabs.js'
 import { peopleRoutes } from './routes/people.js'
 import { awardRoutes } from './routes/awards.js'
@@ -126,6 +130,10 @@ export function createAdmin({ db, origin, production, secret, mail, passwords = 
   // them who changed it.
   const sendChanged = (who) => mail?.send({ id: crypto.randomUUID(), to: [who.email], ...passwordChanged({ who, origin }) })
 
+  // The page of the site that someone is changing something from, if they
+  // are, and it is one that has been written.
+  const cameFrom = (req) => { const from = fromOf(req.query.from ?? req.body?.from); return from && content.isWritten(from.page) ? from : null }
+
   // What the screens in routes/ are given to work with.
   const desk = {
     db,
@@ -142,10 +150,37 @@ export function createAdmin({ db, origin, production, secret, mail, passwords = 
     mayGuess: (req) => guesses.take(`signed in ${req.who.id}`),
     guessed: (req) => guesses.clear(`signed in ${req.who.id}`),
     mayHaveLink: (req) => links.take(`their own ${req.who.email}`),
-    view: (req, more = {}) => ({ ...base, page: null, form: null, who: req.who, at: req.path, token: req.who && tokenFor(req.who), once: newOnce(), now: now(), ...more }),
+    view: (req, more = {}) => ({ ...base, page: null, form: null, who: req.who, at: req.path, from: cameFrom(req), token: req.who && tokenFor(req.who), once: newOnce(), now: now(), ...more }),
     show: (req, res, page, status = 200) => send(req, res, page, { status, keepOut: true, kept: false }),
+    // For a form that something longer is written in, with links to pages.
+    writing: async req => desk.view(req, { pages: (await content.get()).open }),
     say: (req, res, status, words) => desk.show(req, res, renderPlain(desk.view(req), words), status),
     go: (res, to) => res.redirect(303, to),
+    // Where someone goes once something has been done. If a pencil on a
+    // page of the site led them to it, back to what they changed there, or
+    // to where it would be, and otherwise to its own screen.
+    //   at, done, entry   what was done, and to what, for that page to say
+    //                     (routes/site.js)
+    //   marks             what to look for on it, the best of them first
+    //   otherwise         its own screen
+    async finish(req, res, { at, done, entry = null, marks, otherwise }) {
+      const view = desk.view(req)
+      let { from } = view
+      if (!from) return desk.go(res, otherwise)
+      const site = await content.get()
+      // A story's own page moves with it, and goes if it has no words now.
+      if (from.story && !site.storyPages.some(s => s.slug === from.story)) {
+        const moved = at === 'news' && site.storyPages.find(s => s.id === entry)
+        from = fromOf(moved ? `news/${moved.slug}` : 'news')
+      }
+      const { edit } = drawEditing(view, { site, from })
+      const mark = marks.find(m => edit.has(m))
+      return desk.go(res, `${from.at}?at=${at}&done=${done}${entry ? `&entry=${entry}` : ''}${mark ? `#${mark}` : ''}`)
+    },
+    // What to say of something that has just been done, by its kind: each
+    // of the routes adds its own. Each is given the request, what was done
+    // and what it was done to.
+    saidOf: {},
     // Whether what was sent came from a page of this session's own.
     ours: (req) => fromHere(req) && same(req.body?.token, tokenFor(req.who)),
     // Changes something, all of it or none, and shows visitors at once.
@@ -299,7 +334,7 @@ export function createAdmin({ db, origin, production, secret, mail, passwords = 
     await desk.show(req, res, renderLog(desk.view(req), { changes: await latest(db, { owner: true, most: 50, before }), before }))
   })
 
-  for (const add of [passwordRoutes, totalRoutes, wordRoutes, pageRoutes, slabRoutes, peopleRoutes, awardRoutes, photoRoutes, listRoutes]) add(router, desk)
+  for (const add of [passwordRoutes, siteRoutes, totalRoutes, wordRoutes, slabRoutes, peopleRoutes, awardRoutes, photoRoutes, listRoutes]) add(router, desk)
   router.use((req, res) => desk.say(req, res, 404, { title: 'There is nothing at this address', words: 'It may have a slip in it. Everything here starts from the first screen.', back: ['/admin', 'Home'] }))
 
   return { router, whoIs }

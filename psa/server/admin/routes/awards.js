@@ -2,6 +2,7 @@
 // order of the trophies, and loading them from a file (../awards.js).
 
 import { idOf } from '../index.js'
+import { withFrom } from '../from.js'
 import { looksWhole } from '../names.js'
 import { MOST_LETTERS, moveIn, putIn, readWinners, readYear, saveYear, trophies, weigh, yearsOf } from '../awards.js'
 import { note } from '../log.js'
@@ -16,19 +17,26 @@ export function awardRoutes(router, desk) {
   const { db, now } = desk
 
   // A year at once: every trophy there is, with a box for who won it.
-  const yearIn = (req) => { const year = idOf(req.params.year); return year >= 1950 && year <= 2100 ? year : null }
+  const asYear = (text) => { const year = idOf(text); return year >= 1950 && year <= 2100 ? year : null }
+  const yearIn = (req) => asYear(req.params.year)
+  // What there is to say of a year that has been saved, for its own screen
+  // and for the page the winners are on (site.js).
+  desk.saidOf.year = async (req, done, entry) => {
+    const year = asYear(entry)
+    if (done !== 'saved' || !year) return null
+    const some = (await trophies(db, year)).some(t => t.hidden)
+    return desk.saved('awards', `Saved. They are on the site now${some ? ', but for any marked below as hidden' : ''}.`)
+  }
   router.get('/awards/year', async (req, res) => {
     // The one after the latest, as long as it has come.
     const [latest = 0] = await yearsOf(db)
     const today = Number(dayOf(now()).slice(0, 4))
-    desk.go(res, `/admin/awards/year/${Math.max(Math.min(latest + 1, today), latest && latest < today ? latest + 1 : today)}`)
+    desk.go(res, withFrom(desk.view(req).from, `/admin/awards/year/${Math.max(Math.min(latest + 1, today), latest && latest < today ? latest + 1 : today)}`))
   })
   router.get('/awards/year/:year', async (req, res, next) => {
     const year = yearIn(req)
     if (!year) return next()
-    const list = await trophies(db, year)
-    const said = list.some(t => t.hidden) ? 'Saved. They are on the site now, but for any marked below as hidden.' : 'Saved. They are on the site now.'
-    await desk.show(req, res, renderYear(desk.view(req), { year, years: await yearsOf(db), list, form: { errors: {} }, done: req.query.done === 'saved' && await desk.saved('awards', said) }))
+    await desk.show(req, res, renderYear(desk.view(req), { year, years: await yearsOf(db), list: await trophies(db, year), form: { errors: {} }, done: await desk.saidOf.year(req, req.query.done, year) }))
   })
   router.post('/awards/year/:year', async (req, res, next) => {
     const year = yearIn(req)
@@ -48,7 +56,7 @@ export function awardRoutes(router, desk) {
     const whole = req.body.sure ? [] : changed.filter(t => looksWhole(t.winner)).map(t => t.key)
     if (Object.keys(errors).length || whole.length) return again('This has not been saved yet. Please look at what is marked below.', 422, { errors, whole })
     const theirs = await desk.change(q => saveYear(q, sent, { year, who: req.who, did: n => `changed ${winners(n)} of ${year} in Award winners` }))
-    if (!theirs) return desk.go(res, `/admin/awards/year/${year}?done=saved#said`)
+    if (!theirs) return desk.finish(req, res, { at: 'year', done: 'saved', entry: year, marks: ['edit-awards-year', 'edit-awards'], otherwise: `/admin/awards/year/${year}?done=saved#said` })
     // Each box says what is there now, so that saving again takes its place.
     // Those that were not touched are drawn as they are.
     const present = new Map((await trophies(db, year)).map(t => [t.key, t.winner]))
@@ -67,7 +75,7 @@ export function awardRoutes(router, desk) {
       if (moved) await note(q, req.who, `moved ${moved} ${req.body.do === 'up' ? 'up' : 'down'} in Award winners`)
     })
     const at = (await trophies(db, 0)).findIndex(t => (award ? t.award === award : t.key === key))
-    desk.go(res, `/admin/awards/order#${award ? 'a' : 't'}${at}`)
+    desk.go(res, withFrom(desk.view(req).from, `/admin/awards/order#${award ? 'a' : 't'}${at}`))
   }))
 
   // From a file: chosen, looked at, and only then added. The file is kept
@@ -94,6 +102,6 @@ export function awardRoutes(router, desk) {
     const weighed = await weigh(db, found.winners)
     if (weighed.whole.length && !req.body.sure) return desk.show(req, res, renderFound(desk.view(req), { ...found, text, weighed, said: 'Nothing has been added yet. If what is marked below is right as it is, please tick the box to say so.' }), 422)
     await desk.change(q => putIn(q, found.winners, { who: req.who, did: n => `loaded ${winners(n)} from a file into Award winners` }))
-    desk.go(res, '/admin/awards?done=loaded#said')
+    return desk.finish(req, res, { at: 'awards', done: 'loaded', marks: ['edit-awards'], otherwise: '/admin/awards?done=loaded#said' })
   }))
 }

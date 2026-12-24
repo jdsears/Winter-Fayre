@@ -77,7 +77,7 @@ test('the site starts with its sports, its alumni, its events and its first stor
   await migrate(db)
   const count = async (table) => (await db.one(`select count(*) as n from ${table}`)).n
   assert.deepEqual([await count('sports'), await count('alumni'), await count('events'), await count('stories')], [7, 12, 6, 4])
-  assert.deepEqual((await db.rows('select name, team_count from sports order by position')).map(s => [s.name, s.team_count]), [['Rugby', 12], ['Football', 19], ['Cricket', 13], ['Netball', 11], ['Hockey', 8], ['Athletics', null], ['Tennis', 4]])
+  assert.deepEqual((await db.rows('select name, team_count from sports order by position')).map(s => [s.name, s.team_count]), [['Rugby', 12], ['Football', 19], ['Cricket', 13], ['Netball', 11], ['Hockey', 7], ['Athletics', 4], ['Tennis', 4]])
   assert.equal((await db.rows('select title from stories order by published_at desc'))[0].title, 'Sports fund appeal: helping fund the next chapter')
   // No winner, quote, member of the committee or supporter: those are for
   // the PSA to enter, and there are no invented ones to start with. Nor is

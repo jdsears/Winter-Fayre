@@ -9,6 +9,7 @@ import { FIRST_OWNER } from '../../admin/people.js'
 import { dusk } from '../pictures.js'
 import { doneBox, screen, way, ways } from './frame.js'
 import { initials } from './menu.js'
+import { SMALL_CARD } from '../cards.js'
 import { events, group, lines, news, paving, photo, pound, shop, speech, trophy } from './icons.js'
 
 const changesIn = (view, changes, cls = 'log') => html`<ul class="${cls}">${changes.map(c => html`
@@ -20,8 +21,12 @@ const changesIn = (view, changes, cls = 'log') => html`<ul class="${cls}">${chan
 const TILES = [['news', news], ['events', events], ['photos', photo, 'Photographs'], ['awards', trophy], ['quotes', speech], ['committee', group], ['projects', pound], ['supporters', shop], ['slabs', paving, 'The terrace']]
 const tiles = (standing, owner) => html`<ul class="tiles-desk">${TILES.filter(([key]) => owner || !OWNERS_ONLY.has(key)).map(([key, icon, name = LISTS.get(key).name]) => html`
     <li><a class="tile-to" href="/admin/${key}"><span class="tile-icon">${icon}</span><span class="tile-name">${name}</span> <span class="tile-words">${standing[key]}</span></a></li>`)}${owner && html`
-    <li class="tile-rest"><a class="tile-to" href="#menu" data-side-open><span class="tile-icon">${lines}</span><span class="tile-name">Everything else</span> <span class="tile-words">Words, pages, people</span></a></li>`}
+    <li class="tile-rest"><a class="tile-to" href="#menu" data-side-open><span class="tile-icon">${lines}</span><span class="tile-name">Everything else</span> <span class="tile-words">Totals, words, people</span></a></li>`}
   </ul>`
+
+// The way most things are changed, with a glimpse of the pages.
+const FANNED = ['support', 'pavilion', 'home']
+const toPages = ({ assets: { cards } }) => html`<a class="tile-to tile-pages" href="/admin/site"><span class="tile-name">Edit the pages</span> <span class="tile-words">See each page as visitors do, and press the pencil beside whatever you would like to change.</span><span class="tile-fan">${FANNED.map(key => html`<img src="${cards.small[key]}" width="${SMALL_CARD.width}" height="${SMALL_CARD.height}" alt="" decoding="async">`)}</span></a>`
 
 // The first few things the site is waiting for, and the rest folded away.
 const AT_ONCE = 4
@@ -89,6 +94,7 @@ export function renderDesk(view, { missing, changes, standing, funds, gifts, own
 <div class="desk-most">
 <section class="desk-part-of" aria-labelledby="look-after">
   <h2 class="desk-under" id="look-after">What would you like to change?</h2>
+  ${toPages(view)}
   ${tiles(standing, owner)}
 </section>
 ${missing.length > 0 && html`<section class="desk-part-of" aria-labelledby="missing">

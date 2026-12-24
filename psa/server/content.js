@@ -15,8 +15,9 @@
 import { PAGES, pageByKey } from './pages.js'
 import { PLACES } from './places.js'
 import { PHOTO } from './media/index.js'
-import { TEXTS } from './texts.js'
+import { PARTS, TEXTS, givenAs } from './texts.js'
 import { dayOf } from './days.js'
+import { linesOf, partsOf } from '../shared/prose.js'
 
 export const KEPT_FOR_MS = 10 * 1000
 
@@ -25,18 +26,18 @@ const LISTS = {
   texts: 'select key, value from texts',
   projects: 'select id, slug, name, place, summary, details, button, facts, status, amount_pence as amount, amount_unit as unit, raised_pence as raised, raised_on as "raisedOn", photograph_id as "photographId" from projects where published order by position, id',
   sports: 'select id, name, team_count as "teamCount", honours, teams, alumni_words as "alumniWords" from sports where published order by position, id',
-  alumni: 'select sport_id as "sportId", name, note from alumni where published order by position, id',
-  awards: 'select year, award, category, detail, winner from awards where published order by position, id',
-  quotes: 'select speaker, name, words, photograph_id as "photographId" from quotes where published order by position, id',
-  committee: 'select name, role, photograph_id as "photographId" from committee where published order by position, id',
-  events: 'select name, happens, on_day as "onDay", words, label, link, leads_to as "leadsTo" from events where published order by position, id',
+  alumni: 'select id, sport_id as "sportId", name, note from alumni where published order by position, id',
+  awards: 'select id, year, award, category, detail, winner from awards where published order by position, id',
+  quotes: 'select id, speaker, name, words, photograph_id as "photographId" from quotes where published order by position, id',
+  committee: 'select id, name, role, photograph_id as "photographId" from committee where published order by position, id',
+  events: 'select id, name, happens, on_day as "onDay", words, label, link, leads_to as "leadsTo" from events where published order by position, id',
   // Only a business the College has approved, and never what is noted about it.
-  supporters: 'select name, link from supporters where approved and published order by position, id',
+  supporters: 'select id, name, link from supporters where approved and published order by position, id',
   // A name is read only with a slab that has been paid for.
   slabs: "select row_number as row, column_number as column, paid as gold, case when paid then shown_name else '' end as name from slabs order by row_number, column_number",
   // A kind of slab is shown once the PSA has agreed what it costs.
-  levels: 'select name, recognition, price_pence as price from slab_levels where published and price_pence is not null order by position, id',
-  stories: 'select slug, title, label, summary, body, leads_to as "leadsTo", published_at as "at", photograph_id as "photographId" from stories where published_at <= $1 order by published_at desc, id',
+  levels: 'select id, name, recognition, price_pence as price from slab_levels where published and price_pence is not null order by position, id',
+  stories: 'select id, slug, title, label, summary, body, leads_to as "leadsTo", published_at as "at", photograph_id as "photographId" from stories where published_at <= $1 order by published_at desc, id',
   photographs: `select ${PHOTO} from photographs`,
   places: 'select key, photograph_id as "photographId" from places',
 }
@@ -45,10 +46,8 @@ const LISTS = {
 // clock as says when a story was published.
 const TOLD = { stories: now => [new Date(now)] }
 
-const linesOf = (text) => text.split(/\r?\n/).map(l => l.trim()).filter(Boolean)
 // The photographs between the paragraphs of a story, by their numbers.
-const PHOTO_LINE = /^\s*\[photo (\d{1,9})\]\s*$/gim
-export const photosIn = (body) => [...body.matchAll(PHOTO_LINE)].map(m => Number(m[1]))
+export const photosIn = (body) => partsOf(body).filter(p => p.kind === 'photo').map(p => p.id)
 
 // The page that shows the picture of a project. The home page shows those
 // that have been funded, and the first of those being raised for and of
@@ -107,14 +106,23 @@ export function createContent({ db, built, now = () => Date.now(), log = console
     // Something that can still be given to, by the name in its address.
     const fund = (slug) => projects.find(p => p.slug === slug && p.status !== 'funded') || null
 
+    // One of the texts of the pages, as it stands (texts.js).
+    const text = (key) => {
+      if (!TEXTS[key]) throw new Error(`There is no text called ${key} (server/texts.js)`)
+      return written.has(key) ? givenAs(TEXTS[key], written.get(key)) : TEXTS[key].words
+    }
+
     return {
       isOpen,
       to,
       open: PAGES.filter(p => isOpen(p.key)),
-      // One of the passages in texts.js, as it stands.
-      text(key) {
-        if (!TEXTS[key]) throw new Error(`There is no passage called ${key} (server/texts.js)`)
-        return written.get(key) ?? TEXTS[key].words
+      // A link that someone has typed, as it is drawn (words.js).
+      linkTo: address => address,
+      text,
+      // Those of one part of a page: part('home-top')('title').
+      part(name) {
+        if (!PARTS[name]) throw new Error(`There is no part called ${name} (server/texts.js)`)
+        return id => text(`${name}.${id}`)
       },
       // Whether an address on this site has a page a visitor may see.
       isAt(address) {

@@ -125,7 +125,7 @@ test('one is looked at where it is to go, put there, and taken off, and a visito
 
   const saved = await editor.post(at, { ...boxesOf(seen, '<form class="bar-in"'), do: 'save' })
   assert.equal(saved.headers.get('location'), '/admin/photos?done=photo&entry=home-sport#p-home-sport')
-  assert.match(wordsOf(await editor.page('/admin/photos?done=photo&entry=home-sport')), /beside "Sport is not an extra here" It is on the site now\./)
+  assert.match(wordsOf(await editor.page('/admin/photos?done=photo&entry=home-sport')), /beside the words about sport at the College It is on the site now\./)
   assert.ok((await visitor()).includes(small))
   assert.doesNotMatch(await visitor(), /pavilion-wide/, "the site's own picture has made way for it")
   const given = await site.get(`/media/${small}`)

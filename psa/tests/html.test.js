@@ -2,7 +2,8 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { html, raw, httpsOnly } from '../server/html.js'
+import { html, raw } from '../server/html.js'
+import { httpsOnly } from '../shared/links.js'
 
 test('whatever is put into a page comes out as plain text', () => {
   const planted = `<script>alert('x')</script> & "more"`

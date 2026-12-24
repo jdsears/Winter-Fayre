@@ -21,15 +21,18 @@ const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 const each = (selector, start) => { for (const el of document.querySelectorAll(selector)) start(el) }
 
 startMenu(document)
-each('[data-count-up]', el => startCount(el, { calm }))
-each('[data-monthly]', startMonthly)
-each('[data-double]', startDouble)
-each('[data-copy]', el => startCopy(el))
-each('[data-slabs]', el => startSlabs(el))
-each('[data-film]', el => startFilm(el, { calm, saving: Boolean(navigator.connection?.saveData) }))
-each('[data-terrace]', el => startTerrace(el, { calm }))
-each('[data-walk]', el => startWalk(el, { calm }))
-startRise(document, { calm })
-// One gold shimmer across the shield as someone arrives, and not on the
-// pages they go on to.
-if (!calm && justArrived(document.referrer, window.location.origin)) document.documentElement.classList.add('shimmer')
+// A page that is being edited in the admin keeps still, as it was drawn.
+if (!document.body.matches('[data-editing]')) {
+  each('[data-count-up]', el => startCount(el, { calm }))
+  each('[data-monthly]', startMonthly)
+  each('[data-double]', startDouble)
+  each('[data-copy]', el => startCopy(el))
+  each('[data-slabs]', el => startSlabs(el))
+  each('[data-film]', el => startFilm(el, { calm, saving: Boolean(navigator.connection?.saveData) }))
+  each('[data-terrace]', el => startTerrace(el, { calm }))
+  each('[data-walk]', el => startWalk(el, { calm }))
+  startRise(document, { calm })
+  // One gold shimmer across the shield as someone arrives, and not on the
+  // pages they go on to.
+  if (!calm && justArrived(document.referrer, window.location.origin)) document.documentElement.classList.add('shimmer')
+}

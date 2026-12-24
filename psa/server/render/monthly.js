@@ -6,6 +6,7 @@
 // choose it again on JustGiving.
 
 import { html } from '../html.js'
+import { writer } from '../words.js'
 import { inSentence } from '../figures.js'
 import { MONTHLY, MONTHLY_FIRST, pounds, worth } from '../../shared/giving.js'
 import { document, giveLink, titled } from './layout.js'
@@ -14,11 +15,13 @@ import { tick } from './form.js'
 
 const aYear = (gift) => worth(gift, { giftAid: true }).total * 12
 
-const means = (next) => new Map([
-  [500, 'Training equipment that every team uses, every week.'],
-  [1000, 'A steady contribution towards the current appeal.'],
-  [2500, `A meaningful share of a project${next ? ` like ${inSentence(next.name)}` : ''}.`],
-  [5000, 'Helps the PSA commit to the next big project sooner.'],
+// What each gift makes possible. One of them ends with what is being
+// raised for now.
+const means = (says, next) => new Map([
+  [500, says('five')],
+  [1000, says('ten')],
+  [2500, `${says('twenty-five').replace(/\.$/, '')}${next ? ` like ${inSentence(next.name)}` : ''}.`],
+  [5000, says('fifty')],
 ])
 
 const calculator = () => html`<div class="calc" role="group" aria-label="What a monthly gift comes to" data-monthly>
@@ -41,21 +44,24 @@ const calculator = () => html`<div class="calc" role="group" aria-label="What a 
     </div>`
 
 export function renderMonthly(view) {
-  const { content } = view
-  const words = means(content.raising[0])
+  const { content, edit } = view
+  const { paragraphs } = writer(view)
+  const [top, possible, once] = ['monthly-top', 'monthly-possible', 'monthly-once'].map(content.part)
+  const words = means(possible, content.raising[0])
   return document({
     view,
     title: titled('Give monthly'),
     description: 'What a regular gift to sport at Wymondham College comes to over a year, with Gift Aid, and what it makes possible.',
     body: html`${pageTop({
-      over: 'Give monthly',
-      title: 'A little every month, a lot for sport',
-      words: html`<p class="soft hero-text">Regular gifts let the PSA plan ahead and commit to projects with confidence. Choose an amount, add Gift Aid if you can, and see what it adds up to.</p>`,
+      over: top('over'),
+      title: top('title'),
+      words: paragraphs(top('words'), 'soft hero-text'),
+      pencils: edit?.row(edit.words('monthly-top')),
       beside: calculator(),
     })}
-<section class="band band-cream" aria-labelledby="possible">
+<section class="band band-cream" aria-labelledby="possible">${edit?.row(edit.words('monthly-possible'))}
   <div class="wrap stack">
-    <h2 class="rise" id="possible">What regular giving makes possible</h2>
+    <h2 class="rise" id="possible">${possible('title')}</h2>
     <ul class="cards cards-small">${MONTHLY.map(gift => html`
       <li class="card card-edged rise">
         <h3 class="amount-name">${pounds(gift)}<span class="unseen"> a month</span></h3>
@@ -65,12 +71,12 @@ export function renderMonthly(view) {
     </ul>
   </div>
 </section>
-<section class="band band-white" aria-label="Other ways to give">
+<section class="band band-white" id="once" aria-label="Other ways to give">${edit?.row(edit.words('monthly-once'))}
   <div class="wrap halves halves-roomy">
     <div class="column">
-      <p class="eyebrow">Prefer a one-off gift?</p>
-      <h2 class="rise">Every gift counts</h2>
-      <p>Give any amount, once, on the PSA's sports page on JustGiving.</p>
+      ${once('over') && html`<p class="eyebrow">${once('over')}</p>`}
+      <h2 class="rise">${once('title')}</h2>
+      ${paragraphs(once('words'))}
       <p>${giveLink('btn btn-purple', 'Give once on JustGiving')}</p>
     </div>
     <div class="column">

@@ -41,10 +41,19 @@ export function slabRoutes(router, desk) {
     return slab && { ...slab, levelId: slab.levelId ?? '' }
   }
 
-  router.get('/slabs', async (req, res) => {
-    const slab = req.query.done === 'saved' && await at(req.query)
-    await show(req, res, { done: slab ? saved(slab) : req.query.done === 'size' && 'The terrace has its new size.' })
-  })
+  // What there is to say of one of them, or of how many there are, for
+  // their own screen and for the page they are on (site.js).
+  desk.saidOf.slabs = async (req, done, entry) => {
+    const [row, column] = String(entry || '').split('-')
+    const slab = done === 'saved' && await at({ row, column })
+    return slab ? saved(slab) : done === 'size' ? 'The terrace has its new size.' : null
+  }
+  const finish = (req, res, done, slab = null) => {
+    const entry = slab && `${slab.row}-${slab.column}`
+    return desk.finish(req, res, { at: 'slabs', done, entry, marks: ['edit-slabs'], otherwise: `/admin/slabs?done=${done}${entry ? `&entry=${entry}` : ''}#said` })
+  }
+
+  router.get('/slabs', async (req, res) => show(req, res, { done: await desk.saidOf.slabs(req, req.query.done, req.query.entry) }))
 
   router.post('/slabs', async (req, res) => {
     const { typed, values, errors } = readAll(SIZE, req.body)
@@ -65,7 +74,7 @@ export function slabRoutes(router, desk) {
       return null
     })
     if (stays) return again(`Row ${stays.row}, slab ${stays.column} would go, and it is someone's. Give them another slab first.`, 409)
-    desk.go(res, '/admin/slabs?done=size#said')
+    return finish(req, res, 'size')
   })
 
   const showOne = (req, res, slab, fields, form, status) => desk.show(req, res, renderSlab(desk.view(req), { slab, fields, form }), status)
@@ -102,8 +111,8 @@ export function slabRoutes(router, desk) {
     if (Object.keys(errors).length) return again()
     if (looking) {
       const site = await supposing(db, async q => (await put(q, req, { ...values, paid: true }, form.seen)) && desk.content.readWith(q))
-      if (site) return desk.show(req, res, asItWouldBe(desk.view(req), { site, page: 'pavilion', action: `/admin/slabs/${slab.row}/${slab.column}`, fields: carried(fields, typed), seen: form.seen, quiet: !values.paid }))
-    } else if (await desk.change(q => put(q, req, values, form.seen))) return desk.go(res, `/admin/slabs?done=saved&row=${slab.row}&column=${slab.column}#said`)
+      if (site) return desk.show(req, res, asItWouldBe(desk.view(req), { live: Boolean(req.body.live), site, page: 'pavilion', action: `/admin/slabs/${slab.row}/${slab.column}`, fields: carried(fields, typed), seen: form.seen, quiet: !values.paid }))
+    } else if (await desk.change(q => put(q, req, values, form.seen))) return finish(req, res, 'saved', slab)
     form.seen = slab.seen
     return again(THEIRS, 409)
   }

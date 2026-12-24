@@ -7,7 +7,7 @@
 
 import { html } from '../../html.js'
 import { LISTS, OWNERS_ONLY } from '../../admin/lists.js'
-import { chevron, cross, home, news, events, photo, trophy, speech, group, pound, paving, sliders, book, eye, lines } from './icons.js'
+import { chevron, cross, home, pages, news, events, photo, trophy, speech, group, pound, paving, sliders, book, eye, lines } from './icons.js'
 
 const list = (key) => [key, LISTS.get(key).name]
 // What there is, in the order it is looked for: the first part of its
@@ -15,17 +15,18 @@ const list = (key) => [key, LISTS.get(key).name]
 // folded away under a name of their own.
 const MENU = [
   ['', 'Home', home],
+  ['site', 'Pages', pages],
   [...list('news'), news],
   [...list('events'), events],
   ['photos', 'Photographs', photo],
   { name: 'People and awards', icon: trophy, of: [[...list('awards'), trophy], [...list('quotes'), speech], [...list('committee'), group], list('sports'), list('alumni')] },
   { name: 'Money and projects', icon: pound, of: [['totals', 'Totals'], list('projects'), list('supporters')] },
   { name: 'Pave the Pavilion', icon: paving, of: [['slabs', 'The terrace'], list('levels')] },
-  { name: 'Settings', icon: sliders, of: [['pages', 'Pages'], ['words', 'Words and key figures'], ['people', 'People'], ['log', 'The log']] },
+  { name: 'Settings', icon: sliders, of: [['words', 'Words and key figures'], ['people', 'People'], ['log', 'The log']] },
   ['guide', 'The guide', book],
 ]
 // Along the foot of a phone, where there is room for a short word each.
-const TABS = [['', 'Home', home], ['news', 'News', news], ['events', 'Events', events], ['photos', 'Photos', photo]]
+const TABS = [['', 'Home', home], ['site', 'Pages', pages], ['news', 'News', news], ['photos', 'Photos', photo]]
 
 // Some addresses are part of something with another name.
 const PART_OF = { places: 'photos' }

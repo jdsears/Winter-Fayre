@@ -68,7 +68,7 @@ export async function fillWithInvented(db) {
   ]) await db.rows('insert into quotes (speaker, name, words, published) values ($1, $2, $3, true)', [speaker, name, words])
   await db.rows("update projects set raised_pence = 40000, raised_on = '2027-01-12' where slug = 'cricket-covers'")
   await db.rows("update projects set raised_pence = 7000, raised_on = '2027-01-12' where slug = 'colours-legacy-fund'")
-  await db.rows("insert into texts (key, value) values ('news.term', '£1,200')")
+  await db.rows("insert into texts (key, value) values ('news-top.raised', '£1,200')")
   for (const [i, [name, role]] of COMMITTEE.entries()) await db.rows('insert into committee (name, role, position) values ($1, $2, $3)', [name, role, i])
   await db.rows("update slab_levels set price_pence = position * 250 where name <> 'Business slab'")
   for (const [i, s] of SUPPORTERS.entries()) await db.rows('insert into supporters (name, link, approved, published, private_note, position) values ($1, $2, $3, $4, $5, $6)', [s.name, s.link || '', Boolean(s.approved), s.published !== false, NOTED, i])
