@@ -151,7 +151,7 @@ Where the live site differs from the design:
 5. **Cricket covers:** three quotes have been obtained. Never name a supplier. Write "up to 10 teams".
 6. **Partner clubs:** Morley Youth Football Club may be named. No other club, until John says it is confirmed.
 7. **Business supporters** get a listing and a link marked `rel="sponsored noopener"`, and nothing else.
-8. **The Director of Sport's welcome is used word for word.** Do not edit it.
+8. **The Director of Sport's welcome is used word for word.** Do not edit it. One thing in it has been changed, at John's word (24 December 2026): it says 70 teams, as the rest of the site does, and not 69.
 
 ## Figures
 
