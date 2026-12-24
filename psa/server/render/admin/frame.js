@@ -54,6 +54,7 @@ ${body}
 ${who && html`<footer class="desk-foot">
   <div class="desk-row desk-ends">
     <p class="small">You are signed in as ${who.name}.</p>
+    <a class="more" href="/admin/guide">How to look after the site</a>
     <form method="post" action="/admin/sign-out">${tokenIn(view)}<button class="btn btn-outline btn-small" type="submit">Sign out</button></form>
   </div>
 </footer>`}

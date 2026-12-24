@@ -26,6 +26,7 @@ import { pageByKey } from '../pages.js'
 import { whatIsMissing } from './missing.js'
 import { renderSignIn, renderSent, renderEnter } from '../render/admin/signin.js'
 import { renderDesk, renderLog, renderPlain } from '../render/admin/desk.js'
+import { renderGuide } from '../render/admin/guide.js'
 import { totalRoutes } from './routes/totals.js'
 import { wordRoutes } from './routes/words.js'
 import { pageRoutes } from './routes/pages.js'
@@ -176,6 +177,7 @@ export function createAdmin({ db, origin, production, secret, mail, now, log, ba
     ])
     await desk.show(req, res, renderDesk(desk.view(req), { missing, changes, owner }))
   })
+  router.get('/guide', (req, res) => desk.show(req, res, renderGuide(desk.view(req))))
   router.get('/log', async (req, res) => {
     const before = idOf(req.query.before)
     await desk.show(req, res, renderLog(desk.view(req), { changes: await latest(db, { owner: true, most: 50, before }), before }))

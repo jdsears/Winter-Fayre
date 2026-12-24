@@ -784,6 +784,19 @@ async function in3d(where, { name, begun, most }, { width, height }, work) {
     })
   })
 }
+// Waits for a picture's own time to pass. A picture moves on by a tenth of a
+// second at most for each time it is drawn (client/stage.js), so on a slow
+// machine it is still on its way long after the clock says that it is there.
+const drawnFor = (page, seconds) => page.evaluate(most => new Promise(done => {
+  let last = 0, sum = 0
+  const frame = (ms) => {
+    if (last) sum += Math.min(0.1, (ms - last) / 1000)
+    last = ms
+    if (sum < most) requestAnimationFrame(frame)
+    else done()
+  }
+  requestAnimationFrame(frame)
+}), seconds)
 const stopDrawing = (page) => page.evaluate(() => document.querySelector('.stage-canvas').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext())
 
 // The walk round the fields on the home page, in 3D, from stop to stop.
@@ -871,7 +884,7 @@ async function terraceOver({ width, height }) {
     await page.evaluate(() => window.scrollTo({ top: scrollY + document.querySelector('[data-terrace]').getBoundingClientRect().top + 1, behavior: 'instant' }))
     await page.waitForFunction(() => document.querySelector('.terracing .stage.on'), null, { timeout: 60000 })
     sendsNothing(where, page)
-    await page.waitForTimeout(1500)
+    await drawnFor(page, 1.2)
     const { found, runs } = await page.evaluate(look, '.terrace')
     for (const f of found) problem(where, f)
     let now = await read()
@@ -886,13 +899,13 @@ async function terraceOver({ width, height }) {
     // Then the grid. One is picked there, and is said over the picture too.
     await page.evaluate(() => window.scrollTo({ top: scrollY + document.querySelector('.paving').getBoundingClientRect().top - document.querySelector('[data-stage]').getBoundingClientRect().height - 24, behavior: 'instant' }))
     await page.locator('[data-slab="Row 1, slab 2"]').click()
-    await page.waitForTimeout(3200)
+    await drawnFor(page, 2.2)
     now = await read()
     if ([now.pressed, now.said, now.at].some(w => w !== 'Row 1, slab 2') || now.shown < 0.99) problem(where, `picked in the grid: "${now.pressed}", "${now.said}", and over the picture "${now.at}"`)
     if (await show('picked') === empty) problem(where, 'the picture has not changed for the slab that was picked')
     // The same one again is put back.
     await page.locator('[data-slab="Row 1, slab 2"]').click()
-    await page.waitForTimeout(3200)
+    await drawnFor(page, 2.2)
     now = await read()
     if (now.pressed || now.at || now.shown > 0.01) problem(where, `put back: "${now.pressed}", and over the picture "${now.at}"`)
 
@@ -904,7 +917,7 @@ async function terraceOver({ width, height }) {
       const s = seen(viewOf(plan, now.stage.width / now.stage.height, { slab: picked, down: (height * 0.4 - now.band.top) / now.band.height }), now.stage.width / now.stage.height, { ...plan.at[i], z: 0.05 })
       const on = [now.stage.left + (1 + s.across) / 2 * now.stage.width, now.stage.top + (1 - s.up) / 2 * now.stage.height]
       await (width < 700 ? page.touchscreen.tap(...on) : page.mouse.click(...on))
-      await page.waitForTimeout(3200)
+      await drawnFor(page, 2.2)
       now = await read()
       // One that is bought is gold already, and says whose it is.
       const bought = name === 'Row 2, slab 4'
@@ -947,8 +960,9 @@ async function no3d({ of, why, width = 390, height = 844, to = '', draws = true,
 
 // Every screen of the admin, at each of the widths John set for it. The
 // page is made wider under the same browser, as a phone is when turned.
+//   sheets   how many of paper it takes, if it is for printing
 const DESK_WIDTHS = [320, 360, 375, 390, 768, 1024, 1440]
-async function deskScreen({ name, path: to, status = 200, who = OWNER }) {
+async function deskScreen({ name, path: to, status = 200, who = OWNER, sheets = null }) {
   const where = `admin, ${name}`
   await visit(where, { base: looked, path: to, status }, { viewport: { width: 320, height: WIDTHS[320] }, ...(who && await as(who)) }, async (page) => {
     await page.evaluate(() => { for (const d of document.querySelectorAll('details')) d.open = true })
@@ -965,6 +979,11 @@ async function deskScreen({ name, path: to, status = 200, who = OWNER }) {
     const [heads, back] = await page.evaluate(() => [document.querySelectorAll('h1').length, document.querySelectorAll('.desk-back').length])
     if (heads !== 1) problem(where, `has ${heads} main headings`)
     if (who && to !== '/admin' && !back) problem(where, 'has no way back')
+    if (sheets) {
+      const paper = await page.pdf({ path: path.join(SHOTS, `admin-${name}.pdf`), preferCSSPageSize: true, printBackground: true })
+      const took = paper.toString('latin1').match(/\/Type\s*\/Page\b/g).length
+      if (took !== sheets) problem(where, `takes ${took} sheets of paper, not ${sheets}`)
+    }
   }, [status])
 }
 const cookies = new Map()
@@ -986,7 +1005,7 @@ async function deskScreens() {
     { name: 'photo', path: `/admin/photos/${album.desk.match}` }, { name: 'photo-editor', path: `/admin/photos/${album.desk.board}`, who: EDITOR }, { name: 'photo-film', path: `/admin/photos/${album.desk.match}/film` }, { name: 'photo-delete', path: `/admin/photos/${album.desk.match}/delete` },
     { name: 'place', path: '/admin/places/home-sport' }, { name: 'place-put', path: `/admin/places/story-welcome?photo=${album.desk.match}` }, { name: 'news-photo', path: `/admin/news/${entries.news}/photo` }, { name: 'news-photo-put', path: `/admin/news/${entries.news}/photo?photo=${album.desk.coat}` },
     { name: 'people', path: '/admin/people' }, { name: 'people-new', path: '/admin/people/new' }, { name: 'person', path: `/admin/people/${await one('admins', "role = 'editor'")}` }, { name: 'person-remove', path: `/admin/people/${await one('admins', "role = 'editor'")}/remove` },
-    { name: 'log', path: '/admin/log' }, { name: 'nothing', path: '/admin/nothing-here', status: 404 }, { name: 'owners-only', path: '/admin/slabs', who: EDITOR, status: 403 },
+    { name: 'guide', path: '/admin/guide', sheets: 1 }, { name: 'log', path: '/admin/log' }, { name: 'nothing', path: '/admin/nothing-here', status: 404 }, { name: 'owners-only', path: '/admin/slabs', who: EDITOR, status: 403 },
   ]
 }
 

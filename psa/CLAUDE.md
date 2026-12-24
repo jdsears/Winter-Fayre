@@ -165,6 +165,7 @@ How it is made, and what a change to it must keep:
 - **Looking first is the site's own page,** drawn from the change made and then undone (`supposing`), and never a copy of how a page looks.
 - **A photograph is the consent behind it.** None is added without the tick, a visitor is given one only while it is on a page they can open (`photographs` in `server/content.js`), and deleting one is never an owner's alone. Its files are written down as loose before they are put in the storage and before they are let go of (`loose_files`), so that whatever goes wrong in between they are found and deleted. A new place for one is an entry in `server/places.js`, or `photo` on a list, and the page must read well without it.
 - It works with no script. The script asks before someone leaves with something typed and not saved, and fills in the link that was sent.
+- **The guide** (`server/render/admin/guide.js`, at `/admin/guide`) tells a volunteer how to use all of this on one sheet of paper. If a screen, a button or what someone may do changes, it changes in the same piece of work.
 
 ## Forms and email
 

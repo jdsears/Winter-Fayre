@@ -34,7 +34,8 @@ export function renderDesk(view, { missing, changes, owner }) {
     title: name === FIRST_OWNER ? 'Hello' : `Hello, ${name.split(' ')[0]}`,
     tab: 'Start',
     first: html`<p class="soft desk-about">Whatever you change here is on the site at once.</p>
-    <p class="buttons">${owner && html`<a class="btn btn-gold" href="/admin/totals">Update a total</a>`}<a class="btn ${owner ? 'btn-line' : 'btn-gold'}" href="/admin/news/new">Add a news story</a></p>`,
+    <p class="buttons">${owner && html`<a class="btn btn-gold" href="/admin/totals">Update a total</a>`}<a class="btn ${owner ? 'btn-line' : 'btn-gold'}" href="/admin/news/new">Add a news story</a></p>
+    <p><a class="more more-gold" href="/admin/guide">How to look after the site</a></p>`,
     body: html`${missing.length > 0 && html`<section class="desk-part-of" aria-labelledby="missing">
   <h2 class="desk-under" id="missing">What the site is waiting for</h2>
   ${ways(missing.slice(0, AT_ONCE).map(wanting))}

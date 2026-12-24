@@ -157,7 +157,8 @@ test('nothing from a form is kept in the database or the log, whether or not it 
   const resend = async (to, { body }) => new Response(JSON.stringify({ name: 'validation_error', message: `Refused: ${body}` }), { status: answer })
   const mail = createMail({ key: 're_invented', from: 'PSA <psa@example.org>', ask: resend, pause: 1, log: { error: (...w) => logged.push(w.join(' ')) } })
   const own = await startSite({ t, mail, formsTo: TO, now })
-  const planted = ['Ottoline', 'ottoline@example.org', 'marmalade', 'Peregrine', '1971', 'a sporting alumnus', 'Slippery', 'Leocadia', 'quince', 'Introductions to businesses', 'A team or a House', 're_invented', '127.0.0.1']
+  // Whole phrases: four figures alone can turn up in the time of day.
+  const planted = ['Ottoline', 'ottoline@example.org', 'marmalade', 'Peregrine', '1971 to 1978', 'a sporting alumnus', 'Slippery', 'Leocadia', 'quince', 'Introductions to businesses', 'A team or a House', 're_invented', '127.0.0.1']
   for (answer of [200, 422, 500]) {
     for (const to of PLACES) {
       const { page } = await fillIn(to, to === '/about' ? {} : { wish: 'Tell you about a sporting alumnus' }, { at: own })
