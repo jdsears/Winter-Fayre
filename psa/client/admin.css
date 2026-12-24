@@ -504,9 +504,10 @@
   .desk-row { max-width: none; padding-inline: 0 }
   .desk-title { font-size: 28pt }
   .desk-in { padding-block: 0 }
-  .guide { display: block; max-width: none; columns: 2; column-gap: 10mm; font-size: 11.5pt }
-  .guide section { display: block; padding: 0 0 13pt; border-radius: 0; background: none }
+  .guide { display: block; max-width: none; columns: 2; column-gap: 10mm; font-size: 10.5pt }
+  .guide section { display: block; padding: 0 0 12pt; border-radius: 0; background: none }
   .guide h2 { margin-bottom: 5pt; font-size: 16pt; break-after: avoid }
+  .guide p { margin-bottom: 5pt }
   .guide ul { display: block }
   .guide li { margin-bottom: 5pt; padding-left: 8pt; line-height: 1.35; break-inside: avoid }
 }
