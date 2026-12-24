@@ -31,13 +31,13 @@ function alumni(view) {
   <div class="wrap stack">
     ${bandHead('alumni', { over: 'Sporting alumni', title: 'Celebrating excellence', words: html`<p>From England internationals to professional players and elite pathway athletes, our alumni show what is possible when opportunity, coaching and commitment come together.</p>` })}
     <ul class="cards-packed">${sports.map(s => html`
-      <li class="card alumni-card rise">
+      <li><div class="card alumni-card rise">
         <div class="sport-head">${sportDisc(s.name)}<h3 class="sport-name">${s.name}</h3></div>
         ${s.alumniWords && html`<p class="muted small">${line(s.alumniWords)}</p>`}
         <ul class="people">${s.alumni.map(a => html`
           <li><span class="sign-name">${a.name}</span> <span class="sign-role">${a.note}</span></li>`)}
         </ul>
-      </li>`)}
+      </div></li>`)}
     </ul>
     <p>If we have missed anyone, please let us know. We would love to celebrate them too.</p>
   </div>

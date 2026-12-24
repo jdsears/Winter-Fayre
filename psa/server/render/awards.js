@@ -118,11 +118,11 @@ function sports(view) {
   <div class="wrap stack">
     ${bandHead('sports', { over: 'Recent success', title: 'Our sports' })}
     <ul class="cards-packed">${content.sports.map(s => html`
-      <li class="card sport-card rise">
+      <li><div class="card sport-card rise">
         <div class="sport-head">${sportDisc(s.name)}<h3 class="sport-name">${s.name}</h3>${s.teamCount > 0 && html`<p class="sport-teams">${s.teamCount} ${s.teamCount === 1 ? 'team' : 'teams'}</p>`}</div>
         <p class="small">${line(s.honours)}</p>
         ${s.teams.length > 0 && html`<ul class="pills" aria-label="${s.name} teams">${s.teams.map(t => html`<li class="pill pill-cream">${t}</li>`)}</ul>`}
-      </li>`)}
+      </div></li>`)}
     </ul>
   </div>
 </section>`

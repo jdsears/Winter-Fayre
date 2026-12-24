@@ -38,6 +38,11 @@ export default defineConfig({
     sourcemap: false,
     // Fonts stay files of their own: the site's rules allow no others.
     assetsInlineLimit: 0,
+    // Styles are written for phones a few years older than Vite would have
+    // them. iOS 15 is as far as some iPhones and iPads in use can go, and
+    // without this they are sent no width, and no screen height, that they
+    // can read.
+    cssTarget: ['chrome107', 'firefox104', 'safari15', 'ios15'],
     // The walk round the fields has three.js in it, and is fetched only as
     // a visitor nears it.
     chunkSizeWarningLimit: 700,

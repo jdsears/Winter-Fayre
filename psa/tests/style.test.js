@@ -1,12 +1,16 @@
 // The rules of the two stylesheets, the site's (client/site.css) and what
 // the admin adds to it (client/admin.css): colours are set once, no words
-// are small, and only place and see-through ever move.
+// are small, only place and see-through ever move, and an iPhone is sent
+// what it can read. The browser check is in Chrome, so what was found by
+// trying the site in Safari's own engine is held here.
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { build } from 'vite'
+import settings from '../vite.config.js'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const read = (f) => readFileSync(path.join(ROOT, f), 'utf8')
@@ -62,6 +66,42 @@ test('only place and see-through move, and only where movement is welcome', () =
   assert.doesNotMatch(css.replace(welcome, ''), /\banimation(?:-name)?:/)
   // An easing curve has commas of its own, so those are taken out first.
   for (const [, what] of css.matchAll(/transition: ([^;}]+)/g)) for (const part of what.replace(/\([^)]*\)/g, '').split(',')) assert.match(part.trim(), /^(transform|opacity|none)\b/)
+})
+
+test('an iPhone on iOS 15 can read what is built', async () => {
+  const { output } = await build({ configFile: false, root: ROOT, publicDir: false, logLevel: 'silent', build: { write: false, assetsInlineLimit: 0, cssTarget: settings.build.cssTarget, rollupOptions: { input: ['site', 'admin'].map(f => path.join(ROOT, `client/${f}.css`)) } } })
+  const built = output.filter(f => f.fileName.endsWith('.css')).map(f => String(f.source)).join('\n')
+  // It cannot be asked whether it is (width >= 900px) wide.
+  assert.match(built, /@media[^{]*\(min-width:900px\)/)
+  assert.doesNotMatch(built, /@media[^{]*[<>]/)
+  // Nor told of a height without its bars: the one it knows comes first.
+  const heights = [...built.matchAll(/([a-z-]+):([^:;{}]*\d[ds]vh[^;}]*)/g)]
+  assert.ok(heights.length > 5)
+  for (const { 0: all, 1: name, index } of heights) {
+    const before = built.slice(built.lastIndexOf('{', index), index)
+    assert.match(before, new RegExp(`[{;]${name}:[^;]*\\dvh`), `${all} has none before it`)
+  }
+  // What only it needs has not been squeezed away.
+  assert.match(built, /-webkit-text-size-adjust:100%/)
+  assert.match(built, /-webkit-background-clip:text;/)
+})
+
+test('whatever is clipped is hidden where a browser cannot clip', () => {
+  const instead = [...css.matchAll(/@supports not \(overflow: clip\) \{([\s\S]*?)\n\}/g)].map(m => m[1]).join('\n')
+  const hidden = new Set([...instead.matchAll(/([^{}]+)\{ overflow: hidden \}/g)].flatMap(m => m[1].split(',')).map(s => s.trim()))
+  const clipped = [...css.matchAll(/([^{}]+)\{[^{}]*[ ;]overflow: clip\b/g)].flatMap(m => m[1].split(',')).map(s => s.trim())
+  assert.ok(clipped.length > 10)
+  for (const s of clipped) assert.ok(hidden.has(s), s)
+})
+
+test('cards packed in columns are still while they wait, with their gap inside them', () => {
+  // Safari works out how tall a column is from where its cards are, and
+  // takes the margin under a card over to the top of the next column.
+  const card = /\.cards-packed > li \{([^}]*)\}/.exec(site)[1]
+  assert.match(card, /break-inside: avoid/)
+  assert.match(card, /padding-bottom: \d+px/)
+  assert.doesNotMatch(card, /margin/)
+  assert.match(site, /\.cards-packed \.rise-wait \{ transform: none \}/)
 })
 
 test('nothing is asked of another site', () => {
