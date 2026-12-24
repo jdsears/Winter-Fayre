@@ -1,6 +1,7 @@
-// The site's own pictures (assets/pictures/, server/render/pictures.js):
-// each is there at every size a page asks for, light enough for a phone,
-// sent as what it is, and none is left over.
+// The site's own pictures (assets/pictures/) and photographs
+// (assets/photographs/), as server/render/pictures.js draws them: each is
+// there at every size a page asks for, light enough for a phone, sent as
+// what it is, and none is left over.
 
 import { test, before } from 'node:test'
 import assert from 'node:assert/strict'
@@ -12,11 +13,12 @@ import { PAGES } from '../server/pages.js'
 import { RENDER } from '../server/render/index.js'
 import { picturesOf, pictureFor, standsAt } from '../server/render/pictures.js'
 import { PLACES, THINGS } from '../client/walk/plan.js'
+import { PLACES as SPOTS } from '../server/places.js'
 import { PROJECTS, STORIES } from '../server/starting.js'
 import { startSite } from './support/site.js'
 import { fillWithInvented } from './support/invented.js'
 
-const FOLDER = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../assets/pictures')
+const [FOLDER, PHOTOGRAPHS] = ['pictures', 'photographs'].map(f => path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../assets', f))
 const pictures = readPictures()
 
 // Every page there is, with something in every list, open or hidden.
@@ -34,12 +36,12 @@ const imagesIn = (page) => [...page.matchAll(/<img\b[^>]*>/g)].map(m => m[0]).fi
 const addressesIn = (page) => [...page.matchAll(/\/pictures\/[^\s",]+/g)].map(m => m[0])
 
 test('each file is as wide as its name says, and light enough for its size', () => {
-  const files = readdirSync(FOLDER)
+  const files = [FOLDER, PHOTOGRAPHS].flatMap(folder => readdirSync(folder).map(f => [folder, f]))
   assert.ok(files.length > 20)
-  for (const f of files) {
+  for (const [folder, f] of files) {
     const [, wide] = /^[a-z]+(?:-[a-z]+)*-(\d+)\.webp$/.exec(f) || []
     assert.ok(wide, f)
-    const bytes = readFileSync(path.join(FOLDER, f))
+    const bytes = readFileSync(path.join(folder, f))
     assert.equal(sizeOf(bytes).width, Number(wide), f)
     const most = Number(wide) <= 480 ? 50 : Number(wide) <= 960 ? 150 : Number(wide) <= 1600 ? 200 : 330
     assert.ok(bytes.length <= most * 1024, `${f} is ${Math.round(bytes.length / 1024)} KB`)
@@ -102,7 +104,25 @@ test('a view of the College fields says what it shows, and that an artist imagin
   assert.ok(views.length >= 3)
   for (const i of views) assert.match(i, / alt="An artist(?:'|\u2019|&#39;)s impression of [^"]{30,200}"/)
   // The rest sit beside words that say the same, and a reader is not told twice.
-  for (const page of pages.values()) assert.match(page, /The pictures of the fields and equipment are illustrations\./)
+  for (const page of pages.values()) assert.match(page, /Apart from the photographs, the pictures of the fields and equipment are illustrations\./)
+})
+
+test("the site's own photographs have nothing in them but the picture, and say what they show and when it was", () => {
+  const own = Object.values(SPOTS).filter(p => p.own).map(p => ({ ...p.own, at: pages.get(PAGES.find(q => q.key === p.page).path) }))
+  assert.deepEqual([...new Set(readdirSync(PHOTOGRAPHS).map(f => f.replace(/-\d+\.webp$/, '')))].sort(), own.map(o => o.file).sort())
+  for (const { file, words, under, at } of own) {
+    const [image] = imagesIn(at).filter(i => i.includes(`/pictures/${file}-`))
+    assert.ok(image.includes(` alt="${words}"`), file)
+    assert.ok(words.length > 40, file)
+    assert.match(at, new RegExp(`<figure[^>]*>(?:(?!</figure>)[\\s\\S])*${file}-(?:(?!</figure>)[\\s\\S])*<figcaption[^>]*>${under}</figcaption>`))
+  }
+  // No day, place or phone is kept in one: a WebP of a single picture has
+  // one part, and anything else would be another.
+  for (const f of readdirSync(PHOTOGRAPHS)) {
+    const bytes = readFileSync(path.join(PHOTOGRAPHS, f))
+    assert.equal(bytes.toString('latin1', 12, 16), 'VP8 ', f)
+    assert.equal(20 + bytes.readUInt32LE(16) + (bytes.readUInt32LE(16) % 2), bytes.length, f)
+  }
 })
 
 // ---- the walk round the fields

@@ -146,17 +146,26 @@ test('every place on a page shows its photograph, and closes up without one', as
   const id = await editor.add()
   const { name } = await site.row(id)
   for (const [key, place] of Object.entries(PLACES)) {
-    const at = { home: '/', story: '/our-sporting-story', events: '/events', alumni: '/old-wymondhamians' }[place.page]
+    const at = { home: '/', story: '/our-sporting-story', events: '/events', pavilion: '/pave-the-pavilion', alumni: '/old-wymondhamians' }[place.page]
+    // The site has a photograph of its own for some, until one is added.
+    const ours = async () => place.own && (await site.page(at)).includes(`/pictures/${place.own.file}-480.`)
     assert.ok(!(await site.page(at)).includes(name), key)
+    assert.notEqual(await ours(), false, key)
+    const [, row] = new RegExp(`<li class="entry" id="p-${key}"([\\s\\S]*?)</li>`).exec(await editor.page('/admin/photos'))
+    assert.ok(row.includes(place.without.replaceAll("'", '\u2019')) || row.includes(place.without), key)
+    assert.equal(row.includes('None yet'), !place.own, key)
+    if (place.own) assert.ok((await editor.page(`/admin/places/${key}`)).includes(`/pictures/${place.own.file}-480.`), key)
     assert.equal((await editor.put(`/admin/places/${key}`, id, { focus: 'middle' })).status, 303, key)
     const page = await site.page(at)
     assert.ok(page.includes(`/media/${name}-480.webp`), key)
     assert.match(page, / alt="Two [^"]+ on the AstroTurf\."/)
+    assert.ok(!await ours(), `${key} has two`)
     // No phone is given one wider than 960.
     const [, phone] = new RegExp(`<source media="\\(max-width: 599px\\)" srcset="([^"]*${name}[^"]*)"`).exec(page)
     assert.deepEqual([...phone.matchAll(/ (\d+)w/g)].map(m => m[1]), ['480', '960'])
     await editor.press(`/admin/places/${key}/off`)
     assert.ok(!(await site.page(at)).includes('/media/'), key)
+    assert.notEqual(await ours(), false, key)
   }
   assert.equal((await editor.get('/admin/places/nowhere')).status, 404)
   assert.equal((await editor.get('/admin/places/constructor')).status, 404)
@@ -254,7 +263,10 @@ test('one that is only on something hidden is given to nobody but those signed i
     assert.equal(await site.statusOf(file), 404)
     assert.equal((await editor.get(`/media/${file}`)).status, 200)
   }
-  // The foot of a page speaks of photographs only once there is one to see.
+  // The foot of a page speaks of photographs only once there is one to see,
+  // whether it was added here or is the site's own.
+  assert.match(wordsOf(await site.page('/')), /Apart from the photographs, the pictures of the fields and equipment are illustrations\./)
+  await set("update pages set published = false where key in ('alumni', 'pavilion')")
   assert.match(wordsOf(await site.page('/')), /(?<!the photographs, )the pictures of the fields and equipment are illustrations\./i)
   await set("update pages set published = true where key = 'story'")
   assert.deepEqual([await site.statusOf(place.file), await site.statusOf(quote.file)], [200, 404])

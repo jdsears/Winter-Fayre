@@ -1,7 +1,8 @@
 // The files a page needs: the built script and styles (Vite's, in dist/),
 // the PSA's logo and shield (assets/brand/), the site's own pictures
-// (assets/pictures/) and the cards that links to it bring with them
-// (assets/cards/). Each is served by a name with a piece of its own
+// (assets/pictures/) and photographs (assets/photographs/), and the cards
+// that links to it bring with them (assets/cards/). Each is served by a
+// name with a piece of its own
 // fingerprint in it, so a browser may keep it for a year and a change is
 // always a new name. They are small, so all of them are held in memory.
 
@@ -107,19 +108,21 @@ export function sizeOf(bytes) {
   throw new Error('Not a WebP picture this can read.')
 }
 
-// The site's own pictures, by name. Each is there at a few widths, which
-// its files are named for: goals-480.webp and goals-960.webp. The widest
-// is last.
-export function readPictures(folder = path.join(ROOT, 'assets', 'pictures')) {
+// The site's own pictures and photographs, by name. Each is there at a few
+// widths, which its files are named for: goals-480.webp and goals-960.webp.
+// The widest is last.
+export function readPictures(folders = ['pictures', 'photographs'].map(f => path.join(ROOT, 'assets', f))) {
   const files = new Map()
   const pictures = new Map()
-  for (const file of readdirSync(folder)) {
-    const named = /^([a-z]+(?:-[a-z]+)*)-\d+\.webp$/.exec(file)
-    if (!named) continue
-    const { name, made } = kept(folder, file)
-    files.set(name, made)
-    if (!pictures.has(named[1])) pictures.set(named[1], [])
-    pictures.get(named[1]).push({ src: `/pictures/${name}`, ...sizeOf(made.bytes) })
+  for (const folder of folders) {
+    for (const file of readdirSync(folder)) {
+      const named = /^([a-z]+(?:-[a-z]+)*)-\d+\.webp$/.exec(file)
+      if (!named) continue
+      const { name, made } = kept(folder, file)
+      files.set(name, made)
+      if (!pictures.has(named[1])) pictures.set(named[1], [])
+      pictures.get(named[1]).push({ src: `/pictures/${name}`, ...sizeOf(made.bytes) })
+    }
   }
   for (const sizes of pictures.values()) sizes.sort((a, b) => a.width - b.width)
   return { files, get: name => pictures.get(name) || null, names: [...pictures.keys()] }

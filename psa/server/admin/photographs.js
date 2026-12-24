@@ -45,6 +45,7 @@ export const placeSpot = (key, photoId) => ({
   name: PLACES[key].label,
   help: PLACES[key].help,
   without: PLACES[key].without,
+  own: PLACES[key].own,
   shape: PLACES[key].shape,
   photoId,
   back: ['/admin/photos', 'Photographs'],

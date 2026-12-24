@@ -146,16 +146,19 @@ export function createContent({ db, built, now = () => Date.now(), log = console
       stories,
       // Those with a page of their own.
       storyPages,
-      // The photograph in one of the places on the pages, or null, and
-      // one that is between the paragraphs of a story, by its number.
+      // The photograph in one of the places on the pages, or the site's
+      // own that is there without one, or null. And one that is between
+      // the paragraphs of a story, by its number.
       photoAt(key) {
         if (!PLACES[key]) throw new Error(`There is no place called ${key} (server/places.js)`)
-        return places.get(key) || null
+        return places.get(key) || PLACES[key].own || null
       },
       photo: id => photographs.get(id) || null,
-      // All of those that a visitor may see, and the names of the films.
+      // All of those that a visitor may see, the names of the films, and
+      // whether there is any photograph to see, the site's own with them.
       photographs: [...seen.values()],
       films,
+      hasPhotographs: seen.size > 0 || Object.entries(PLACES).some(([key, p]) => p.own && !places.get(key) && isOpen(p.page)),
     }
   }
 

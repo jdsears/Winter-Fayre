@@ -1,13 +1,15 @@
 // The pictures on a page: the site's own, and the photographs and film
 // that are added in the admin.
 //
-// The site's own are made in 3D for it (assets/3d) and none of them is a
-// photograph, which the foot of every page says. They sit beside words
-// that say the same, so most have nothing more to say to someone
-// listening. A photograph always says what it shows.
+// The site's own are made in 3D for it (assets/3d), which the foot of
+// every page says. They sit beside words that say the same, so most have
+// nothing more to say to someone listening. A photograph always says what
+// it shows. The site has a few of its own as well, of the pavilion
+// (assets/photographs/), for places that have none from the admin yet.
 //
-// Wherever there is a picture it is one or the other: the name of a
-// drawing, or a photograph as the database has it (content.js).
+// Wherever there is a picture it is one of three: the name of a drawing, a
+// photograph as the database has it (content.js), or one of the site's own
+// as its place has it (../places.js).
 
 import { html, raw } from '../html.js'
 
@@ -54,6 +56,16 @@ function photograph({ name, words, width, height, widths, focus }, { cls, sizes,
   </picture>`
 }
 
+// One of the site's own, and what is said under it.
+function ownPhotograph({ assets }, { file, words, under }, { cls, sizes, now }) {
+  const files = assets.pictures.get(file)
+  const { width, height } = files.at(-1)
+  return html`<figure class="own-photo">
+    <span class="photo ${cls}"><img src="${files[0].src}" srcset="${everySize(files)}" sizes="${sizes}" width="${width}" height="${height}" alt="${words}"${when(now)} decoding="async"></span>
+    <figcaption class="muted small">${under}</figcaption>
+  </figure>`
+}
+
 // A short film, over the photograph that is its still. It is silent. The
 // script begins it when it is near, unless the visitor would rather not,
 // and gives it a button that stops it (client/film.js). With no script
@@ -70,9 +82,11 @@ export function film({ film: file, name, words, width, height, widths, focus }, 
 //   shows   the name of a drawing, or a photograph
 //   sizes   how wide it is shown, as a browser asks to be told
 //   now     whether it is on the first screen, and wanted at once
-export function picture({ assets }, shows, { cls = 'picture', sizes = '100vw', alt = '', now = false } = {}) {
-  if (typeof shows === 'object') return shows ? photograph(shows, { cls, sizes, now }) : ''
-  const files = assets.pictures.get(shows)
+export function picture(view, shows, { cls = 'picture', sizes = '100vw', alt = '', now = false } = {}) {
+  if (!shows) return ''
+  if (shows.file) return ownPhotograph(view, shows, { cls, sizes, now })
+  if (typeof shows === 'object') return photograph(shows, { cls, sizes, now })
+  const files = view.assets.pictures.get(shows)
   if (!files) return ''
   const { width, height } = files.at(-1)
   return html`<img class="${cls}" src="${files[0].src}" srcset="${everySize(files)}" sizes="${sizes}" width="${width}" height="${height}" alt="${alt}"${when(now)} decoding="async">`

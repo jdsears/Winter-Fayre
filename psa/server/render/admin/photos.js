@@ -8,7 +8,7 @@ import { FILM_PLACE } from '../../places.js'
 import { picture } from '../pictures.js'
 import { backTo, on, screen, tokenIn, doneBox, saidBox, saveBar, way, ways } from './frame.js'
 import { box, sure } from './boxes.js'
-import { smallShot } from './marks.js'
+import { smallShot, smallDrawing } from './marks.js'
 import { plus } from './icons.js'
 
 const LIBRARY = ['/admin/photos', 'Photographs']
@@ -70,7 +70,7 @@ export function renderLibrary(view, { photos, places, used, said, put, keeps }) 
 ${!keeps && html`<p class="desk-note">There is nowhere to keep photographs yet. They can be added once an owner has set up the storage for them in Railway.</p>`}
 <section class="desk-part-of" aria-labelledby="places">
   <h2 class="desk-under" id="places">Places on the pages</h2>
-  <ul class="entries">${places.map(s => way({ to: s.at, name: s.name, shows: smallShot(of.get(s.photoId)), words: s.photoId ? null : s.without, state: s.photoId ? null : 'None yet', id: `p-${s.key}`, done: put?.key === s.key && put.words }))}
+  <ul class="entries">${places.map(s => way({ to: s.at, name: s.name, shows: (!s.photoId && s.own && smallDrawing(view, s.own.file)) || smallShot(of.get(s.photoId)), words: s.photoId ? null : s.without, state: s.photoId || s.own ? null : 'None yet', id: `p-${s.key}`, done: put?.key === s.key && put.words }))}
   </ul>
   <p class="muted small">A news story, a quote, someone on the committee and a project can each have one too. Open it to add one or change it.</p>
 </section>
@@ -174,6 +174,10 @@ export function renderChoose(view, { spot, photos, form, ask, keeps, cuts }) {
   <h2 class="desk-under" id="there">There now</h2>
   ${large(view, there, spot.shape)}
   <form method="post" action="${spot.at}/off">${tokenIn(view)}<p class="buttons"><a class="btn btn-outline btn-small" href="/admin/photos/${there.id}">Photograph ${there.id}</a> ${cuts(there) && html`<a class="btn btn-outline btn-small" href="${on(view, `${spot.at}?photo=${there.id}`)}">Change how it is cut</a> `}<button class="btn btn-outline btn-small" type="submit">Take it off</button></p></form>
+</section>`}
+${!there && spot.own && html`<section class="desk-part-of" aria-labelledby="until">
+  <h2 class="desk-under" id="until">There until then</h2>
+  ${large(view, spot.own, spot.shape)}
 </section>`}
 ${keeps ? html`<section class="desk-part-of" aria-labelledby="new">
   <h2 class="desk-under" id="new">${there ? 'A new one in its place' : 'A new one'}</h2>

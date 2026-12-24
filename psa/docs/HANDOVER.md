@@ -42,7 +42,7 @@ On 24 December 2026, asked, he said yes to all of these:
 
 13. The pavilion is drawn as it stands today, in timber with white railings.
 14. The PSA's shield belongs on the football, the netball and the rugby ball.
-15. The two photographs of the pavilion that he sent may be shown on the site.
+15. The two photographs of the pavilion that he sent may be shown on the site. They are: see "The fields and the pavilion" below.
 16. The arcade shows the box goals as already funded. That is done.
 17. The repository is to be private. Only he can change that, on GitHub. The three hidden pages' words join the repository once it is.
 
@@ -132,7 +132,7 @@ And in his own words, the same day:
 - It works with no script, on every width the site is checked at. A pencil then opens its form on a screen of its own, and a story is written in a plain box with the signs explained over it. `npm run check` has a volunteer's whole visit in it, from the emailed link to signing out and in again with a password, and a second one that changes the site on its pages.
 - **The guide for whoever looks after the site** is a screen of the admin, `/admin/guide`, led to from the first screen and from the menu. It prints on one side of A4. Its words are in `server/render/admin/guide.js`, and a test holds the names it uses to the ones on the screens.
 
-**Photographs and film** (`/admin/photos`, `server/media/`, `server/places.js`). A photograph goes beside a news story, a quote, someone on the committee or a project, between two paragraphs of a story, or in one of five places on the pages: the home page, the Director of Sport's welcome, the facilities, the top of Events and the Old Wymondhamians. Every one of them reads well with none, so nothing waits for photographs.
+**Photographs and film** (`/admin/photos`, `server/media/`, `server/places.js`). A photograph goes beside a news story, a quote, someone on the committee or a project, between two paragraphs of a story, or in one of six places on the pages: the home page, the Director of Sport's welcome, the facilities, the top of Events, Pave the Pavilion and the Old Wymondhamians. The last two have a photograph of the pavilion from the start, which gives way to whatever the PSA puts there and comes back if that is taken off. The others read well with none, so nothing waits for photographs.
 
 - **None is added without the College's consent behind it.** There is a box to tick to say that it covers everyone shown, and the site keeps who ticked it and when. It also asks what the photograph shows, for anyone who cannot see it.
 - **What a phone hides in a photograph is taken out:** where it was taken, when, and on what. The photograph is drawn afresh in three sizes, and the one that was sent is not kept. A film is written out again with only its picture in it: no sound, no place, no day, and no notes among the pictures. A phone that cuts a film shorter leaves what it cut off inside the file, so one of those is not taken, and whoever sends it is told how to make one that will be.
@@ -191,7 +191,7 @@ Dealt with as each page was built.
 
 ## The fields and the pavilion, from John's photographs
 
-John sent photographs on 23 December 2026: two of the cricket pavilion with no one in them, one of the fields from further out, one of the goals, and one each of a netball, a rugby ball, a hockey stick and a football. **None is in this repository or on the site.** They are to work from. The one of the fields has pupils in it, and those of the equipment have makers' marks. Photographs reach the site through the admin and its bucket (phase 3).
+John sent photographs on 23 December 2026: two of the cricket pavilion with no one in them, one of the fields from further out, one of the goals, and one each of a netball, a rugby ball, a hockey stick and a football. **The two of the pavilion are on the site,** because John has said that they may be (24 December 2026). The one that shows it in timber, as it is today, is on Pave the Pavilion, beside the words about a plaque there. The one that shows it in brick is on Old Wymondhamians, and says under it that it is from when its walls were brick. They were cut to their places and hold nothing but the picture (`assets/photographs/`). The others are to work from, and are not in this repository or on the site: the one of the fields has pupils in it, and those of the equipment have makers' marks. Any more reach the site through the admin and its bucket.
 
 The lie of the land, looking across the cricket square at the pavilion: a great green tree stands behind the pavilion and a copper beech to its right; a line of tall poplars is far off to the left, and woodland to the right. In season there is a football pitch to the right of the cricket strip. The rugby pitches are far right, beyond the pavilion.
 
@@ -204,7 +204,7 @@ The pavilion itself, which the model in `assets/3d/things.py` follows and the te
 - A single strip of pale paving runs along the front, level with the mown grass, which comes right up to it. Tall trees stand close behind.
 - The cricket square is out in front. Its stumps are dark blue.
 
-**The two do not agree about the walls.** In one they are honey coloured timber boards, with white railings of turned spindles round the two covered corners. In the other they are brown brick, with no railings to be seen. Asked which is how it stands today, John said the timber one with its white railings (24 December 2026), which is how it is drawn. It is called an artist's impression all the same, because the new paving has not been laid.
+**The two do not agree about the walls.** In one they are honey coloured timber boards, with white railings of turned spindles round the two covered corners. In the other they are brown brick, with no railings to be seen. Asked which is how it stands today, John said the timber one with its white railings (24 December 2026), which is how it is drawn. It is called an artist's impression all the same, because the new paving has not been laid. Each photograph has a few words under it, so that nobody takes the brick one for how it is now.
 
 ## Waiting on John
 
