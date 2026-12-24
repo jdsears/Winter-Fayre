@@ -51,7 +51,7 @@
 .entry:focus { outline: none; box-shadow: none }
 .entry-switch { flex-wrap: wrap }
 .entry-switch .entry-words { flex-basis: 150px }
-.entry-switch .entry-name a { display: inline-flex; align-items: center; min-height: 44px; margin-block: -10px -1px }
+.entry-switch .entry-name a { display: inline-flex; align-items: center; min-width: 44px; min-height: 44px; margin-block: -10px -1px }
 .done, .entry-done { border-left: 4px solid var(--gold); background: var(--cream); font-weight: 600 }
 .done { padding: 14px 16px; border-radius: 6px; background: var(--white) }
 .done:focus { outline: none; box-shadow: none }
