@@ -24,8 +24,9 @@ describe('the appeal\'s own words', () => {
     assert.equal(APPEAL.shown, 'justgiving.com/page/wymcol-psa-sports')
     assert.equal(APPEAL.number, '273057')
     assert.equal(charityLine(), 'Wymondham College Parent Staff Association. Registered charity 273057.')
-    assert.deepEqual(APPEAL.funded.items.map(i => [i.amount, i.what]), [['£8,500', 'Table tennis tables'], ['£5,000', 'Cricket irrigation'], ['£5,000', 'Rugby post protectors']])
-    assert.deepEqual(APPEAL.raising.items.map(i => i.what), ['Football box goals', 'Cricket pitch covers'])
+    assert.deepEqual(APPEAL.funded.items.map(i => [i.amount, i.what]), [['£8,500', 'Table tennis tables'], ['£5,000', 'Cricket irrigation'], ['£5,000', 'Rugby post protectors'], ['£10,000', 'Football box goals']])
+    // The box goals were bought after the fayre: they are not being raised for.
+    assert.deepEqual(APPEAL.raising.items.map(i => i.what), ['Cricket pitch covers'])
   })
 
   test('the page it sends to is the plain address: no tags to follow anyone by', () => {

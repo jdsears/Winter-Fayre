@@ -60,13 +60,16 @@ export function tvBoardHtml(board, { first = false } = {}) {
 export function tvAppealHtml(origin) {
   const a = APPEAL
   const tile = (i) => `<li>${ICONS[i.key]}<span>${esc(i.what)}</span></li>`
+  // A long list stands two by two over the picture in 3D, to leave the
+  // picture clear above it.
+  const list = (items) => `<ul class="tvx-l${items.length > 3 ? ' two' : ''}">${items.map(tile).join('')}</ul>`
   return `<section class="tvx" data-tv-appeal aria-labelledby="tvx-h" data-boards="${attr(JSON.stringify(SITE.boards))}">
     <div class="tvx-w">
       <p class="tvx-eye">${crestImg({ shown: 96 })}<span>${esc(a.name)}</span></p>
       <h2 id="tvx-h">${esc(a.headline[0])} <em>${esc(a.headline[1])}</em></h2>
       <div class="tvx-g">
-        <div data-tv-list="raising"><p class="tvx-t">${esc(a.raising.title)}</p><ul class="tvx-l">${a.raising.items.map(tile).join('')}</ul></div>
-        <div data-tv-list="funded"><p class="tvx-t">${esc(a.funded.title)}</p><ul class="tvx-l">${a.funded.items.map(tile).join('')}</ul></div>
+        <div data-tv-list="raising"><p class="tvx-t">${esc(a.raising.title)}</p>${list(a.raising.items)}</div>
+        <div data-tv-list="funded"><p class="tvx-t">${esc(a.funded.title)}</p>${list(a.funded.items)}</div>
       </div>
       <p class="tvx-ch">${esc(charityLine())}</p>
     </div>

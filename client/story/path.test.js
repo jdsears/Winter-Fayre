@@ -89,10 +89,11 @@ describe('the camera at a stop', () => {
     }
   })
 
-  it('ends on the two things being raised for, side by side, with room round them', () => {
+  it('ends on what is being raised for beside what gifts have bought last, with room round them', () => {
+    expect(RAISING).toEqual(['covers'])
     for (const [w, h] of SHAPES) {
       const cam = viewOf('give', w / h)
-      for (const name of RAISING) {
+      for (const name of ['goals', ...RAISING]) {
         for (const dx of [-3.7, 3.7]) expect(onScreen(cam, { x: PLACES[name].x + dx, y: 1, z: 0 }, w, h, 4), `${name} on ${w} by ${h}`).toBe(true)
       }
       expect(cam.look.x).toBe((PLACES.goals.x + PLACES.covers.x) / 2)
@@ -222,7 +223,8 @@ describe('the words on the stage', () => {
     for (const i of APPEAL.funded.items) expect(captionFor(i.key, APPEAL)).toEqual({ label: APPEAL.funded.title, amount: i.amount, name: i.what })
     for (const i of APPEAL.raising.items) expect(captionFor(i.key, APPEAL)).toEqual({ label: APPEAL.raising.title, amount: '', name: i.what })
     expect(captionFor('tables', APPEAL)).toEqual({ label: 'Already funded', amount: '£8,500', name: 'Table tennis tables' })
-    expect(captionFor('goals', APPEAL)).toEqual({ label: 'Now raising for', amount: '', name: 'Football box goals' })
+    expect(captionFor('goals', APPEAL)).toEqual({ label: 'Already funded', amount: '£10,000', name: 'Football box goals' })
+    expect(captionFor('covers', APPEAL)).toEqual({ label: 'Now raising for', amount: '', name: 'Cricket pitch covers' })
     expect(captionFor('something else', APPEAL)).toEqual({ label: '', amount: '', name: '' })
   })
 })
@@ -248,9 +250,9 @@ describe('the camera\'s shot on the stall\'s TV', () => {
     for (const [, name] of TV_SHOT) expect(Boolean(TV_VIEWS[name]) || STOPS.includes(name), name).toBe(true)
   })
 
-  it('opens over what has been funded, comes down to the box goals and rests, and ends on the two things being raised for', () => {
+  it('opens over what has been funded, comes down to what is being raised for and rests, and ends on it beside the box goals', () => {
     expect(tvViewAt(0)).toEqual(TV_VIEWS.open)
-    for (const u of [0.5, 0.55, 0.6]) expect(tvViewAt(u)).toEqual(viewOf('goals', TV_ASPECT))
+    for (const u of [0.52, 0.57, 0.62]) expect(tvViewAt(u)).toEqual(viewOf('covers', TV_ASPECT))
     for (const u of [0.86, 0.95, 1]) expect(tvViewAt(u)).toEqual(viewOf('give', TV_ASPECT))
     // Anything that is not a place in the turn is read as its start or its end.
     expect(tvViewAt(NaN)).toEqual(tvViewAt(0))
@@ -258,7 +260,7 @@ describe('the camera\'s shot on the stall\'s TV', () => {
     expect(tvViewAt(7)).toEqual(tvViewAt(1))
   })
 
-  it('shows the three things already funded in the clear part of the screen while their list is up', () => {
+  it('shows the first three things funded in the clear part of the screen while the list of them is up', () => {
     for (const u of [0, 0.1, 0.2, 0.3]) {
       const cam = tvViewAt(u)
       for (const name of ['tables', 'water', 'posts']) {
@@ -268,15 +270,15 @@ describe('the camera\'s shot on the stall\'s TV', () => {
     }
   })
 
-  it('and both things being raised for at its end, the box goals large on the way', () => {
+  it('and what is being raised for at its end, beside the box goals, having shown it large on the way', () => {
     const end = tvViewAt(1)
-    for (const name of RAISING) {
+    for (const name of ['goals', ...RAISING]) {
       const at = onTv(end, { x: PLACES[name].x, y: 1, z: PLACES[name].z })
       expect(clear(at, 660), `${name}: ${Math.round(at.x)}, ${Math.round(at.y)}`).toBe(true)
     }
-    const goals = tvViewAt(0.55)
-    expect(clear(onTv(goals, { x: PLACES.goals.x, y: 1, z: 0 }), 660)).toBe(true)
-    expect(far(goals)).toBeLessThan(far(end))
+    const covers = tvViewAt(0.57)
+    expect(clear(onTv(covers, { x: PLACES.covers.x, y: 1, z: 0 }), 660)).toBe(true)
+    expect(far(covers)).toBeLessThan(far(end))
   })
 
   it('keeps the camera above the field and on the near side of the row, and never jumps', () => {
@@ -302,16 +304,16 @@ describe('the camera\'s shot on the stall\'s TV', () => {
     expect(c.pos.x - b.pos.x).toBeCloseTo(b.pos.x - a.pos.x, 6)
   })
 
-  it('shows the list of what has been funded first, and what is being raised for from when the camera sets off for the goals', () => {
+  it('shows the list of what has been funded first, and what is being raised for from when the camera sets off for the covers', () => {
     expect(tvListAt(0)).toBe('funded')
     expect(tvListAt(TV_TURNS_AT - 0.001)).toBe('funded')
     expect(tvListAt(TV_TURNS_AT)).toBe('raising')
     expect(tvListAt(1)).toBe('raising')
-    // The list turns while the camera is on its way down to the goals.
+    // The list turns while the camera is on its way down to the covers.
     const drift = TV_SHOT.find(s => s[1] === 'drift')[0]
-    const goals = TV_SHOT.find(s => s[1] === 'goals')[0]
+    const covers = TV_SHOT.find(s => s[1] === 'covers')[0]
     expect(TV_TURNS_AT).toBeGreaterThan(drift)
-    expect(TV_TURNS_AT).toBeLessThan(goals)
+    expect(TV_TURNS_AT).toBeLessThan(covers)
     // What is being raised for has the screen for most of the turn.
     expect(1 - TV_TURNS_AT).toBeGreaterThan(0.6)
   })

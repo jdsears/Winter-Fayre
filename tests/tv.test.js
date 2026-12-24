@@ -112,6 +112,9 @@ describe('the TV page', () => {
         assert.ok(scene.includes(`<p class="tvx-t">${part.title}</p>`), part.title)
         for (const i of part.items) assert.ok(scene.includes(`<span>${i.what}</span></li>`), i.what)
       }
+      // A list of more than three stands two by two where the picture in 3D is behind it.
+      const lists = [...scene.matchAll(/<ul class="(tvx-l(?: two)?)">([\s\S]*?)<\/ul>/g)]
+      assert.deepEqual(lists.map(m => m[1] === 'tvx-l two'), [APPEAL.raising, APPEAL.funded].map(part => part.items.length > 3))
       assert.ok(scene.includes(`<p class="tvx-ch">${charityLine()}</p>`))
       assert.match(scene, /<p class="tvx-s">Scan to <em>donate<\/em><\/p>/)
       // The code leads to this site's own path for it, which counts the
