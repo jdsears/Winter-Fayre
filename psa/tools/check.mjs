@@ -1087,6 +1087,14 @@ async function deskScreen({ name, path: to, status = 200, who = OWNER, sheets = 
       const paper = await page.pdf({ path: path.join(SHOTS, `admin-${name}.pdf`), preferCSSPageSize: true, printBackground: true })
       const took = paper.toString('latin1').match(/\/Type\s*\/Page\b/g).length
       if (took !== sheets) problem(where, `takes ${took} sheets of paper, not ${sheets}`)
+      // What does not fit is printed smaller by the browser until it does, so
+      // it is laid out as the paper is as well, and measured: A4, less
+      // twelve millimetres all round, with a tenth of it to spare.
+      const [across, down] = [210 - 24, 297 - 24].map(mm => Math.floor(mm * 96 / 25.4))
+      await page.setViewportSize({ width: across, height: down })
+      await page.emulateMedia({ media: 'print' })
+      const high = await page.evaluate(() => Math.ceil(document.querySelector('main').getBoundingClientRect().bottom + scrollY))
+      if (high > sheets * down * .9) problem(where, `is ${high} down the paper, which has room for ${sheets * down}: it would be printed smaller than it is meant to be`)
     }
   }, [status])
 }
