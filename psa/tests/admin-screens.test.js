@@ -10,7 +10,8 @@ import { fillWithInvented, INVENTED, AWARDS, YEARS } from './support/invented.js
 import { wordsOf } from './support/site.js'
 import { TEXTS } from '../server/texts.js'
 import { readCsv, readWinners } from '../server/admin/awards.js'
-import { looksWhole } from '../server/admin/names.js'
+import { looksWhole, wholeNamesIn } from '../server/admin/names.js'
+import { LISTS } from '../server/admin/lists.js'
 import { LINK_LASTS_MS, SESSION_LASTS_MS } from '../server/admin/people.js'
 import { awardsOf } from '../server/awards.js'
 
@@ -81,6 +82,12 @@ test('a passage, or a year of winners, is not said to be on the site while its p
   assert.match(wordsOf(await owner.page((await owner.fill(`/admin/awards/year/${year}`)).to)), /Saved\. The page Honours and awards is hidden, so it is not on the site\./)
   await owner.post('/admin/pages', { token, page: 'awards', do: 'show' })
   assert.match(wordsOf(await owner.page((await owner.fill(`/admin/awards/year/${year}`)).to)), /Saved\. They are on the site now\./)
+  // Nor one of them that is hidden by itself.
+  await site.db.rows("update awards set published = false where year = $1 and category = 'The Long-Invented Trophy'", [year])
+  site.app.forgetContent()
+  assert.match(wordsOf(await owner.page((await owner.fill(`/admin/awards/year/${year}`)).to)), /Saved\. They are on the site now, but for any marked below as hidden\. .*The Long-Invented Trophy, [^(]* \(hidden from the site\)/)
+  assert.match(wordsOf(await owner.page('/admin/awards?done=loaded')), /The winners from the file are on the site now, but for any marked below as hidden\./)
+  assert.doesNotMatch(wordsOf(await owner.page(`/admin/awards/year/${year - 1}?done=saved`)), /hidden/)
 })
 
 test("the Director of Sport's welcome changes only with a tick to say that they agreed", async (t) => {
@@ -266,7 +273,7 @@ test('a year of winners is filled in at once', async (t) => {
   const boxes = boxesOf(await editor.page(at))
   const places = Object.keys(boxes).filter(k => k.startsWith('key-'))
   assert.equal(places.length, AWARDS.length)
-  const place = (category) => places.find(k => JSON.parse(boxes[k])[1] === category).replace('key', 'winner')
+  const place = (category, name = 'winner') => places.find(k => JSON.parse(boxes[k])[1] === category).replace('key', name)
   const [trophy, cup] = [place('The Long-Invented Trophy'), place('The Newly Invented Cup')]
   const saved = await editor.fill(at, { [trophy]: ADA, [cup]: 'U16 Netball' })
   assert.equal(saved.to, `${at}?done=saved#said`)
@@ -281,9 +288,23 @@ test('a year of winners is filled in at once', async (t) => {
   assert.equal(asked.status, 422)
   assert.equal(boxesOf(asked.page)[cup], 'Ottoline Penhaligon')
   assert.equal((await editor.post(at, { ...boxesOf(asked.page), sure: 'yes' })).status, 303)
-  // A trophy that was not on the form is not one that can be added by it.
-  await editor.post(at, { token: await editor.token(), 'key-0': '["Made up","x",""]', 'winner-0': ADA })
-  assert.equal((await site.db.rows("select * from awards where award = 'Made up'")).length, 0)
+  // One that is far too long is not cut short, and the rest wait with it.
+  const long = await editor.fill(at, { [cup]: 'x'.repeat(121), [trophy]: BERTIE })
+  assert.equal(long.status, 422)
+  assert.match(wordsOf(long.page), /Please keep this to 120 letters or fewer\./)
+  assert.equal(boxesOf(long.page)[trophy], BERTIE)
+  assert.equal((await site.db.one("select winner from awards where year = 2027 and category = 'The Long-Invented Trophy'")).winner, ADA)
+  // If somebody has moved or renamed a trophy since the page was opened,
+  // what was typed beside it is not lost.
+  const old = boxesOf(await editor.page(at))
+  await site.db.rows("update awards set category = 'The Trophy' where category = 'The Long-Invented Trophy'")
+  assert.equal((await editor.post(at, { ...old, [trophy]: CLEMENTINE })).status, 409)
+  assert.equal((await editor.post(at, { ...old, [trophy]: CLEMENTINE, [place('The Long-Invented Trophy', 'was')]: '' })).status, 303)
+  assert.deepEqual((await site.db.rows("select category, winner from awards where year = 2027 and category like '%Trophy' order by category")).map(r => [r.category, r.winner]), [['The Long-Invented Trophy', CLEMENTINE], ['The Trophy', ADA]])
+  // What is not a trophy at all is nothing.
+  const were = await holds(site.db)
+  for (const key of ['nothing', '[]', '["","x",""]', '["x","y"]', '[1,2,3]', JSON.stringify(['x'.repeat(121), '', ''])]) await editor.post(at, { 'token': await editor.token(), 'key-0': key, 'was-0': '', 'winner-0': ADA })
+  assert.deepEqual(await holds(site.db), were)
   for (const year of ['1949', '2101', 'x']) assert.equal((await editor.get(`/admin/awards/year/${year}`)).status, 404)
 })
 
@@ -315,10 +336,10 @@ test('the log keeps to what someone may see, and to twelve months', async (t) =>
   await owner.fill('/admin/supporters/new', { name: 'Quince & Daughters' })
   await owner.fill('/admin/events/new', { name: 'A quiz', happens: 'One day' })
   const log = wordsOf(await owner.page('/admin/log'))
-  assert.match(log, /Leocadia Quince added A quiz to Events today at \d\d:\d\d Leocadia Quince added Quince & Daughters to Business supporters/)
+  assert.match(log, /Leocadia Quince added an event to Events today at \d\d:\d\d Leocadia Quince added Quince & Daughters to Business supporters/)
   assert.doesNotMatch(log, /long ago/)
   const theirs = wordsOf(await editor.page('/admin'))
-  assert.match(theirs, /added A quiz to Events/)
+  assert.match(theirs, /added an event to Events/)
   assert.doesNotMatch(theirs, /Daughters/)
   // Fifty at a time.
   await site.db.rows("insert into audit_log (who, did) select 'Someone', 'did number ' || n from generate_series(1, 60) n")
@@ -336,8 +357,9 @@ test('the guide is there for anyone signed in, and calls things what the screens
   const [guide, theirs] = (await Promise.all([editor, owner].map(who => who.page('/admin/guide')))).map(page => page.slice(page.indexOf('<main'), page.indexOf('</main>')))
   assert.equal(guide, theirs)
   const { id } = await site.db.one("insert into photographs (name, words, width, height, widths, agreed_by) values ('inventedinventedinvented', 'A scoreboard.', 480, 360, '{480}', 'Someone') returning id")
+  const { id: story } = await site.db.one("update stories set published_at = now() - interval '1 day', body = 'A story with a page of its own.' where id = (select min(id) from stories) returning id")
   const screens = [await site.page('/admin/enter')]
-  for (const to of ['', '/news/new', '/awards', `/photos/${id}`, '/people', '/supporters/new']) screens.push(await owner.page(`/admin${to}`))
+  for (const to of ['', '/news/new', `/news/${story}`, '/awards', `/photos/${id}`, '/people', '/supporters/new']) screens.push(await owner.page(`/admin${to}`))
   const said = screens.map(wordsOf).join(' ')
   const names = [...guide.matchAll(/<b>([^<]+)<\/b>/g)].map(m => wordsOf(m[1]))
   assert.ok(names.length > 15)
@@ -386,6 +408,52 @@ test('a CSV file is read as spreadsheets write them', () => {
 test('a whole surname is told from a first name and initial', () => {
   // This one is put together here so that no test looks for a pupil in it.
   const twoPart = ['Mary-Jane', "O'Q."].join(' ')
-  for (const fine of [...INVENTED, twoPart, 'Ada Q', 'Ada', 'Ada Q. and Bertie Z.', 'Ada, Bertie and Dorian', 'U16 Netball', "Year 7 Girls' Football", '1st XI', 'Rugby team', '']) assert.equal(looksWhole(fine), false, fine)
-  for (const whole of ['Ottoline Penhaligon', 'Ada Q. and Ottoline Penhaligon', 'Ottoline Pen', 'Mary-Jane Penhaligon-Quill', 'Ottoline van Quill']) assert.equal(looksWhole(whole), true, whole)
+  for (const fine of [...INVENTED, twoPart, 'Ada Q', 'Ada', 'Ada Q. and Bertie Z.', 'Ada, Bertie and Dorian', 'Ada & Bertie', 'Ada Q. (Captain)', 'U16 Netball', "Year 7 Girls' Football", 'Girls 1st VII', '1st XI', 'Rugby team', 'Fry House', 'Netball: Ada, Bertie & Dorian (U16)', 'The U14 Hockey Squad', '']) assert.equal(looksWhole(fine), false, fine)
+  for (const whole of ['Ottoline Penhaligon', 'Ada Q. and Ottoline Penhaligon', 'Ottoline Pen', 'Mary-Jane Penhaligon-Quill', 'Ottoline van Quill', 'Penhaligon, Ottoline', 'ottoline penhaligon', 'OTTOLINE PENHALIGON', 'Rugby: Ottoline Penhaligon', 'Ottoline Penhaligon (Captain)', 'Ada Q., Ottoline Penhaligon', 'Ottoline Penhaligon - U16', 'Ada Q.\nOttoline Penhaligon']) assert.equal(looksWhole(whole), true, whole)
+})
+
+test("somebody's whole name is found in what is written, and the names of places and things are not taken for one", () => {
+  for (const [text, names] of [
+    ['Ottoline Penhaligon scores twice', ['Ottoline Penhaligon']],
+    ["Well done to Ottoline Penhaligon, Bertie Quill's sister, and Ada Q.", ['Ottoline Penhaligon', 'Bertie Quill']],
+    ['Winner: Ottoline Hall', ['Ottoline Hall']],
+    ['(Ottoline Penhaligon)\nand Mary-Jane Penhaligon-Quill', ['Ottoline Penhaligon', 'Mary-Jane Penhaligon-Quill']],
+    ['Ada Q. and Bertie Z. played for the U16s.', []],
+    ['Mrs Penhaligon and Dr Ottoline Quill opened it.', []],
+    ['Winter Fayre raises more. Bury St Edmunds away, then the Sports Hall.', []],
+    ['Ada. Bertie, Clementine! Dorian', []],
+    ['', []], [null, []],
+  ]) assert.deepEqual(wholeNamesIn(text), names, text)
+})
+
+test('a name in a story, an event or a quote is asked about, and nothing the site starts with is', async (t) => {
+  const site = await startAdmin({ t })
+  const editor = await site.signIn(EDITOR)
+  // Every story and event that is there to begin with can be saved again
+  // from its form, and written afresh, with no question asked.
+  for (const [key, table] of [['news', 'stories'], ['events', 'events']]) {
+    const rows = await site.db.rows(`select * from ${table}`)
+    assert.ok(rows.length > 2)
+    for (const row of rows) assert.deepEqual(LISTS.get(key).caution(row), {}, row.title || row.name)
+  }
+  const story = { title: 'A fine day', summary: 'All about it.', body: 'It was sunny.' }
+  for (const [key, typed, box] of [
+    ['news', { ...story, title: 'Ottoline Penhaligon has a fine day' }, 'title'], ['news', { ...story, summary: 'With Ottoline Penhaligon.' }, 'summary'], ['news', { ...story, body: 'It was sunny.\n\nOttoline Penhaligon was there.' }, 'body'],
+    ['events', { name: 'Tea with Ottoline Penhaligon', happens: 'In June' }, 'name'], ['events', { name: 'Tea', words: 'Ottoline Penhaligon pours.', happens: 'In June' }, 'words'],
+    ['quotes', { speaker: '1st Team captain', words: 'Ottoline Penhaligon was the best of us.' }, 'words'],
+  ]) {
+    const at = `/admin/${key}/new`
+    const asked = await editor.fill(at, typed)
+    assert.equal(asked.status, 422, box)
+    assert.match(wordsOf(asked.page), /Please look again at what is marked below\..*Is this somebody's whole name: Ottoline Penhaligon\? A pupil is shown by their first name and initial only\./)
+    assert.ok(asked.page.includes(`id="wrong-${box}"`), box)
+    assert.equal((await editor.fill(at, typed, { press: 'look', to: `${at}/look` })).status, 422, 'nor is it looked at first without being asked')
+    const saved = await editor.post(at, { ...boxesOf(asked.page), sure: 'yes', do: 'save' })
+    assert.equal(saved.status, 303, box)
+    // One that has been said to be right is not asked about again, but
+    // another beside it is.
+    const own = saved.headers.get('location').replace(/\?.*entry=(\d+)#.*$/, '/$1')
+    assert.equal((await editor.fill(own, { label: 'Fun', speaker: '1st Team captain' })).status, 303, box)
+    assert.equal((await editor.fill(own, { [box]: `${typed[box]} So was Barnaby Thistle.` })).status, 422, box)
+  }
 })

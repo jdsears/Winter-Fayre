@@ -46,7 +46,7 @@ function isAt(address, host) {
 // Words that begin with a capital in a caption about a match, and are not
 // a person's name or part of one. (May, Will and West are, so they are
 // left out.)
-const KNOWN = new Set(`a an and are as at be but by for from has have he her his in is it its me my not of on or our out she so that the their them they this to too up us was we well were what when who with you your
+export const KNOWN = new Set(`a an and are as at be but by for from has have he her his in is it its me my not of on or our out she so that the their them they this to too up us was we well were what when who with you your
 all back both boys brilliant captain captains college come congratulations country day days district done fantastic final finals first fixture fixtures follow form full girls half home house huge last league lots luck lost lower massive match matches mixed more national new next norfolk norwich old open over pe photos played player players prep proud psa regional report result results round school schools score second semi sixth some squad student students suffolk super team teams term thank thanks third today tomorrow tournament trophy under upper vs weekend winners winning won wymondham year
 athletics badminton basketball cricket cup equestrian football futsal golf gymnastics hockey netball rounders rowing rugby running sport sporting sports swimming tennis trampolining volleyball
 monday tuesday wednesday thursday friday saturday sunday january february july september october november december christmas ii iii iv xi xv vii`.split(/\s+/))

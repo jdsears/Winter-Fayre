@@ -46,7 +46,7 @@ export const renderGuide = (view) => screen(view, {
   <h2>People's names</h2>
   <ul>
     <li>A pupil is shown by their first name and initial only, such as Ada Q. The site asks you to look again at a name that seems to be whole, but it cannot always tell.</li>
-    <li>If someone asks for a name to come off, take it off that day.</li>
+    <li>If someone asks for a name to come off, take it off that day. If it was in a headline, tick <b>Give it a new address, from the headline</b> too.</li>
     <li>Have the agreement of anyone you quote, and of anyone you add to the committee.</li>
   </ul>
 </section>

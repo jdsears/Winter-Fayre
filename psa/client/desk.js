@@ -15,17 +15,26 @@ export function startEnter(form, { location, history }) {
   form.querySelector('[data-enter-ready]').hidden = false
 }
 
+// Whether a box holds something that it did not arrive with. That is what
+// the page itself has in it, and not what was there when this began: when
+// someone comes back with the Back button, the browser has put what they
+// had typed in it by then.
+function isChanged(box) {
+  if (box.type === 'checkbox' || box.type === 'radio') return box.checked !== box.defaultChecked
+  if (box.type === 'file') return box.files.length > 0
+  if (box.options) return box.selectedIndex !== Math.max(0, [...box.options].findIndex(o => o.defaultSelected))
+  return typeof box.defaultValue === 'string' && box.value !== box.defaultValue
+}
+
 // Someone with something half typed is asked before they leave it. The
 // form counts as changed only while it differs from how it arrived, or if
 // it came back with something to put right.
 export function startKeep(form, page) {
-  // A file that has been chosen counts by its name.
-  const now = () => new URLSearchParams([...new FormData(form)].map(([k, v]) => [k, String(v?.name ?? v)])).toString()
-  const was = form.querySelector('.form-said') ? null : now()
+  const unsaved = Boolean(form.querySelector('.form-said'))
   let going = false
   form.addEventListener('submit', () => { going = true })
   page.addEventListener('pageshow', () => { going = false })
-  page.addEventListener('beforeunload', (e) => { if (!going && now() !== was) e.preventDefault() })
+  page.addEventListener('beforeunload', (e) => { if (!going && (unsaved || [...form.elements].some(isChanged))) e.preventDefault() })
 }
 
 // A form that has been sent is not sent again by a second tap while the

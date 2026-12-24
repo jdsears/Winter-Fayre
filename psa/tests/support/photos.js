@@ -47,26 +47,38 @@ export const DATED = u32(WHEN)
 const SQUARE = [0x10000, 0, 0, 0, 0x10000, 0, 0, 0, 0x40000000]
 const QUARTER = [0, 0x10000, 0, 0xffff0000, 0, 0, 0, 0, 0x40000000]
 
+// A unit of a picture: its length, what it is, and what is in it.
+const unit = (kind, what) => Buffer.concat([u32(what.length + 1), Buffer.from([0x60 | kind]), text(what)])
+// What a camera may write beside a picture, unseen.
+export const NOTE = `the place ${HIDDEN[2]} and the time`
+
 // The pictures in it, each a run of one letter, two to a piece and with a
 // piece of sound after each, as a phone writes them. No browser could play
 // it: what is tested is what is kept, what is left out, and where.
-//   codec   what it is made with
-//   said    the four letters its first box begins with
-export function aFilm({ seconds = 4, pictures = 8, codec = 'avc1', turned = false, sound = true, said = 'ftyp', profile = 100 } = {}) {
-  const frames = Array.from({ length: pictures }, (_, i) => text(String.fromCharCode(65 + (i % 26)).repeat(20 + (i % 9))))
-  const pairs = Array.from({ length: Math.ceil(pictures / 2) }, (_, i) => Buffer.concat(frames.slice(i * 2, i * 2 + 2)))
+//   codec    what it is made with
+//   said     the four letters its first box begins with
+//   notes    whether there are any beside its pictures
+//   shows    the parts of it to show, each [from, how long] in seconds, as
+//            when it has been cut short and not made again
+//   repeats  whether every piece is said to be the first one
+export function aFilm({ seconds = 4, pictures = 8, codec = 'avc1', turned = false, sound = true, said = 'ftyp', profile = 100, notes = true, shows = null, repeats = false } = {}) {
+  const frames = Array.from({ length: pictures }, (_, i) => unit(i ? 1 : 5, String.fromCharCode(65 + (i % 26)).repeat(20 + (i % 9))))
+  const written = notes ? frames.map((frame, i) => Buffer.concat([...(i ? [] : [unit(9, 'x')]), unit(6, NOTE), frame])) : frames
+  const inPairs = list => Array.from({ length: Math.ceil(pictures / 2) }, (_, i) => Buffer.concat(list.slice(i * 2, i * 2 + 2)))
+  const pairs = inPairs(written)
   const noise = text('(this is the sound of it)')
   const first = box(said, text('qt  '), u32(0), text('qt  '))
   const starts = { picture: [], sound: [] }
   let at = first.length + 8
   const pieces = pairs.flatMap((pair) => {
-    starts.picture.push(at)
+    starts.picture.push(repeats ? first.length + 8 : at)
     starts.sound.push(at + pair.length)
     at += pair.length + noise.length
     return [pair, noise]
   })
   const track = (handler, matrix, entry, sizes, perPiece, from) => box('trak',
     box('tkhd', u32(1, WHEN, WHEN, 1, 0, seconds * 600, 0, 0), u16(0, 0, 0, 0), u32(...matrix, 1920 * 65536, 1080 * 65536)),
+    ...(shows ? [box('edts', box('elst', u32(0, shows.length, ...shows.flatMap(([start, long]) => [long * 600, start < 0 ? 0xffffffff : start * 600, 0x10000]))))] : []),
     box('mdia',
       box('mdhd', u32(0, WHEN, WHEN, 600, seconds * 600, 0)),
       box('hdlr', u32(0, 0), text(handler), u32(0, 0, 0), text(`${HIDDEN[0]}\0`)),
@@ -85,10 +97,10 @@ export function aFilm({ seconds = 4, pictures = 8, codec = 'avc1', turned = fals
   const moov = box('moov',
     box('mvhd', u32(0, WHEN, WHEN, 600, seconds * 600, 0x10000), u16(0x100, 0), u32(0, 0, ...SQUARE, 0, 0, 0, 0, 0, 0, 3)),
     ...(sound ? [track('soun', SQUARE, box('mp4a', u32(0), u16(0, 1), u32(0, 0), u16(2, 16, 0, 0), u32(48000 * 65536 % 2 ** 32)), pairs.map(() => noise.length), 1, starts.sound)] : []),
-    track('vide', turned ? QUARTER : SQUARE, picture, frames.map(f => f.length), 2, starts.picture),
+    track('vide', turned ? QUARTER : SQUARE, picture, written.map(f => f.length), 2, starts.picture),
     box('udta', box('\u00a9xyz', u16(HIDDEN[2].length, 0x15c7), text(HIDDEN[2])), box('\u00a9mak', text('Invented')), box('\u00a9nam', text(HIDDEN[1]))),
     box('meta', text(`com.apple.quicktime.location.ISO6709 ${HIDDEN[2]} ${HIDDEN[3]}`)))
-  return { bytes: Buffer.concat([first, box('mdat', ...pieces), moov]), frames: Buffer.concat(frames), pairs, noise }
+  return { bytes: Buffer.concat([first, box('mdat', ...pieces), moov]), frames: Buffer.concat(frames), pairs: inPairs(frames), noise }
 }
 
 // ---- on the pages

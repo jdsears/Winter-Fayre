@@ -9,7 +9,7 @@ import { MOST_PHOTO_BYTES, Unusable, WIDTHS, kindOf, readPhoto } from '../server
 import { MOST_FILM_BYTES, MOST_SECONDS, readFilm } from '../server/media/film.js'
 import { Away, createBucket } from '../server/media/bucket.js'
 import { newName } from '../server/media/index.js'
-import { DATED, HIDDEN, aFilm, aPhoto, box } from './support/photos.js'
+import { DATED, HIDDEN, NOTE, aFilm, aPhoto, box } from './support/photos.js'
 
 // What is said to whoever chose a file that will not do.
 const refused = (words) => (err) => { assert.ok(err instanceof Unusable, `${err.name}: ${err.message}`); assert.match(err.message, words); return true }
@@ -50,6 +50,15 @@ test('one is never made larger than it was, nor kept if it is too small to be sh
   assert.deepEqual((await readPhoto(await aPhoto({ width: 1000, height: 700 }))).files.map(f => f.width), [480, 960, 1000])
   assert.deepEqual((await readPhoto(await aPhoto({ width: 480, height: 700 }))).files.map(f => f.width), [480])
   await assert.rejects(readPhoto(await aPhoto({ width: 479, height: 700 })), refused(/^That picture is too small to be shown well\. It is 479 pixels across, and needs 480 or more\.$/))
+})
+
+test('one that is a long strip is refused, as it was held and not as it lies in its file', async () => {
+  for (const [shape, words] of [[{ width: 3500, height: 500 }, /^That picture is a long strip, too low to be shown well\. Please cut it/], [{ width: 600, height: 2000 }, /^That picture is a long strip, too narrow to be shown well/], [{ width: 3500, height: 500, turned: true }, /too low/], [{ width: 600, height: 2000, turned: true }, /too narrow/]]) {
+    await assert.rejects(readPhoto(await aPhoto(shape)), refused(words), JSON.stringify(shape))
+  }
+  // As wide as a phone's widest view, and as high as a screen of one.
+  assert.deepEqual((await readPhoto(await aPhoto({ width: 3000, height: 560 }))).files.map(f => f.width), WIDTHS)
+  assert.deepEqual((await readPhoto(await aPhoto({ width: 600, height: 1300 }))).files.map(f => f.width), [480, 600])
 })
 
 test('it is seen which part of one matters, for a place of another shape', async () => {
@@ -97,18 +106,43 @@ function inside(bytes, ...path) {
 
 test('a film is kept with nothing in it but the picture: no sound, and not where, when or on what', () => {
   const chosen = aFilm({ seconds: 4 })
-  for (const hidden of [...HIDDEN, DATED, chosen.noise]) assert.ok(chosen.bytes.includes(hidden))
+  for (const hidden of [...HIDDEN, NOTE, DATED, chosen.noise]) assert.ok(chosen.bytes.includes(hidden))
   const { bytes, ...is } = readFilm(chosen.bytes)
   assert.deepEqual(is, { seconds: 4, width: 1920, height: 1080 })
-  for (const hidden of [...HIDDEN, DATED, chosen.noise, 'soun', 'mp4a', 'udta', 'meta', '\u00a9', 'Inv!', 'note']) assert.ok(!bytes.includes(typeof hidden === 'string' ? Buffer.from(hidden, 'latin1') : hidden), String(hidden))
-  // The pictures are the same, one after another, and are where it says.
+  for (const hidden of [...HIDDEN, NOTE, DATED, chosen.noise, 'soun', 'mp4a', 'udta', 'meta', '\u00a9', 'Inv!', 'note']) assert.ok(!bytes.includes(typeof hidden === 'string' ? Buffer.from(hidden, 'latin1') : hidden), String(hidden))
+  // The pictures are the same, one after another, and are where it says,
+  // each as long as it says.
   assert.ok(bytes.includes(chosen.frames))
-  const table = inside(bytes, 'moov', 'trak', 'mdia', 'minf', 'stbl', 'stco')
-  assert.equal(table.readUInt32BE(4), chosen.pairs.length)
+  const [table, lengths] = ['stco', 'stsz'].map(type => inside(bytes, 'moov', 'trak', 'mdia', 'minf', 'stbl', type))
+  assert.deepEqual([table.readUInt32BE(4), lengths.readUInt32BE(8)], [chosen.pairs.length, 8])
   for (const [i, pair] of chosen.pairs.entries()) {
     const at = table.readUInt32BE(8 + i * 4)
     assert.deepEqual(bytes.subarray(at, at + pair.length), pair)
+    assert.equal(lengths.readUInt32BE(12 + i * 8) + lengths.readUInt32BE(16 + i * 8), pair.length)
   }
+  // One with nothing beside its pictures is not changed at all.
+  assert.ok(readFilm(aFilm({ notes: false }).bytes).bytes.includes(chosen.frames))
+})
+
+test('what was cut off a film and is still in it is not taken, but a slow start is', () => {
+  const seconds = 10
+  for (const shows of [[[3, 7]], [[0, 6]], [[2, 5]], [[0, 3], [6, 4]], [[-1, 10]], [[0.5, 9.5]]]) assert.throws(() => readFilm(aFilm({ seconds, shows }).bytes), refused(/^That film has been shortened, and what was cut off is still inside its file.*Please export it as a new film/), JSON.stringify(shows))
+  // All of it, all but a picture or two, all of it after a wait, all of it
+  // in two halves, and a list that says nothing.
+  for (const shows of [[[0, 10]], [[0.1, 9.9]], [[0, 9.8]], [[-1, 2], [0, 10]], [[0, 5], [5, 5]], [[0, 0]], []]) assert.equal(readFilm(aFilm({ seconds, shows }).bytes).seconds, 10, JSON.stringify(shows))
+})
+
+test('a small film cannot say that it is a vast one', () => {
+  // The same stretch of it, again and again.
+  assert.throws(() => readFilm(aFilm({ repeats: true, pictures: 400 }).bytes), refused(/^That film is damaged/))
+  // And a file of nothing but empty boxes is let go of at once.
+  const empty = Buffer.concat(Array.from({ length: 5000 }, () => box('free')))
+  assert.throws(() => readFilm(empty), refused(/^That film is damaged/))
+  // How long it is comes from its pictures, and not from what it says.
+  const long = aFilm({ seconds: 42, sound: false }).bytes
+  const says = long.indexOf('mdhd') + 4 + 16
+  long.writeUInt32BE(4 * 600, says)
+  assert.throws(() => readFilm(long), refused(/^That film is 42 seconds long/))
 })
 
 test('it can begin to play before all of it has arrived', () => {
@@ -127,7 +161,8 @@ test('one taken with a phone on its side keeps its turn', () => {
 test('a film may be half a minute long, in what every phone can play, and is told what is wrong if not', () => {
   assert.deepEqual([MOST_SECONDS, MOST_FILM_BYTES], [30, 60 * 1024 * 1024])
   assert.equal(readFilm(aFilm({ seconds: 30 }).bytes).seconds, 30)
-  assert.throws(() => readFilm(aFilm({ seconds: 42 }).bytes), refused(/^That film is 42 seconds long\. Please cut it to 30 or fewer\.$/))
+  assert.throws(() => readFilm(aFilm({ seconds: 42 }).bytes), refused(/^That film is 42 seconds long\. Please make one of 30 or fewer\.$/))
+  assert.throws(() => readFilm(aFilm({ seconds: 0.4 }).bytes), refused(/^That film is less than a second long/))
   assert.throws(() => readFilm(aFilm({ codec: 'hvc1' }).bytes), refused(/^That film is in HEVC.*Most Compatible/))
   assert.throws(() => readFilm(aFilm({ codec: 'av01' }).bytes), refused(/^That film is of a kind that not every phone can play/))
   assert.throws(() => readFilm(aFilm({ profile: 110 }).bytes), refused(/^That film is of a kind that not every phone can play/))
@@ -195,7 +230,9 @@ test('part of a film is asked for as the visitor asked, and passed on as it arri
   const got = await bucket.open('a.mp4', 'bytes=2-5')
   assert.equal(asked[0].headers.range, 'bytes=2-5')
   assert.deepEqual([got.status, got.length, got.range, await new Response(got.body).text()], [206, '4', 'bytes 2-5/90', 'part'])
-  assert.equal((await storage(() => new Response(null, { status: 416, headers: { 'content-range': 'bytes */90' } })).bucket.open('a.mp4', 'bytes=95-')).status, 416)
+  // If there is no such part, what the storage said of that is its own.
+  const beyond = await storage(() => new Response('<Error>an invented bucket</Error>', { status: 416, headers: { 'content-range': 'bytes */90', 'content-length': '34' } })).bucket.open('a.mp4', 'bytes=95-')
+  assert.deepEqual(beyond, { status: 416, length: null, range: 'bytes */90', body: null })
 })
 
 test('what is not there is nothing to worry about, and is not asked for twice', async () => {
@@ -215,6 +252,25 @@ test("a moment's trouble is waited out, and anything longer is said without a wo
     const { asked, bucket } = storage(answer)
     await assert.rejects(bucket.put('a-480.webp', Buffer.from('x'), 'image/webp'), (err) => { assert.ok(err instanceof Away); assert.deepEqual([err.code, err.message], [code, 'The storage could not be reached']); return true })
     assert.equal(asked.length, times, code)
+  }
+})
+
+test('one that never answers is waited for only so long, and longer for a film', async () => {
+  const asked = []
+  // As fetch does it: what it is told to stop by is given to it, and not
+  // to what it is asked for.
+  const fetch = (req, { signal } = {}) => new Promise((resolve, reject) => { asked.push(performance.now()); signal?.addEventListener('abort', () => reject(signal.reason)) })
+  const bucket = createBucket(KEYS, { fetch, pause: 1, patience: { short: 30, long: 90 } })
+  const given = async (work) => {
+    asked.length = 0
+    const from = performance.now()
+    const out = await Promise.race([work().then(() => 'answered', err => err.code), new Promise(resolve => { setTimeout(resolve, 2000, 'still waiting') })])
+    return [out, asked.length, performance.now() - from]
+  }
+  for (const [work, least, most] of [[() => bucket.get('a-480.webp'), 85, 260], [() => bucket.remove('a.mp4'), 85, 260], [() => bucket.open('a.mp4'), 265, 900], [() => bucket.put('a.mp4', Buffer.alloc(6e6), 'video/mp4'), 265, 900]]) {
+    const [out, times, ms] = await given(work)
+    assert.deepEqual([out, times], ['STORAGE_SLOW', 3])
+    assert.ok(ms >= least && ms < most, `${Math.round(ms)} ms`)
   }
 })
 

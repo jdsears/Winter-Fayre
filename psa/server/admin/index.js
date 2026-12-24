@@ -12,18 +12,22 @@
 // It has a lock of its own, so it stands outside the preview password.
 // Every answer is kept from search engines and never kept by a browser.
 // Nothing is changed but by a form from one of these pages, sent by
-// someone signed in and carrying the token only their session has.
+// someone signed in and carrying the token only their session has, and
+// one that is sent twice is taken once (once.js).
 
 import crypto from 'node:crypto'
 import express from 'express'
 import { connectionOf, createLimit, fromHere, KEEP_OUT } from '../security.js'
 import { cookieIn } from '../preview.js'
+import { createOnce, newOnce } from './once.js'
+import { pack, unpack } from './carry.js'
 import { createPeople, emailFrom, KEY_LIKE, SESSION_LASTS_MS } from './people.js'
 import { invitation, signInLink } from './letters.js'
 import { latest } from './log.js'
 import { LISTS } from './lists.js'
 import { pageByKey } from '../pages.js'
 import { whatIsMissing } from './missing.js'
+import { readUpload } from './upload.js'
 import { renderSignIn, renderSent, renderEnter } from '../render/admin/signin.js'
 import { renderDesk, renderLog, renderPlain } from '../render/admin/desk.js'
 import { renderGuide } from '../render/admin/guide.js'
@@ -42,7 +46,10 @@ const same = (a, b) => crypto.timingSafeEqual(digest(a), digest(b))
 export const idOf = (text) => (/^[1-9]\d{0,14}$/.test(String(text)) ? Number(text) : null)
 
 // The first part of every address that is an owner's alone.
-const OWNERS_ONLY = ['totals', 'words', 'pages', 'slabs', 'people', 'log', ...[...LISTS].filter(([, list]) => list.owners).map(([key]) => key)]
+const OWNERS_ONLY = new Set(['totals', 'words', 'pages', 'slabs', 'people', 'log', ...[...LISTS].filter(([, list]) => list.owners).map(([key]) => key)])
+// The first part of an address as the routes read it. Any letter of it can
+// be written another way (%6cevels is levels) and still lead there.
+const firstOf = (path) => { try { return decodeURIComponent(path.split('/').find(Boolean) || '').toLowerCase() } catch { return '' } }
 
 // db, origin, production, secret, mail, now, log   as in ../app.js
 // base      what every page is drawn from
@@ -54,11 +61,17 @@ export function createAdmin({ db, origin, production, secret, mail, now, log, ba
   const COOKIE = production ? '__Host-psa_admin' : 'psa_admin'
   const cookie = (value, forMs) => `${COOKIE}=${value}; Path=/; Max-Age=${Math.floor(forMs / 1000)}; HttpOnly; SameSite=Lax${production ? '; Secure' : ''}`
   const tokenFor = (who) => crypto.createHmac('sha256', secret).update(`admin form ${who.mark}`).digest('base64url')
-  // Ten tries in ten minutes from one connection, and five links in an
-  // hour to one address.
+  // Ten tries in ten minutes from one connection. Then five links in an
+  // hour to one address, for each connection that asks: a stranger who
+  // knows an owner's address uses up their own five and not the owner's.
+  // And so many in all, whoever asks, so that nobody's inbox is filled.
+  const HOUR = 60 * 60 * 1000
   const tries = createLimit({ tries: 10, within: 10 * 60 * 1000, now })
-  const links = createLimit({ tries: 5, within: 60 * 60 * 1000, now })
-  const mayTry = (req) => tries.take(connectionOf(req, { behind: production }))
+  const links = createLimit({ tries: 5, within: HOUR, now })
+  const linksInAll = createLimit({ tries: 20, within: HOUR, now })
+  const connection = (req) => connectionOf(req, { behind: production })
+  const mayTry = (req) => tries.take(connection(req))
+  const isAgain = createOnce({ now })
 
   // Who has sent a request, or null. A visitor's browser has no such
   // cookie, and then nothing is asked of the database.
@@ -84,17 +97,30 @@ export function createAdmin({ db, origin, production, secret, mail, now, log, ba
     people,
     sendLink,
     hasMail: Boolean(mail),
-    view: (req, more = {}) => ({ ...base, page: null, form: null, who: req.who, token: req.who && tokenFor(req.who), now: now(), ...more }),
+    view: (req, more = {}) => ({ ...base, page: null, form: null, who: req.who, token: req.who && tokenFor(req.who), once: newOnce(), now: now(), ...more }),
     show: (req, res, page, status = 200) => send(req, res, page, { status, keepOut: true, kept: false }),
     say: (req, res, status, words) => desk.show(req, res, renderPlain(desk.view(req), words), status),
     go: (res, to) => res.redirect(303, to),
     // Whether what was sent came from a page of this session's own.
     ours: (req) => fromHere(req) && same(req.body?.token, tokenFor(req.who)),
     // Changes something, all of it or none, and shows visitors at once.
+    // The site is read again there and then, while the database is known
+    // to be answering. It is saved by now, whatever becomes of that.
     async change(work) {
       const out = await db.together(work)
       content.forget()
+      await content.get().catch(() => {})
       return out
+    },
+    // A form with a file in it, once all of it is here: { file, tooLarge },
+    // with what was typed in req.body as for any other. It can be minutes
+    // on its way, so who sent it is asked again: they may have been taken
+    // off the list by then. null when there is no more to do.
+    async upload(req, res, { most }) {
+      const { fields, ...sent } = await readUpload(req, { most })
+      req.body = fields
+      req.who = await whoIs(req)
+      return await mayGoOn(req, res) && !await isAgain(req, res, sent.file?.bytes) ? sent : null
     },
     // What is said of something saved that is on one page: it is on the
     // site only while that page is.
@@ -109,7 +135,21 @@ export function createAdmin({ db, origin, production, secret, mail, now, log, ba
       return desk.say(req, res, 403, { title: 'Please try that once more', words: 'That page had been open since before you signed in, so nothing has been changed. Go back to it from here and press the button again.', back: ['/admin', 'Admin'] })
     },
   }
-  const owners = (req, res, next) => (req.who.role === 'owner' ? next() : desk.say(req, res, 403, { title: 'That is for owners', words: 'An owner of the site can change it, or can make you one.', back: ['/admin', 'Admin'] }))
+  // The one gate, to the admin and to what is an owner's in it. Whoever is
+  // turned back has been told so here, and what they had typed goes with
+  // them while they sign in.
+  async function mayGoOn(req, res) {
+    if (!req.who) {
+      const reads = req.method === 'GET' || req.method === 'HEAD'
+      const packed = reads ? null : pack(req)
+      if (reads && req.path !== '/') desk.go(res, '/admin')
+      else await desk.show(req, res, renderSignIn(desk.view(req), { said: reads ? null : packed ? 'carried' : 'ended', packed, hasMail: desk.hasMail }), reads ? 200 : 403)
+      return false
+    }
+    if (req.who.role === 'owner' || !OWNERS_ONLY.has(firstOf(req.path))) return true
+    await desk.say(req, res, 403, { title: 'That is for owners', words: 'An owner of the site can change it, or can make you one.', back: ['/admin', 'Admin'] })
+    return false
+  }
 
   const router = express.Router()
   router.use((req, res, next) => {
@@ -117,7 +157,7 @@ export function createAdmin({ db, origin, production, secret, mail, now, log, ba
     next()
   })
   router.use(express.urlencoded({ extended: false, limit: '1mb', parameterLimit: 1000 }))
-  router.use(async (req, res, next) => { req.who = await whoIs(req); next() })
+  router.use(async (req, res, next) => { req.body ??= {}; req.who = await whoIs(req); next() })
 
   // The link someone was sent, or the end of it, however it was pasted.
   router.get('/enter', (req, res) => desk.show(req, res, renderEnter(desk.view(req))))
@@ -136,13 +176,16 @@ export function createAdmin({ db, origin, production, secret, mail, now, log, ba
   // anyone has been looked for, so that neither the words nor the time
   // they take says whether an address is known.
   router.post('/sign-in', async (req, res) => {
-    const view = desk.view(req)
-    if (!fromHere(req)) return desk.show(req, res, renderSignIn(view, { said: 'elsewhere', hasMail: desk.hasMail }), 403)
-    const email = emailFrom(req.body?.email)
-    if (!email) return desk.show(req, res, renderSignIn(view, { said: 'address', typed: String(req.body?.email || '').slice(0, 254), hasMail: desk.hasMail }), 422)
-    if (!mayTry(req)) return desk.show(req, res, renderSignIn(view, { said: 'wait', typed: email, hasMail: desk.hasMail }), 429)
-    await desk.show(req, res, renderSent(view))
-    if (!links.take(email)) return
+    const again = (said, status, more) => desk.show(req, res, renderSignIn(desk.view(req), { said, hasMail: desk.hasMail, ...more }), status)
+    if (!fromHere(req)) return again('elsewhere', 403)
+    const back = unpack(req.body.carried)
+    const packed = back && req.body.carried
+    if (packed && req.body.do === 'another') return again('carried', 200, { packed })
+    const email = emailFrom(req.body.email)
+    if (!email) return again('address', 422, { packed, typed: String(req.body.email || '').slice(0, 254) })
+    if (!mayTry(req)) return again('wait', 429, { packed, typed: email })
+    await desk.show(req, res, renderSent(desk.view(req), { packed, back }))
+    if (!links.take(`${connection(req)} ${email}`) || !linksInAll.take(email)) return
     try {
       const who = await people.byEmail(email)
       if (who) await sendLink(who)
@@ -151,23 +194,18 @@ export function createAdmin({ db, origin, production, secret, mail, now, log, ba
     }
   })
 
-  // Nobody goes further without being signed in. Something being saved is
-  // still in the page before, which the browser's own Back button returns
-  // to.
-  router.use((req, res, next) => {
-    if (req.who) return next()
-    if (req.method === 'GET' && req.path !== '/') return desk.go(res, '/admin')
-    return desk.show(req, res, renderSignIn(desk.view(req), { said: req.method === 'GET' ? null : 'ended', hasMail: desk.hasMail }), req.method === 'GET' ? 200 : 403)
-  })
+  // Someone who is out already has nothing to be told about it.
+  router.post('/sign-out', (req, res, next) => (req.who ? next() : desk.go(res, '/admin')))
+
+  // Nobody goes further without being signed in, or to what is an owner's
+  // without being one. And nothing is done twice for being sent twice.
+  router.use(async (req, res, next) => { if (await mayGoOn(req, res) && !await isAgain(req, res)) next() })
 
   router.post('/sign-out', desk.button(async (req, res) => {
     await people.end(req.who.mark)
     res.set('Set-Cookie', cookie('', 0))
     desk.go(res, '/admin')
   }))
-
-  // The one gate to all that is an owner's.
-  for (const theirs of OWNERS_ONLY) router.use(`/${theirs}`, owners)
 
   router.get('/', async (req, res) => {
     const owner = req.who.role === 'owner'

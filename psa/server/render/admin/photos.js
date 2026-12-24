@@ -7,7 +7,7 @@ import { dayOf, fullDay } from '../../days.js'
 import { FILM_PLACE } from '../../places.js'
 import { picture } from '../pictures.js'
 import { screen, tokenIn, doneBox, saidBox, way, ways } from './frame.js'
-import { box } from './boxes.js'
+import { box, sure } from './boxes.js'
 
 const LIBRARY = ['/admin/photos', 'Photographs']
 const RULE = "Everyone shown must be covered by the College's photo consent."
@@ -111,8 +111,8 @@ ${large(view, photo)}
 </section>
 <form class="form desk-form" method="post" action="/admin/photos/${photo.id}#said" data-keep>
     ${tokenIn(view)}<input type="hidden" name="seen" value="${form.seen}">
-    ${saidBox(said || (Object.keys(form.errors).length ? 'This has not been saved yet. Please look at what is marked below.' : null))}
-    ${box(words, form)}
+    ${saidBox(said || (Object.keys(form.errors).length ? 'This has not been saved yet. Please look at what is marked below.' : form.cautions?.words ? 'This has not been saved yet. Please look again at what is marked below.' : null))}
+    ${box(words, form)}${form.cautions?.words && sure('It is right as it is. Save it.')}
     <div class="buttons desk-buttons"><button class="btn btn-purple" type="submit">Save</button></div>
   </form>
 <section class="desk-part-of" aria-labelledby="film">
@@ -187,8 +187,10 @@ ${others.length > 0 && html`<section class="desk-part-of" aria-labelledby="here"
 }
 
 // Whether to put this one there, cut as it would be.
-//   asks   what there is to ask about that, if anything
-export const renderPut = (view, { spot, photo, asks, form, said }) => screen(view, {
+//   asks     what there is to ask about that, if anything
+//   naming   what there is to ask about its words, if they seem to have
+//            somebody's whole name in them
+export const renderPut = (view, { spot, photo, asks, naming, form, said }) => screen(view, {
   title: 'Put it on the site?',
   tab: `A photograph: ${spot.name}`,
   back: [spot.at, 'Choose another'],
@@ -198,6 +200,7 @@ export const renderPut = (view, { spot, photo, asks, form, said }) => screen(vie
     ${saidBox(said)}
     ${large(view, { ...photo, focus: form.typed.focus || photo.focus }, spot.shape)}
     ${asks.map(f => box(f, form))}
+    ${naming && html`<p class="desk-note">${naming} <a href="/admin/photos/${photo.id}">Change what it says</a>.</p>`}
     <div class="buttons desk-buttons">
       <button class="btn btn-purple" type="submit" name="do" value="save">Put it on the site</button>
       <button class="btn btn-outline" type="submit" name="do" value="look" formaction="${spot.at}/look${spot.part && `#${spot.part}`}">See how it looks first</button>

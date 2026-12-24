@@ -1051,15 +1051,20 @@ async function deskUsed({ width, script = true }) {
       if (script && runs.length) await standOut(`${where}, ${name}`, page, here, false)
     }
 
+    // The link in the next letter, once it has come.
+    const linkSent = async () => {
+      for (let i = 0; i < 100 && !letters.length; i++) await page.waitForTimeout(20)
+      return /\S+\/admin\/enter#\S+/.exec(letters.shift().text)[0].replace(/^https?:\/\/[^/]+/, base)
+    }
+
     // In, by email. The link is ready to press, and is not left in the
     // address; with no script it is pasted.
     await page.getByLabel('Your email address').fill(OWNER.email)
     await press('Send me a link')
     await expect('does not say to look for an email', says(/Look in your email/i))
     await shot('sent')
-    for (let i = 0; i < 100 && !letters.length; i++) await page.waitForTimeout(20)
-    const link = /\S+\/admin\/enter#\S+/.exec(letters[0].text)[0]
-    await page.goto(link.replace(/^https?:\/\/[^/]+/, base), { waitUntil: 'load' })
+    const link = await linkSent()
+    await page.goto(link, { waitUntil: 'load' })
     if (script) {
       await expect('leaves the key in the address', !page.url().includes('#'))
       await expect('asks for the link to be pasted', page.locator('[data-enter-box]').isHidden())
@@ -1114,6 +1119,54 @@ async function deskUsed({ width, script = true }) {
       await press('Save')
       await told(/Saved\. It is on the site now/)
     }
+
+    // Signed out while a story was being typed. Signing in again is in
+    // another tab, where the email opens it.
+    const typing = { 'Headline': 'Typed, and then signed out', 'In a sentence': 'Every word of it.', 'The story': 'One.\n\nTwo.' }
+    const boxes = [box('Headline'), page.locator('[name=summary]'), page.locator('[name=body]')]
+    const isTyped = async () => (await Promise.all(boxes.map(b => b.inputValue()))).join('|') === Object.values(typing).join('|')
+    const saveSignedOut = async () => {
+      await page.context().clearCookies()
+      await press('Save')
+      await told(/You are not signed in any more, so that has not been saved yet/)
+    }
+    const signInElsewhere = async () => {
+      const tab = await page.context().newPage()
+      await tab.goto(await linkSent(), { waitUntil: 'load' })
+      if (!script) await tab.getByLabel('Paste the whole link').fill(tab.url())
+      await Promise.all([tab.waitForNavigation({ waitUntil: 'load' }), tab.getByRole('button', { name: 'Sign in' }).click()])
+      await tab.close()
+    }
+    await page.goto(`${base}/admin/news/new`, { waitUntil: 'load' })
+    for (const [i, words] of Object.values(typing).entries()) await boxes[i].fill(words)
+    await saveSignedOut()
+    await shot('signed-out')
+    await page.getByLabel('Your email address').fill('a.slip@example.org')
+    await press('Send me a link')
+    await press('Try another address')
+    await page.getByLabel('Your email address').fill(OWNER.email)
+    await press('Send me a link')
+    await shot('carried')
+    await signInElsewhere()
+    await press('Go back to what I typed')
+    await told(/Nothing you typed is lost: please press Save once more/)
+    await expect('loses what was typed when somebody is signed out', isTyped())
+    await shot('typed-again')
+    // Or having signed in some other way, by the browser's Back button.
+    await page.goto(`${base}/admin/news/new`, { waitUntil: 'load' })
+    for (const [i, words] of Object.values(typing).entries()) await boxes[i].fill(words)
+    await saveSignedOut()
+    const { storageState } = await signedIn(db, base, OWNER)
+    await page.context().addCookies(storageState.cookies)
+    await page.goBack({ waitUntil: 'load' })
+    await expect('loses what was typed when somebody goes back', isTyped())
+    if (script) {
+      const asked = new Promise(resolve => { page.once('dialog', d => { resolve(d.type()); d.dismiss() }) })
+      await page.locator('.desk-back').click({ noWaitAfter: true })
+      if (await Promise.race([asked, page.waitForTimeout(3000)]) !== 'beforeunload') problem(where, 'does not ask before leaving what somebody has come back to')
+    }
+    await press('Save')
+    await told(/Added\. It is on the site now/)
 
     // A slip is said, and is where the eye goes.
     await page.goto(`${base}/admin/awards/new`, { waitUntil: 'load' })

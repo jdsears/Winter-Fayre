@@ -52,8 +52,10 @@ server/       index.js starts it, app.js has the routes, pages.js the list of pa
               every list it looks after, entries.js how an entry is saved, fields.js the boxes and what
               is typed in them, log.js, letters.js, looking.js a change seen before it is saved,
               missing.js what the site is waiting for, photographs.js what each one is beside,
-              awards.js and upload.js the awards file, routes/ its screens' addresses; and
-              render/admin/ the screens themselves
+              awards.js the winners and their file, upload.js a file that is sent, names.js what
+              looks like a whole name, slugs.js a story's address, once.js a form taken once,
+              carry.js what was typed by someone who had been signed out, routes/ its screens'
+              addresses; and render/admin/ the screens themselves
 client/       site.css and main.js: the menu, the figure that counts up, headings and cards that rise;
               give.js the calculators, slabs.js the terrace's buttons, film.js the film on the home
               page; stage.js what a picture in 3D is drawn on, walk/ the walk round the fields on the
@@ -151,19 +153,22 @@ At `/admin`, `noindex` and never cached. The people using it are volunteers on p
 - **Two roles.** An owner does everything, including people, page switches, slabs and figures. The last owner cannot be removed. An editor has news, events, photographs, quotes, awards and committee.
 - Deleting asks first. There is a preview before publishing. News takes plain paragraphs, headings, links and photographs, never raw HTML. The log says who changed what and when, for 12 months.
 - **Photographs:** JPEG, PNG and WebP. (HEIC is not taken: `sharp` is built without it, and an iPhone sends a JPEG where it is not asked for.) The real file type is checked. 15 MB for a picture, 60 MB for film. They are turned the right way up, **stripped of all hidden data including location**, and stored as WebP at 480, 960 and 1600 wide. Alt text is required, and so is a tick that the College's photo consent covers everyone shown, kept with who ticked it and when. Deleting one removes every size from the bucket and the pages at once.
-- **Film:** MP4 in H.264, up to 30 seconds, silent, with range requests so that it plays on an iPhone.
-- **Pupils** are shown by first name and initial only. An editor is warned when a name in awards or quotes looks like a full surname. Alumni are adults, listed by the College in full.
+- **Film:** MP4 in H.264, up to 30 seconds, silent, with range requests so that it plays on an iPhone. It is written out again with nothing in it but the picture. One that a phone has cut shorter is refused with what to do, because what was cut off is still inside it.
+- **Pupils** are shown by first name and initial only. An editor is asked about a name that looks whole, in awards, quotes, news, events and what a photograph shows. Alumni are adults, listed by the College in full.
 
 How it is made, and what a change to it must keep:
 
 - **A list is one entry in `LISTS`** (`server/admin/lists.js`) and a table in `migrations/`. Its screens, its saving, its log and its tests are all made from that. Passages and key figures come from `server/texts.js` in the same way.
-- **What is an owner's is behind one gate** (`OWNERS_ONLY`, `server/admin/index.js`), by the first part of its address, before any route is reached. A new screen for owners goes in it.
+- **What is an owner's is behind one gate** (`OWNERS_ONLY` and `mayGoOn`, `server/admin/index.js`), by the first part of its address, before any route is reached. That part is read as the routes read it, however it was spelled: `/admin/%6cevels` is `/admin/levels`. A new screen for owners goes in it.
 - **Every change** asks `desk.ours(req)` first, or is a `desk.button`, and is made by `desk.change` with its line in the log beside it, so that neither is ever there without the other. Visitors see it at once.
+- **A form is taken once.** Its page gives it a number (`once`, in `tokenIn`), and a second press is led to where the first was (`once.js`). A form with a file in it is read by `desk.upload`, which asks again who sent it when all of it is here: that can be minutes later, and they may have been taken off the list.
 - **The log says which parts were changed and never what they said.** That may have been a pupil's name, taken off because someone asked.
 - **Never say that something is on the site unless it is.** `whyNot` and `hiddenWith` know why it is not.
-- **Nothing typed is lost.** Whatever goes wrong, the form comes back as it was with what to do in plain words. Two people cannot write over each other unseen: a form carries when it was drawn from (`seen`).
+- **Nothing typed is lost.** Whatever goes wrong, the form comes back as it was with what to do in plain words. Two people cannot write over each other unseen: a form carries when it was drawn from (`seen`), and a year of winners what was in each of its boxes. Someone who was signed out as they saved takes what they typed with them while they sign in (`carry.js`), inside the page and nowhere else.
+- **A whole name is asked about, and never refused** (`names.js`), since it may be right. A new box that a pupil's name could be typed in asks too (`newNamesIn`), and is not asked about again for what was in it already.
+- **A story's address** is made from its headline and does not change once the story has been out, so that a link to it goes on working. A name taken out of the headline would still be in it, so there is a tick to give it a new one (`slugs.js`).
 - **Looking first is the site's own page,** drawn from the change made and then undone (`supposing`), and never a copy of how a page looks.
-- **A photograph is the consent behind it.** None is added without the tick, a visitor is given one only while it is on a page they can open (`photographs` in `server/content.js`), and deleting one is never an owner's alone. Its files are written down as loose before they are put in the storage and before they are let go of (`loose_files`), so that whatever goes wrong in between they are found and deleted. A new place for one is an entry in `server/places.js`, or `photo` on a list, and the page must read well without it.
+- **A photograph is the consent behind it.** None is added without the tick, a visitor is given one only while it is on a page they can open (`photographs` in `server/content.js`) and a film only while it plays there (`films`), and deleting one is never an owner's alone. Its files are written down as loose before they are put in the storage and before they are let go of (`loose_files`), so that whatever goes wrong in between they are found and deleted. A new place for one is an entry in `server/places.js`, or `photo` on a list, and the page must read well without it.
 - It works with no script. The script asks before someone leaves with something typed and not saved, and fills in the link that was sent.
 - **The guide** (`server/render/admin/guide.js`, at `/admin/guide`) tells a volunteer how to use all of this on one sheet of paper. If a screen, a button or what someone may do changes, it changes in the same piece of work.
 

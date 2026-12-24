@@ -21,13 +21,15 @@ export const STALE = 'This has not been saved yet, because the page had been ope
 export const THEIRS = 'Someone else has changed this while you had it open, so yours has not been saved. It is still below. If you save it now, it takes the place of theirs.'
 
 // What is said of something just done, by the name it has in the address.
+//   state   why it is not on the site, if it is not
+//   some    whether anything else in the list is not
 const DONE = {
   added: state => (state ? `Added. It is not on the site: ${state}.` : 'Added. It is on the site now.'),
   saved: state => (state ? `Saved. It is not on the site: ${state}.` : 'Saved. It is on the site now.'),
   deleted: () => 'Deleted. It is gone from the site and from here.',
   photo: state => (state ? `Its photograph is with it now. It is not on the site: ${state}.` : 'Its photograph is on the site now.'),
   photoOff: () => 'Its photograph has been taken off.',
-  loaded: state => (state ? `The winners from the file are here. They are not on the site: ${state}.` : 'The winners from the file are on the site now.'),
+  loaded: (state, some) => (state ? `The winners from the file are here. They are not on the site: ${state}.` : `The winners from the file are on the site now${some ? ', but for any marked below as hidden' : ''}.`),
 }
 
 // A list in the parts it is shown in.
@@ -59,7 +61,7 @@ export function listRoutes(router, desk) {
     const { isOpen } = await desk.content.get()
     const why = r => whyNot(list, r, { now: now(), isOpen })
     const closed = hiddenWith(list, { isOpen })
-    const told = Object.hasOwn(DONE, req.query.done || '') ? DONE[req.query.done]((row && lower(why(row))) || (closed && `the page ${closed.label} is hidden`)) : null
+    const told = Object.hasOwn(DONE, req.query.done || '') ? DONE[req.query.done]((row && lower(why(row))) || (closed && `the page ${closed.label} is hidden`), rows.some(why)) : null
     // Something new can have a photograph once it is there to be beside.
     const said = req.query.done === 'added' && row && list.photo && desk.media.on ? html`${told} <a href="/admin/${key}/${row.id}/photo">Add a photograph to it</a>` : told
     await desk.show(req, res, renderList(desk.view(req), { key, list, parts: await partsOf(db, list, rows), why, closed, said, entry: row ? entry : null }))
@@ -86,7 +88,7 @@ export function listRoutes(router, desk) {
     if (!id && req.params.id !== 'new') return next()
     const row = id && await one(db, list, id)
     if (id && !row) return desk.gone(req, res, [`/admin/${key}`, list.name])
-    const fields = await fieldsOf(db, list)
+    const fields = await fieldsOf(db, list, row, now())
     await desk.show(req, res, renderEntry(desk.view(req), { key, list, id, name: row && list.title(row), photo: await photoOf(row), at: placeOf(list, row), fields, form: { typed: showAll(fields, row), errors: {}, seen: row?.seen || '' } }))
   })
 
@@ -98,7 +100,7 @@ export function listRoutes(router, desk) {
     if (!id && named !== 'new') return next()
     const before = id && await one(db, list, id)
     if (id && !before) return desk.gone(req, res, [`/admin/${key}`, list.name])
-    const fields = await fieldsOf(db, list)
+    const fields = await fieldsOf(db, list, before, now())
     const { typed, values, errors } = readAll(fields, req.body)
     const form = { typed, errors, cautions: {}, seen: String(req.body.seen || '') }
     const photo = await photoOf(before)
@@ -107,7 +109,7 @@ export function listRoutes(router, desk) {
     if (req.body.do === 'edit') return again(null, 200)
     if (!Object.keys(errors).length && list.check) Object.assign(errors, list.check(values))
     if (Object.keys(errors).length) return again()
-    if (!req.body.sure) form.cautions = list.caution?.(values) || {}
+    if (!req.body.sure) form.cautions = list.caution?.(values, before) || {}
     if (Object.keys(form.cautions).length) return again()
     const about = { id, seen: form.seen, values, who: req.who, now: now() }
     try {

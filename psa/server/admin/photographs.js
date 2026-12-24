@@ -110,7 +110,7 @@ export async function addFilm({ media, change }, { id, bytes, who }) {
     await note(q, who, 'added a film, and said that the consent covers everyone in it')
     return photo
   })
-  if (was?.film) await media.sweep()
+  if (was?.film) await media.clear()
   return Boolean(was)
 }
 
@@ -127,5 +127,5 @@ export async function deletePhoto({ media, change }, { id, who, filmOnly = false
     await note(q, who, filmOnly ? 'deleted a film' : 'deleted a photograph')
     return photo
   })
-  return was && { gone: await media.sweep() === 0 }
+  return was && { gone: await media.clear() }
 }
