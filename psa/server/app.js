@@ -49,7 +49,9 @@ const A_YEAR = 'public, max-age=31536000, immutable'
 //                  Without it none can be added
 // instagram        the PE Department's latest posts (instagram.js). Without
 //                  it the panel that leads to Instagram stands by itself
-export function createApp({ db, origin = 'http://localhost:3000', production = false, previewPassword = null, secret = '', mail = null, formsTo = [], bucket = null, instagram = null, dist, now = () => Date.now(), log = console }) {
+// passwords        how those of the admin are kept (admin/passwords.js), for
+//                  a test that would sooner not wait for them
+export function createApp({ db, origin = 'http://localhost:3000', production = false, previewPassword = null, secret = '', mail = null, formsTo = [], bucket = null, instagram = null, passwords = undefined, dist, now = () => Date.now(), log = console }) {
   const app = express()
   app.disable('x-powered-by')
   app.disable('etag')
@@ -68,7 +70,7 @@ export function createApp({ db, origin = 'http://localhost:3000', production = f
   const rules = pageRules({ production })
   // What every page is drawn from (server/render/layout.js).
   const base = { assets, origin, locked: Boolean(preview), forms: Boolean(forms), mails: Boolean(mail), photos: media.on, posts: () => (instagram ? instagram.posts() : []), follows: Boolean(instagram), page: null, form: null }
-  const admin = createAdmin({ db, origin, production, secret, mail, now, log, base, content, media, send })
+  const admin = createAdmin({ db, origin, production, secret, mail, passwords, now, log, base, content, media, send })
 
   app.use(securityHeaders({ production, locked: Boolean(preview) }))
 

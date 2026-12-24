@@ -12,7 +12,7 @@ import { all, one, calls, fieldsOf, move, remove, save, supposing, CHANGED, GONE
 import { readAll, showAll } from '../fields.js'
 import { idOf } from '../index.js'
 import { asItWouldBe } from '../looking.js'
-import { onePhoto } from '../photographs.js'
+import { everyPhoto, onePhoto } from '../photographs.js'
 import { html } from '../../html.js'
 import { renderList, renderOrder, renderEntry, renderDelete } from '../../render/admin/lists.js'
 import { carried } from '../../render/admin/boxes.js'
@@ -46,6 +46,13 @@ export async function partsOf(db, list, rows) {
 export function listRoutes(router, desk) {
   const { db, now } = desk
   const photoOf = row => (row?.photoId ? onePhoto(db, row.photoId) : null)
+  // How an entry stands, for the foot of its form: what keeps it off the
+  // site, or nothing if it is on it, or null for one that is new.
+  const standsAs = async (list, row) => {
+    if (!row) return null
+    const { isOpen } = await desk.content.get()
+    return whyNot(list, row, { now: now(), isOpen }) || (hiddenWith(list, { isOpen }) ? 'Its page is hidden' : '')
+  }
 
   // The list in the address, if there is one. Whether it is for owners has
   // been seen to already (../index.js).
@@ -70,7 +77,7 @@ export function listRoutes(router, desk) {
       : Object.hasOwn(DONE, done) && (!about || (row && about(row))) ? DONE[done]((row && lower(why(row))) || (closed && `the page ${closed.label} is hidden`), rows.some(why)) : null
     // Something new can have a photograph once it is there to be beside.
     const said = done === 'added' && row && list.photo && desk.media.on ? html`${told} <a href="/admin/${key}/${row.id}/photo">Add a photograph to it</a>` : told
-    await desk.show(req, res, renderList(desk.view(req), { key, list, parts: await partsOf(db, list, rows), why, closed, said, entry: row ? entry : null }))
+    await desk.show(req, res, renderList(desk.view(req), { key, list, parts: await partsOf(db, list, rows), photos: new Map((list.photo ? await everyPhoto(db) : []).map(p => [p.id, p])), why, closed, said, entry: row ? entry : null }))
   })
 
   router.get('/:list/order', async (req, res, next) => {
@@ -95,7 +102,7 @@ export function listRoutes(router, desk) {
     const row = id && await one(db, list, id)
     if (id && !row) return desk.gone(req, res, [`/admin/${key}`, list.name])
     const fields = await fieldsOf(db, list, row, now())
-    await desk.show(req, res, renderEntry(desk.view(req), { key, list, id, name: row && list.title(row), photo: await photoOf(row), at: placeOf(list, row), fields, form: { typed: showAll(fields, row), errors: {}, seen: row?.seen || '' } }))
+    await desk.show(req, res, renderEntry(desk.view(req), { key, list, id, name: row && list.title(row), photo: await photoOf(row), at: placeOf(list, row), stands: await standsAs(list, row), fields, form: { typed: showAll(fields, row), errors: {}, seen: row?.seen || '' } }))
   })
 
   // What is sent from it, to be saved or to be looked at first.
@@ -109,8 +116,8 @@ export function listRoutes(router, desk) {
     const fields = await fieldsOf(db, list, before, now())
     const { typed, values, errors } = readAll(fields, req.body)
     const form = { typed, errors, cautions: {}, seen: String(req.body.seen || '') }
-    const photo = await photoOf(before)
-    const again = (said = null, status = 422) => desk.show(req, res, renderEntry(desk.view(req), { key, list, id, name: before && list.title(before), photo, at: placeOf(list, before), fields, form, said }), status)
+    const [photo, stands] = await Promise.all([photoOf(before), standsAs(list, before)])
+    const again = (said = null, status = 422) => desk.show(req, res, renderEntry(desk.view(req), { key, list, id, name: before && list.title(before), photo, at: placeOf(list, before), stands, fields, form, said }), status)
     if (!desk.ours(req)) return again(STALE, 403)
     if (req.body.do === 'edit') return again(null, 200)
     if (!Object.keys(errors).length && list.check) Object.assign(errors, list.check(values))

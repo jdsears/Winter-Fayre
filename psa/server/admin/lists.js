@@ -13,7 +13,10 @@
 //   see       the page to go and look at from the list, where that differs
 //   table     where it is kept
 //   order     how it is ordered there. Without one, an admin orders it
-//   fields    what is asked (fields.js)
+//   fields    what is asked (fields.js), and beside, whether it is one of
+//             those that say when and whether it shows, which stand beside
+//             the rest on a wide screen. One that is seldom wanted is
+//             folded away under a name of its own (folded)
 //   reads     anything else the screens need of an entry
 //   title     what an entry is called, and note, what else is said of it
 //   logged    what the log calls one, where its title is a person's name
@@ -41,7 +44,7 @@ import { PAGES, pageByKey } from '../pages.js'
 import { ASK_AGAIN, looksWhole, newNamesIn } from './names.js'
 import { fits } from './slugs.js'
 
-const ON = { id: 'published', kind: 'tick', label: 'Show it on the site', starts: true }
+const ON = { id: 'published', kind: 'tick', label: 'Show it on the site', starts: true, beside: true }
 const shown = { published: true }
 const hidden = (row) => (row.published ? '' : 'Hidden')
 
@@ -75,10 +78,10 @@ export const LISTS = new Map(Object.entries({
       { id: 'label', label: 'A few words over it', help: 'Such as Thank you, or Termly update.', most: 40 },
       { id: 'summary', kind: 'words', label: 'The story in a sentence or two', help: 'This is what the News page shows.', most: 400, ask: 'Please say in a sentence what the story is.' },
       { id: 'body', kind: 'paragraphs', label: 'The whole story', help: 'Each new line is a new paragraph. Start a line with ## to make it a heading. For a link, write [the words](https://www.example.org). For a photograph between two paragraphs, write [photo 12] on a line of its own, with the number it has under Photographs. If you leave this empty the story has no page of its own.', most: 20000 },
-      { id: 'leadsTo', kind: 'choice', label: 'If it has no page of its own, it leads to', help: 'If that page is hidden, the story is hidden with it.', options: () => [...pagesToChoose('Nowhere'), { value: 'give', label: 'The appeal on JustGiving' }], starts: '' },
-      { id: 'published', kind: 'tick', column: null, label: 'Publish it', starts: true },
-      { id: 'day', kind: 'day', column: null, label: 'On which day', help: 'Leave this empty for today. With a day to come, it appears by itself when that day begins. A draft does not keep its day.' },
-      { id: 'anew', kind: 'tick', column: null, when: isOut, label: 'Give it a new address, from the headline', help: row => `Its page is at /news/${row.slug} and stays there when the headline changes, so that links to it go on working. Give it a new address if that one says something it should not, such as a surname. Links to the old one stop working.` },
+      { id: 'published', beside: true, kind: 'tick', column: null, label: 'Publish it', starts: true },
+      { id: 'day', beside: true, kind: 'day', column: null, label: 'On which day', help: 'Leave this empty for today. With a day to come, it appears by itself when that day begins. A draft does not keep its day.' },
+      { id: 'leadsTo', beside: true, kind: 'choice', label: 'If it has no page of its own, it leads to', help: 'If that page is hidden, the story is hidden with it.', options: () => [...pagesToChoose('Nowhere'), { value: 'give', label: 'The appeal on JustGiving' }], starts: '' },
+      { id: 'anew', beside: true, folded: 'Its address', kind: 'tick', column: null, when: isOut, label: 'Give it a new address, from the headline', help: row => `Its page is at /news/${row.slug} and stays there when the headline changes, so that links to it go on working. Give it a new address if that one says something it should not, such as a surname. Links to the old one stop working.` },
     ],
     reads: { slug: 'slug', publishedAt: 'published_at', photoId: 'photograph_id' },
     photo: { help: 'It is over the story on the News page, and at the head of its own page.', shape: 'wide' },
@@ -190,7 +193,7 @@ export const LISTS = new Map(Object.entries({
     ],
     // The database gives the parts of a figure back in an order of its own.
     from: row => ({ ...row, facts: row.facts.map(({ figure, words }) => ({ figure, words })) }),
-    reads: { photoId: 'photograph_id' },
+    reads: { slug: 'slug', photoId: 'photograph_id' },
     photo: { help: "It takes the place of the site's own drawing of it.", shape: 'wide' },
     slug: 'name', title: row => row.name, note: row => [priceOf(row), row.place].filter(Boolean).join(', '),
     group: row => STATUS.find(s => s.value === row.status).label, groups: STATUS.map(s => s.label),
@@ -206,7 +209,7 @@ export const LISTS = new Map(Object.entries({
       { id: 'name', label: 'Name of the business', most: 120, ask: 'Please give the name of the business.' },
       { id: 'link', kind: 'link', label: 'Its web address' },
       { id: 'privateNote', kind: 'words', label: 'A note for the PSA', help: 'Such as what it gave and when. This is never on the site.', most: 1000 },
-      { id: 'approved', kind: 'tick', label: 'The College has approved it', starts: false },
+      { id: 'approved', beside: true, kind: 'tick', label: 'The College has approved it', starts: false },
       ON,
     ],
     title: row => row.name, note: row => row.link.replace(/^https:\/\/(www\.)?|\/$/g, ''),
@@ -260,6 +263,9 @@ export const LISTS = new Map(Object.entries({
     needed: 'There are slabs of this kind. Give them another first.',
   },
 }))
+
+// The first part of every address in the admin that is an owner's alone.
+export const OWNERS_ONLY = new Set(['totals', 'words', 'pages', 'slabs', 'people', 'log', ...[...LISTS].filter(([, list]) => list.owners).map(([key]) => key)])
 
 // Why an entry is not on the site, in a word or two, or nothing: for a
 // reason of its own, or because what it leads to is hidden.

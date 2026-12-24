@@ -47,7 +47,7 @@ export function photoRoutes(router, desk) {
   const usedBy = (req) => whereUsed(db, { owner: req.who.role === 'owner' })
 
   // Nothing can be added before there is somewhere to keep it.
-  const nowhere = (req, res) => desk.say(req, res, 503, { title: 'There is nowhere to keep them yet', words: 'Photographs can be added once an owner has set up the storage for them in Railway.', back: ['/admin', 'Admin'] })
+  const nowhere = (req, res) => desk.say(req, res, 503, { title: 'There is nowhere to keep them yet', words: 'Photographs can be added once an owner has set up the storage for them in Railway.', back: ['/admin', 'Home'] })
 
   // Reads a form with a file in it, and does something with the file. If
   // that will not do, the form comes back with what to do about it. The

@@ -4,7 +4,7 @@ import { html } from '../../html.js'
 import { listed } from '../../figures.js'
 import { MOST_LETTERS } from '../../admin/awards.js'
 import { ASK_AGAIN } from '../../admin/names.js'
-import { screen, tokenIn, doneBox, saidBox } from './frame.js'
+import { screen, tokenIn, doneBox, saidBox, saveBar } from './frame.js'
 import { arrowUp, arrowDown } from './icons.js'
 import { sure } from './boxes.js'
 
@@ -16,25 +16,26 @@ export function renderYear(view, { year, years, list, form, done }) {
   return screen(view, {
     title: `Winners in ${year}`,
     back,
-    first: html`<p class="soft desk-about">Every trophy there is, with a box for who won it. Leave a box empty if it was not given. A pupil is shown by their first name and initial only.</p>
-    <p class="buttons years">${[...new Set([...years, year, year - 1, year + 1])].filter(y => y <= Math.max(year, ...years) + 1).sort((a, b) => b - a).slice(0, 6).map(y => html`<a class="btn btn-quiet btn-small" href="/admin/awards/year/${y}"${y === year && html` aria-current="page"`}>${y}</a>`)}</p>`,
-    body: list.length ? html`<form class="form desk-form" method="post" action="/admin/awards/year/${year}#said" data-keep>
+    about: html`<p>Every trophy there is, with a box for who won it. Leave a box empty if it was not given. A pupil is shown by their first name and initial only.</p>`,
+    saves: list.length > 0,
+    body: html`<p class="buttons years">${[...new Set([...years, year, year - 1, year + 1])].filter(y => y <= Math.max(year, ...years) + 1).sort((a, b) => b - a).slice(0, 6).map(y => html`<a class="btn btn-outline btn-small" href="/admin/awards/year/${y}"${y === year && html` aria-current="page"`}>${y}</a>`)}</p>
+${list.length ? html`<form class="form desk-form" method="post" action="/admin/awards/year/${year}#said" data-keep>
     ${tokenIn(view)}
     ${doneBox(done)}${saidBox(said)}
-    ${[...Map.groupBy(list, t => t.award)].map(([award, trophies]) => html`<fieldset class="fund">
+    <div class="form-card">${[...Map.groupBy(list, t => t.award)].map(([award, trophies]) => html`<div class="fund"><fieldset>
       <legend class="fund-name">${award}</legend>
-      ${trophies.map((t) => { const wrong = errors[t.key] || (whole.includes(t.key) && ASK_AGAIN); return html`<div class="field">
+      <div class="fund-in">${trophies.map((t) => { const wrong = errors[t.key] || (whole.includes(t.key) && ASK_AGAIN); return html`<div class="field">
         <input type="hidden" name="key-${t.box}" value="${t.key}"><input type="hidden" name="was-${t.box}" value="${t.was ?? t.winner}">
         <label for="winner-${t.box}">${nameOf(t)}${t.hidden && html` <span class="field-note">(hidden from the site)</span>`}</label>
         ${wrong && html`<p class="field-wrong" id="wrong-${t.box}">${wrong}</p>`}
         <input id="winner-${t.box}" name="winner-${t.box}" value="${t.winner}" maxlength="${MOST_LETTERS}"${wrong && html` aria-invalid="true" aria-describedby="wrong-${t.box}"`}>
       </div>
-      ` })}
-    </fieldset>
-    `)}${whole.length > 0 && sure('They are right as they are. Save them.')}
-    <div class="buttons desk-buttons"><button class="btn btn-purple" type="submit">Save the winners</button></div>
+      ` })}</div>
+    </fieldset></div>
+    `)}${whole.length > 0 && sure('They are right as they are. Save them.')}</div>
+    ${saveBar(html`<button class="btn btn-purple" type="submit">Save the winners</button>`)}
   </form>
-  <p>For an award that is not here, <a href="/admin/awards/new">add its first winner</a>.</p>` : html`<p class="desk-empty">There are no awards yet. <a href="/admin/awards/new">Add a winner</a>, or <a href="/admin/awards/import">load them from a file</a>.</p>`,
+  <p>For an award that is not here, <a href="/admin/awards/new">add its first winner</a>.</p>` : html`<p class="desk-empty">There are no awards yet. <a href="/admin/awards/new">Add a winner</a>, or <a href="/admin/awards/import">load them from a file</a>.</p>`}`,
   })
 }
 
@@ -50,8 +51,8 @@ export function renderTrophies(view, { groups }) {
     title: 'Change the order',
     tab: 'The order of the awards',
     back,
-    body: html`<p>Each press moves one place, for every year, and is on the site at once.</p>
-${groups.map(([award, trophies], g) => { const at = n; return html`<section class="desk-list" aria-label="${award}">
+    about: html`<p>Each press moves one place, for every year, and is on the site at once.</p>`,
+    body: html`${groups.map(([award, trophies], g) => { const at = n; return html`<section class="desk-list" aria-label="${award}">
   <div class="desk-moves" id="a${at}" tabindex="-1"><h2 class="desk-under">${award}</h2>
       ${groups.length > 1 && moves(view, { name: award, field: 'award', value: award, first: g === 0, last: g === groups.length - 1 })}</div>
   <ol class="entries">${trophies.map((t, i) => html`
@@ -71,9 +72,11 @@ export const renderImport = (view, { wrong = [] } = {}) => screen(view, {
   body: html`<form class="form desk-form" method="post" action="/admin/awards/import#said" enctype="multipart/form-data">
     ${tokenIn(view)}
     ${wrong.length > 0 && saidBox(html`Nothing has been added. ${wrong.length === 1 ? wrong[0] : html`${wrong.slice(0, 8).map(w => html`<span class="said-line">${w}</span>`)}${wrong.length > 8 && html`<span class="said-line">And ${wrong.length - 8} more.</span>`}`}`)}
-    <label class="field"><span>The file</span><input type="file" name="file" accept=".csv,text/csv" required></label>
-    <p class="muted small">A table saved as CSV. Its first line names its columns: year, award, category, detail, winner. You will be shown what is in it before anything is added.</p>
-    <div class="buttons desk-buttons"><button class="btn btn-purple" type="submit">See what is in it</button></div>
+    <div class="form-card">
+      <label class="field"><span>The file</span><input type="file" name="file" accept=".csv,text/csv" required></label>
+      <p class="muted small">A table saved as CSV. Its first line names its columns: year, award, category, detail, winner. You will be shown what is in it before anything is added.</p>
+      <div class="buttons desk-buttons"><button class="btn btn-purple" type="submit">See what is in it</button></div>
+    </div>
   </form>`,
 })
 

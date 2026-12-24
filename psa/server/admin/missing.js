@@ -28,7 +28,8 @@ const ASKS = {
   story: 'select max(published_at) as at from stories where published_at <= $1',
 }
 
-export async function whatIsMissing(db, { owner, who, now, locked, forms, photos, follows }) {
+//   password   whether whoever is asking has one of their own
+export async function whatIsMissing(db, { owner, who, password, now, locked, forms, photos, follows }) {
   const names = Object.keys(ASKS)
   const got = Object.fromEntries((await Promise.all(names.map(n => db.rows(ASKS[n], n === 'story' ? [new Date(now)] : [])))).map((rows, i) => [names[i], rows]))
   const none = (name) => Number(got[name][0].n) === 0
@@ -37,6 +38,7 @@ export async function whatIsMissing(db, { owner, who, now, locked, forms, photos
   const out = []
   const say = (when, name, words, to = null, forOwners = false) => { if (when && (owner || !forOwners)) out.push({ name, words, to }) }
 
+  say(!password, 'A password of your own', 'So that you can sign in without waiting for an email', '/admin/password')
   say(owner && who.name === FIRST_OWNER, 'Your own name', 'It is beside whatever you change, in the log', `/admin/people/${who.id}`, true)
 
   const [appeal] = got.raising
@@ -64,6 +66,6 @@ export async function whatIsMissing(db, { owner, who, now, locked, forms, photos
   say(!photos, 'Somewhere to keep photographs', 'None can be added until the storage for them is set up in Railway', null, true)
   say(!follows, 'The latest posts from Instagram', 'Until the feed of them is set up in Railway, the pages lead to Instagram and show none', null, true)
   say(!forms, "The site's email", 'Until it is set up in Railway no form is shown on the site', null, true)
-  say(locked, 'The password', 'Until the site is launched, nobody sees it without the password', null, true)
+  say(locked, 'The launch', 'Until then nobody sees the site without the password for it, which is set in Railway', null, true)
   return out
 }

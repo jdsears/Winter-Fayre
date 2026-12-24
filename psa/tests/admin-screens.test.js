@@ -4,7 +4,7 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { startAdmin, holds, withFile, OWNER, EDITOR } from './support/admin.js'
+import { startAdmin, holds, withFile, OWNER, EDITOR, greets } from './support/admin.js'
 import { boxesOf } from './support/forms.js'
 import { fillWithInvented, INVENTED, AWARDS, YEARS } from './support/invented.js'
 import { wordsOf } from './support/site.js'
@@ -173,7 +173,7 @@ test('people are invited, changed and taken off, and there is always an owner', 
   assert.match(letter.text, /^Hello Ottoline Penhaligon,\n\nLeocadia Quince has asked you to help look after the PSA sport website\./)
   // The link in it lets them in.
   const res = await site.post('/admin/enter', { link: /#(\S+)/.exec(letter.text)[1] })
-  assert.match(wordsOf(await site.browser(site.cookieOf(res)).page('/admin')), /Hello, Ottoline/)
+  assert.match(wordsOf(await site.browser(site.cookieOf(res)).page('/admin')), greets('Ottoline'))
   // Nobody is on the list twice, however the address is typed.
   const twice = await owner.fill('/admin/people/new', { name: 'Another', email: 'OTTOLINE@example.org', role: 'owner' })
   assert.match(wordsOf(twice.page), /Someone with that address is on the list already/)
@@ -381,7 +381,7 @@ test('the log keeps to what someone may see, and to twelve months', async (t) =>
   await owner.fill('/admin/supporters/new', { name: 'Quince & Daughters' })
   await owner.fill('/admin/events/new', { name: 'A quiz', happens: 'One day' })
   const log = wordsOf(await owner.page('/admin/log'))
-  assert.match(log, /Leocadia Quince added an event to Events today at \d\d:\d\d Leocadia Quince added Quince & Daughters to Business supporters/)
+  assert.match(log, /Leocadia Quince added an event to Events today at \d\d:\d\d LQ Leocadia Quince added Quince & Daughters to Business supporters/)
   assert.doesNotMatch(log, /long ago/)
   const theirs = wordsOf(await editor.page('/admin'))
   assert.match(theirs, /added an event to Events/)
@@ -398,19 +398,19 @@ test('the guide is there for anyone signed in, and calls things what the screens
   const site = await startAdmin({ t, origin: 'https://psa.example.org' })
   assert.equal((await site.get('/admin/guide')).headers.get('location'), '/admin')
   const [owner, editor] = [await site.signIn(OWNER), await site.signIn(EDITOR)]
-  assert.match(await editor.page('/admin'), /<a class="more more-gold" href="\/admin\/guide">/)
+  assert.match(await editor.page('/admin'), /<a class="btn btn-outline btn-small" href="\/admin\/guide">Read the guide</)
   const [guide, theirs] = (await Promise.all([editor, owner].map(who => who.page('/admin/guide')))).map(page => page.slice(page.indexOf('<main'), page.indexOf('</main>')))
   assert.equal(guide, theirs)
   const { id } = await site.db.one("insert into photographs (name, words, width, height, widths, agreed_by) values ('inventedinventedinvented', 'A scoreboard.', 480, 360, '{480}', 'Someone') returning id")
   const { id: story } = await site.db.one("update stories set published_at = now() - interval '1 day', body = 'A story with a page of its own.' where id = (select min(id) from stories) returning id")
-  const screens = [await site.page('/admin/enter')]
+  const screens = [await site.page('/admin'), await site.page('/admin/enter')]
   for (const to of ['', '/news/new', `/news/${story}`, '/awards', `/photos/${id}`, '/people', '/supporters/new']) screens.push(await owner.page(`/admin${to}`))
   const said = screens.map(wordsOf).join(' ')
   const names = [...guide.matchAll(/<b>([^<]+)<\/b>/g)].map(m => wordsOf(m[1]))
   assert.ok(names.length > 15)
   for (const name of names) assert.ok(said.includes(name), name)
   // What it says of how long things last.
-  assert.match(wordsOf(guide), /Go to psa\.example\.org\/admin and type .* once and for fifteen minutes.* signed in for seven days/)
+  assert.match(wordsOf(guide), /Go to psa\.example\.org\/admin ?, type .* stays signed in for seven days.* It works once, for fifteen minutes/)
   assert.deepEqual([LINK_LASTS_MS / 60000, SESSION_LASTS_MS / 86400000], [15, 7])
 })
 
