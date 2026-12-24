@@ -37,5 +37,9 @@ export function readSettings(env = process.env) {
   const missing = [['RESEND_API_KEY', mailKey], ['MAIL_FROM', mailFrom], ['FORMS_TO', formsTo.length]].filter(([, there]) => !there).map(([name]) => name)
   if (missing.length) problems.push(`The site has no email yet, so its forms are not shown. Still to be set: ${missing.join(', ')}.`)
 
-  return { production, port, origin, databaseUrl: env.DATABASE_URL || null, previewPassword, secret: env.SESSION_SECRET || '', mailKey, mailFrom, formsTo, problems }
+  // Who may sign in to the admin before anyone else has been invited.
+  const ownerEmail = String(env.OWNER_EMAIL || '').trim() || null
+  if (ownerEmail && !new RegExp(`^${address}$`).test(ownerEmail)) problems.push('OWNER_EMAIL is not an email address.')
+
+  return { production, port, origin, databaseUrl: env.DATABASE_URL || null, previewPassword, secret: env.SESSION_SECRET || '', mailKey, mailFrom, formsTo, ownerEmail, problems }
 }

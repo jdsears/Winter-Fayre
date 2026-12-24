@@ -26,14 +26,15 @@ export const typeOf = (name) => TYPES[path.extname(name)] || null
 // and the words under it.
 const EARLY = ['barlow-condensed-800', 'barlow-400']
 
-// The built script, its styles and fonts. Before a build there are none,
-// and the pages still read.
+// The built script, its styles and fonts, and the admin's own. Before a
+// build there are none, and the pages still read.
 export function readBuilt(dist = path.join(ROOT, 'dist')) {
   const files = new Map()
   const manifest = path.join(dist, '.vite', 'manifest.json')
-  const nothing = { files, script: null, styles: [], fonts: [] }
+  const nothing = { files, script: null, styles: [], fonts: [], admin: { script: null, styles: [] } }
   if (!existsSync(manifest)) return nothing
-  const main = Object.values(JSON.parse(readFileSync(manifest, 'utf8'))).find(e => e.isEntry)
+  const entries = JSON.parse(readFileSync(manifest, 'utf8'))
+  const [main, admin] = ['client/main.js', 'client/admin.js'].map(name => entries[name])
   if (!main) return nothing
   const folder = path.join(dist, 'assets')
   const names = readdirSync(folder)
@@ -42,10 +43,11 @@ export function readBuilt(dist = path.join(ROOT, 'dist')) {
     const type = typeOf(name)
     if (type) files.set(name, { type, bytes: readFileSync(path.join(folder, name)), br: squeezed(`${name}.br`), gzip: squeezed(`${name}.gz`) })
   }
+  const parts = (entry) => ({ script: entry ? `/${entry.file}` : null, styles: (entry?.css || []).map(f => `/${f}`) })
   return {
     files,
-    script: `/${main.file}`,
-    styles: (main.css || []).map(f => `/${f}`),
+    ...parts(main),
+    admin: parts(admin),
     fonts: EARLY.map(n => names.find(f => f.startsWith(`${n}-`) && f.endsWith('.woff2'))).filter(Boolean).map(f => `/assets/${f}`),
   }
 }

@@ -9,6 +9,8 @@
 //   page      the page being drawn (server/pages.js), or null
 //   form      the form on it as it stands (server/forms.js), or null
 //   forms     whether the site has any forms
+//   bar       a bar for the foot of the screen, from the admin
+//   looking   whether it is only how a change would look (../admin)
 
 import { html, raw } from '../html.js'
 import { typeset } from '../typeset.js'
@@ -25,13 +27,13 @@ export const giveLink = (cls, words, fund = null) => html`<a class="${cls}" href
 // A small gold line and a few words over a page's heading.
 export const eyebrow = (words) => html`<p class="eyebrow eyebrow-line">${words}</p>`
 
-function head({ view, title, description }) {
+function head({ view, title, description, desk }) {
   const { assets, origin, page } = view
   const { built, brand } = assets
   const address = `${origin}${page ? page.path : '/'}`
   // Someone listening to the page hears its title first, so that is where
   // they learn what became of a form they sent.
-  const became = view.form?.said ? (view.form.said === 'sent' ? 'Sent: ' : 'Not sent: ') : ''
+  const became = view.looking ? 'Not saved yet: ' : view.form?.said ? (view.form.said === 'sent' ? 'Sent: ' : 'Not sent: ') : ''
   return html`<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -54,8 +56,8 @@ ${page ? html`<link rel="canonical" href="${address}">
 <link rel="icon" type="image/png" sizes="96x96" href="${brand.icon.src}">
 <link rel="apple-touch-icon" href="${brand.touch.src}">
 ${built.fonts.map(f => html`<link rel="preload" href="${f}" as="font" type="font/woff2" crossorigin>
-`)}${built.styles.map(s => html`<link rel="stylesheet" href="${s}">
-`)}${built.script ? html`<script type="module" src="${built.script}"></script>` : ''}
+`)}${[...built.styles, ...(desk || view.bar ? built.admin.styles : [])].map(s => html`<link rel="stylesheet" href="${s}">
+`)}${[built.script, desk && built.admin.script].filter(Boolean).map(s => html`<script type="module" src="${s}"></script>`)}
 </head>`
 }
 
@@ -148,10 +150,11 @@ function footer(view) {
 // body          the page's own words
 // over          whether the page starts with a picture that goes to the
 //               top of the screen, with the header over it
-export function document({ view, title, description = '', body, bare = false, over = false }) {
+// desk          whether it is one of the admin's own
+export function document({ view, title, description = '', body, bare = false, over = false, desk = false }) {
   return typeset(`<!doctype html>\n${html`<html lang="en-GB">
-${head({ view, title, description })}
-<body>
+${head({ view, title, description, desk })}
+<body${view.bar && html` class="has-bar"`}>
 <a class="skip" href="#words">Skip to the page</a>
 <div class="site">
 ${bare ? '' : header(view, over)}
@@ -160,6 +163,7 @@ ${body}
 </main>
 ${bare ? '' : footer(view)}
 </div>
+${view.bar}
 </body>
 </html>`}\n`)
 }

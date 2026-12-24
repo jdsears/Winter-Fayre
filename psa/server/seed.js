@@ -6,7 +6,7 @@
 // start a new part, add one with a new name.
 
 import { PAGES } from './pages.js'
-import { PROJECTS, SPORTS, EVENTS, STORIES } from './starting.js'
+import { PROJECTS, SPORTS, EVENTS, STORIES, LEVELS } from './starting.js'
 
 const PARTS = {
   'projects-1': async (client) => {
@@ -39,6 +39,10 @@ const PARTS = {
   // The pavilion's terrace, none of it bought: six rows of ten, until the
   // PSA settles how many there are to be.
   'slabs-1': (client) => client.query('insert into slabs (row_number, column_number) select r, c from generate_series(1, 6) r, generate_series(1, 10) c'),
+  // The kinds of slab, with no prices: those are the PSA's to agree.
+  'slab-levels-1': async (client) => {
+    for (const [i, [name, recognition]] of LEVELS.entries()) await client.query('insert into slab_levels (name, recognition, position) values ($1, $2, $3)', [name, recognition, (i + 1) * 10])
+  },
   // Each a minute older than the one before, so that they stay in order.
   'stories-1': async (client) => {
     for (const [i, s] of STORIES.entries()) {

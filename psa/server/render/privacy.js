@@ -7,7 +7,7 @@ import { SITE, COLLEGE_PSA_PAGE } from '../site.js'
 import { document, eyebrow, titled } from './layout.js'
 
 export function renderPrivacy(view) {
-  const { locked, forms } = view
+  const { locked, forms, mails } = view
   return document({
     view,
     title: titled('Privacy'),
@@ -27,7 +27,7 @@ export function renderPrivacy(view) {
     <p>This site belongs to the ${SITE.charity}, registered charity ${SITE.number}.</p>
 
     <h2>Looking round</h2>
-    <p>You do not need an account, and this site puts no cookies on your phone or computer${locked ? ', but for the one described under Before it opens' : ''}. There is no advertising and no tracking service. Its pictures, lettering and everything else on a page come from this site itself, so looking round contacts no other website.</p>
+    <p>You do not need an account, and looking round this site puts no cookies on your phone or computer${locked ? ', but for the one described under Before it opens' : ''}. There is no advertising and no tracking service. Its pictures, lettering and everything else on a page come from this site itself, so looking round contacts no other website.</p>
     <p>The sums on this site are done on your own screen. The amount you type, the boxes you tick and the slab you pick are sent nowhere and kept nowhere.</p>
     <p>The site counts how many times its Donate buttons are used in a day. That is a number and nothing else: it cannot tell one person from another.</p>
     <p>The company that runs the site's computers, Railway, sees each visitor's internet address, as any website's does. It is used to deliver the page and to keep the site safe.</p>
@@ -43,9 +43,16 @@ ${forms && html`
     <p>So that nobody can flood the forms, the site remembers which internet addresses have sent one, for a day at most. That is never written down, and is kept apart from what was sent.</p>
     <p>You can ask the PSA to show you what it holds about you, to put it right, or to delete it.</p>
 `}
+    <h2>People named here</h2>
+    <p>Pupils are shown by their first name and initial only. If you are named on this site, or your child is, and you would rather not be, ask the PSA and the name will be taken off.</p>
+
     <h2>Giving</h2>
     <p>No money is taken on this site. A Donate button sends you to the PSA's page on JustGiving, which is a different website with its own privacy notice. This site does not tell JustGiving where you came from, and never learns whether you gave, how much, or who you are. JustGiving tells the PSA about gifts made to it, as its own notice explains.</p>
 
+    <h2>Looking after the site</h2>
+    <p>The people the PSA has asked to keep this site up to date sign in to do it. The site holds each one's name, email address and when they last signed in, until they are taken off the list. Signing in puts a cookie on their phone or computer, which lasts for seven days, or until they sign out. A note of who changed what, and when, is kept for twelve months.</p>
+${mails && html`    <p>They have no password: a link is sent to their email address when they ask for one. That email is carried by Resend, a company in the United States, which keeps a copy for 30 days.</p>
+`}
     <h2>Links to other places</h2>
     <p>The PE Department's Instagram, the College's website, the Charity Commission's register and the websites of the businesses listed here are other places, with their own notices.</p>
 

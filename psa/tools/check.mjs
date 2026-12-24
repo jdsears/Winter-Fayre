@@ -24,18 +24,20 @@
 // typed in them, and the slabs; the same words with no script;
 // nothing moving where movement is not wanted, and everything on show once
 // it has moved; one page fading into the next; nothing jumping as the page
-// loads; how much a phone has to fetch; and the two pictures in 3D, the
-// walk round the fields and the pavilion's terrace, with the page as it
-// was if one stops working.
+// loads; how much a phone has to fetch; the admin, screen by screen and
+// then as a volunteer would use it, from the link in the email to signing
+// out, with a script and without; and the two pictures in 3D, the walk
+// round the fields and the pavilion's terrace, with the page as it was if
+// one stops working.
 //
 // It starts the site itself, on a corner of the database in
 // TEST_DATABASE_URL, and takes the corner away afterwards. Run it after
 // a build (npm run check does both). Pictures go to CHECK_SCREENSHOTS
 // (./screenshots, which git ignores). CHECK_ONLY names a few parts to run
 // while something is being put right (pages, first, menu, forms, used,
-// script, moving, loading, fading, walk, terrace, lock): a push needs them all. It uses
-// the Playwright installed on the machine, which is not one of the site's
-// dependencies.
+// script, moving, loading, fading, desk, admin, walk, terrace, lock): a
+// push needs them all. It uses the Playwright installed on the machine,
+// which is not one of the site's dependencies.
 
 import { createRequire } from 'node:module'
 import { once } from 'node:events'
@@ -45,11 +47,13 @@ import { fileURLToPath } from 'node:url'
 import { createApp } from '../server/app.js'
 import { createDb } from '../server/db.js'
 import { migrate } from '../server/migrate.js'
+import { createPeople } from '../server/admin/people.js'
+import { LISTS } from '../server/admin/lists.js'
 import { FORMS } from '../server/forms.js'
 import { PAGES } from '../server/pages.js'
 import { RENDER } from '../server/render/index.js'
 import { layOut, viewOf } from '../client/terrace/plan.js'
-import { fillWithInvented, STORY } from '../tests/support/invented.js'
+import { fillWithInvented, INVENTED, STORY } from '../tests/support/invented.js'
 import { seen } from '../tests/support/seen.js'
 
 const { chromium } = createRequire(import.meta.url)('playwright')
@@ -80,8 +84,9 @@ const WILL_NOT_GO = 'This one will not go.'
 const emails = []
 const mail = { async send(email) { const goes = !email.text.includes(WILL_NOT_GO); if (goes) emails.push(email); return goes } }
 
-// The site three times: with something in every list, as it is first set
-// up with no email yet, and locked as it is before launch.
+// The site four times: with something in every list, as it is first set
+// up with no email yet, locked as it is before launch, and once more with
+// something in every list and people to look after it.
 const whole = createDb({ url: DATABASE, max: 1 })
 const corners = []
 async function corner(name, fill = async () => {}) {
@@ -93,7 +98,14 @@ async function corner(name, fill = async () => {}) {
   await fill(db)
   return db
 }
-const [full, fresh] = [await corner('full', fillWithInvented), await corner('fresh')]
+const OWNER = { name: 'Leocadia Quince', email: 'leocadia@example.org', role: 'owner' }
+const EDITOR = { name: 'Peregrine Quill-Penhaligon', email: 'peregrine.quill-penhaligon@a-very-long-address.example.org', role: 'editor' }
+async function fillTheDesk(db) {
+  await fillWithInvented(db)
+  for (const p of [OWNER, EDITOR]) await db.rows('insert into admins (name, email, role) values ($1, $2, $3)', [p.name, p.email, p.role])
+  for (const did of ['brought the totals for Cricket covers and Colours Legacy Fund up to date', 'invited someone to look after the site', 'changed a winner in Award winners: the winner']) await db.rows('insert into audit_log (who, did, owners) values ($1, $2, true)', [EDITOR.name, did])
+}
+const [full, fresh, desk] = [await corner('full', fillWithInvented), await corner('fresh'), await corner('desk', fillTheDesk)]
 const logged = []
 const log = { log() {}, warn: (...w) => logged.push(w.join(' ')), error: (...w) => logged.push(w.join(' ')) }
 const servers = []
@@ -106,6 +118,7 @@ async function start(options) {
 const open = await start({ db: full, mail, formsTo: ['psa@example.org'] })
 const asSetUp = await start({ db: fresh })
 const locked = await start({ db: fresh, previewPassword: PASSWORD })
+const looked = await start({ db: desk, mail, formsTo: ['psa@example.org'] })
 const listed = PAGES.filter(p => RENDER.has(p.key) && p.starts).map(p => ({ name: p.key, path: p.path }))
 const pages = [...listed.map(p => ({ ...p, base: open })), { name: 'news-story', path: `/news/${STORY.slug}`, base: open }]
 const everywhere = [...pages, { name: 'not-found', path: '/nothing-here', base: open, status: 404 }, { name: 'lock', path: '/', base: locked, status: 403 }]
@@ -126,7 +139,7 @@ const willing = (page, yes) => page.addInitScript((goes) => {
 // ones, other than a page as usual, that are meant to come.
 async function visit(where, { base, path: to, status = 200 }, options, work, answers = [status]) {
   const meant = new RegExp(`status of (${answers.filter(a => a !== 200).join('|') || 'none'})\\b`)
-  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce', ...options })
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce', locale: 'en-GB', timezoneId: 'Europe/London', ...options })
   const page = await context.newPage()
   await willing(page, false)
   page.on('pageerror', e => problem(where, `the script failed: ${e.message}`))
@@ -144,6 +157,13 @@ async function visit(where, { base, path: to, status = 200 }, options, work, ans
   } finally {
     await context.close()
   }
+}
+
+// The cookie of someone who has signed in, for a context to start with.
+async function signedIn(db, base, { email }) {
+  const people = createPeople({ db })
+  const key = await people.begin(await people.linkFor((await people.byEmail(email)).id))
+  return { storageState: { cookies: [{ name: 'psa_admin', value: key, domain: new URL(base).hostname, path: '/', expires: -1, httpOnly: true, secure: false, sameSite: 'Lax' }], origins: [] } }
 }
 
 // Run in the page: what is on it, where, and how big. within is the part
@@ -187,7 +207,7 @@ function look(within = 'body') {
   for (const r of runs) for (const b of r.boxes) if (b.left < -0.5 || b.right > wide + 0.5) { found.push(`cut off at the side: "${r.words}"`); break }
   // Words that spill out of the box that should hold them.
   for (const r of runs) {
-    const box = r.el.closest('.btn, .badge, .card, .case, .feature, .slab, .sum-box, .box, .tile, .total-panel, .letter-paper, .form, .home, li, td, th, .field, .amount, .preset, .money, .calc-sum, .calc-total, .slab-said')
+    const box = r.el.closest('.btn, .badge, .card, .case, .feature, .slab, .sum-box, .box, .tile, .total-panel, .letter-paper, .form, .home, li, td, th, .field, .amount, .preset, .money, .calc-sum, .calc-total, .slab-said, .entry-state, .move')
     if (!box) continue
     const b = box.getBoundingClientRect()
     if (r.boxes.some(x => x.left < b.left + scrollX - 1 || x.right > b.right + scrollX + 1 || x.top < b.top + scrollY - 1 || x.bottom > b.bottom + scrollY + 1)) found.push(`spills out of ${say(box)}: "${r.words}"`)
@@ -261,14 +281,14 @@ function look(within = 'body') {
 const measurer = await (await browser.newContext()).newPage()
 async function standOut(where, page, runs, fullPage = true) {
   await page.evaluate(() => {
-    for (const el of document.querySelectorAll('main *, header *, footer *')) {
+    for (const el of document.querySelectorAll('body *')) {
       if (el instanceof SVGElement) continue
       if (getComputedStyle(el).backgroundClip === 'text') el.style.setProperty('background-image', 'none', 'important')
       el.style.setProperty('-webkit-text-fill-color', 'transparent', 'important')
     }
   })
   const picture = (await page.screenshot({ fullPage, type: 'png' })).toString('base64')
-  await page.evaluate(() => { for (const el of document.querySelectorAll('main *, header *, footer *')) if (!(el instanceof SVGElement)) for (const what of ['background-image', '-webkit-text-fill-color']) el.style.removeProperty(what) })
+  await page.evaluate(() => { for (const el of document.querySelectorAll('body *')) if (!(el instanceof SVGElement)) for (const what of ['background-image', '-webkit-text-fill-color']) el.style.removeProperty(what) })
   const poor = await measurer.evaluate(async ({ picture: data, runs: all }) => {
     const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob())
     const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
@@ -799,6 +819,220 @@ async function no3d({ of, why, width = 390, height = 844, to = '', draws = true,
   })
 }
 
+// Every screen of the admin, at each of the widths John set for it. The
+// page is made wider under the same browser, as a phone is when turned.
+const DESK_WIDTHS = [320, 360, 375, 390, 768, 1024, 1440]
+async function deskScreen({ name, path: to, status = 200, who = OWNER }) {
+  const where = `admin, ${name}`
+  await visit(where, { base: looked, path: to, status }, { viewport: { width: 320, height: WIDTHS[320] }, ...(who && await as(who)) }, async (page) => {
+    await page.evaluate(() => { for (const d of document.querySelectorAll('details')) d.open = true })
+    for (const width of DESK_WIDTHS) {
+      await page.setViewportSize({ width, height: WIDTHS[width] })
+      // Another width may want another size of a picture.
+      await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))).then(() => Promise.all([...document.images].map(i => i.decode().catch(() => {})))))
+      const { found, runs } = await page.evaluate(look)
+      for (const f of found) problem(`${where} at ${width}`, f)
+      await page.screenshot({ path: path.join(SHOTS, `admin-${name}-${width}.png`), fullPage: true })
+      if (width === 390 || width === 1440) await standOut(`${where} at ${width}`, page, runs)
+    }
+    // One heading over everything, and a way back to where it was come to from.
+    const [heads, back] = await page.evaluate(() => [document.querySelectorAll('h1').length, document.querySelectorAll('.desk-back').length])
+    if (heads !== 1) problem(where, `has ${heads} main headings`)
+    if (who && to !== '/admin' && !back) problem(where, 'has no way back')
+  }, [status])
+}
+const cookies = new Map()
+const as = async (who) => { if (!cookies.has(who)) cookies.set(who, signedIn(desk, looked, who)); return cookies.get(who) }
+async function deskScreens() {
+  const one = async (table, where = 'true') => (await desk.one(`select id from ${table} where ${where} order by id limit 1`)).id
+  const entries = { news: await one('stories', `slug = '${STORY.slug}'`), projects: await one('projects', "slug = 'colours-legacy-fund'"), supporters: await one('supporters', "name like 'The Long%'"), awards: await one('awards'), quotes: await one('quotes'), levels: await one('slab_levels') }
+  return [
+    { name: 'sign-in', path: '/admin', who: null }, { name: 'link', path: '/admin/enter', who: null },
+    { name: 'start', path: '/admin' }, { name: 'start-editor', path: '/admin', who: EDITOR },
+    ...[...LISTS.keys()].flatMap(key => [{ name: key, path: `/admin/${key}` }, { name: `${key}-new`, path: `/admin/${key}/new` }]),
+    ...Object.entries(entries).map(([key, id]) => ({ name: `${key}-one`, path: `/admin/${key}/${id}` })),
+    { name: 'delete', path: `/admin/news/${entries.news}/delete` },
+    ...['events', 'projects', 'awards'].map(key => ({ name: `${key}-order`, path: `/admin/${key}/order` })),
+    { name: 'year', path: '/admin/awards/year/2026' }, { name: 'file', path: '/admin/awards/import' },
+    { name: 'totals', path: '/admin/totals' }, { name: 'words', path: '/admin/words' }, { name: 'passage', path: '/admin/words/welcome.words' }, { name: 'pages', path: '/admin/pages' },
+    { name: 'slabs', path: '/admin/slabs' }, { name: 'slab', path: '/admin/slabs/2/4' },
+    { name: 'people', path: '/admin/people' }, { name: 'people-new', path: '/admin/people/new' }, { name: 'person', path: `/admin/people/${await one('admins', "role = 'editor'")}` }, { name: 'person-remove', path: `/admin/people/${await one('admins', "role = 'editor'")}/remove` },
+    { name: 'log', path: '/admin/log' }, { name: 'nothing', path: '/admin/nothing-here', status: 404 }, { name: 'owners-only', path: '/admin/slabs', who: EDITOR, status: 403 },
+  ]
+}
+
+// The admin as a volunteer would use it, on a site of its own: from an
+// address typed in, by way of the link in the email, to signing out.
+async function deskUsed({ width, script = true }) {
+  const where = `the admin at ${width}${script ? '' : ' with no script'}`
+  const db = await corner(`used_${width}_${script}`, fillTheDesk)
+  const letters = []
+  const base = await start({ db, mail: { async send(letter) { letters.push(letter); return true } }, formsTo: ['psa@example.org'] })
+  const height = WIDTHS[width]
+  await visit(where, { base, path: '/admin' }, { viewport: { width, height }, hasTouch: width < 700, javaScriptEnabled: script }, async (page) => {
+    const expect = async (what, ok) => { if (!await ok) problem(where, what) }
+    const says = (words) => page.locator('main').innerText().then(t => words.test(t.replace(/\s+/g, ' ')))
+    const box = (label) => page.getByLabel(label, { exact: true })
+    const press = (name) => Promise.all([page.waitForNavigation({ waitUntil: 'load' }), page.getByRole('button', { name, exact: true }).first().click()])
+    const follow = (name) => Promise.all([page.waitForNavigation({ waitUntil: 'load' }), page.getByRole('link', { name, exact: true }).first().click()])
+    const shot = async (name) => {
+      for (const f of (await page.evaluate(look)).found) problem(`${where}, ${name}`, f)
+      await page.screenshot({ path: path.join(SHOTS, `admin-used-${name}-${width}${script ? '' : '-no-script'}.png`) })
+    }
+    // What has just been done is said on the screen that comes back.
+    const told = async (words) => {
+      const said = page.locator('.done, .entry-done, .form-said').filter({ hasText: words }).first()
+      const place = await said.boundingBox({ timeout: 4000 }).catch(() => null)
+      if (!place || place.y < 0 || place.y + Math.min(place.height, 40) > height) problem(where, `does not say ${words} where it can be seen`)
+    }
+    // How a change would look: the page itself, with a bar at its foot
+    // that leaves room for it, and its last words clear of the bar.
+    const lookedAt = async (name, words) => {
+      await expect(`${name}: the look does not have it`, page.locator('main').innerText().then(t => t.toLowerCase().includes(words.toLowerCase())))
+      const { found, runs } = await page.evaluate(look, '.bar-foot')
+      for (const f of found) problem(`${where}, ${name}`, f)
+      const now = await page.evaluate(() => { const bar = document.querySelector('.bar-foot').getBoundingClientRect(); window.scrollTo({ top: 1e6, behavior: 'instant' }); return { y: scrollY, high: bar.height, foot: document.querySelector('.foot-end').getBoundingClientRect().bottom, top: bar.top } })
+      if (now.high > height * 0.34) problem(where, `${name}: the bar takes ${Math.round(now.high)} of ${height}`)
+      if (now.foot > now.top + 1) problem(where, `${name}: the end of the page is under the bar`)
+      const file = path.join(SHOTS, `admin-used-${name}-${width}${script ? '' : '-no-script'}.png`)
+      await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
+      await page.screenshot({ path: file })
+      const y = await page.evaluate(() => scrollY)
+      const here = await page.evaluate(look, '.bar-foot').then(l => l.runs.map(r => ({ ...r, boxes: r.boxes.map(b => ({ ...b, top: b.top - y, bottom: b.bottom - y })) })))
+      if (script && runs.length) await standOut(`${where}, ${name}`, page, here, false)
+    }
+
+    // In, by email. The link is ready to press, and is not left in the
+    // address; with no script it is pasted.
+    await page.getByLabel('Your email address').fill(OWNER.email)
+    await press('Send me a link')
+    await expect('does not say to look for an email', says(/Look in your email/i))
+    await shot('sent')
+    for (let i = 0; i < 100 && !letters.length; i++) await page.waitForTimeout(20)
+    const link = /\S+\/admin\/enter#\S+/.exec(letters[0].text)[0]
+    await page.goto(link.replace(/^https?:\/\/[^/]+/, base), { waitUntil: 'load' })
+    if (script) {
+      await expect('leaves the key in the address', !page.url().includes('#'))
+      await expect('asks for the link to be pasted', page.locator('[data-enter-box]').isHidden())
+      await expect('does not say that it is ready', says(/Your link is ready/))
+    } else await page.getByLabel('Paste the whole link').fill(link)
+    await shot('ready')
+    await press('Sign in')
+    await expect('does not greet whoever signed in', says(/Hello, Leocadia/i))
+
+    // A total, with the day it was true.
+    await follow('Update a total')
+    const sum = page.locator('.fund', { hasText: 'Sports Day' }).getByLabel('Raised so far')
+    const day = page.locator('.fund', { hasText: 'Sports Day' }).getByLabel('True on')
+    await sum.fill('125.50')
+    if (script) await expect('does not give a new total today as its day', day.inputValue().then(v => /^20\d\d-\d\d-\d\d$/.test(v)))
+    else await day.fill('2026-12-01')
+    await press('Save the totals')
+    await told(/The totals are on the site now/)
+    await page.goto(`${base}/our-sporting-story`, { waitUntil: 'load' })
+    await expect('does not show the new total', page.locator('main').innerText().then(t => /£125\.50 raised by/.test(t)))
+
+    // A story: looked at first, changed, looked at again and saved.
+    await page.goto(`${base}/admin`, { waitUntil: 'load' })
+    await follow('Add a news story')
+    await press('Save').catch(() => {})
+    await expect('saves a story with no name', page.url().endsWith('/admin/news/new'))
+    await box('Headline').fill('Scones, and what came of them')
+    await page.locator('[name=summary]').fill('In a sentence, more or less.')
+    await page.locator('[name=body]').fill('First there were none.\n\n## Then there were plenty\n\nAnd so to tea.')
+    await press('See how it looks first')
+    await lookedAt('look', 'Scones')
+    await press('Change it')
+    await expect('loses what was typed when it is changed', box('Headline').inputValue().then(v => v === 'Scones, and what came of them'))
+    await box('Headline').fill('Scones, and more of them')
+    await press('See how it looks first')
+    await press('Save it')
+    await told(/Added\. It is on the site now/)
+    await shot('added')
+    await page.goto(`${base}/news`, { waitUntil: 'load' })
+    await expect('is not on the page it was added to', page.locator('main').innerText().then(t => /Scones, and more of them/i.test(t)))
+
+    // Leaving with something half typed asks first.
+    if (script) {
+      await page.goto(`${base}/admin/news`, { waitUntil: 'load' })
+      await Promise.all([page.waitForNavigation(), page.locator('.entry-to', { hasText: 'Scones' }).click()])
+      await box('Headline').pressSequentially(' again')
+      const asked = new Promise(resolve => { page.once('dialog', d => { resolve(d.type()); d.dismiss() }) })
+      await page.locator('.desk-back').click({ noWaitAfter: true })
+      const kind = await Promise.race([asked, page.waitForTimeout(3000)])
+      if (kind !== 'beforeunload') problem(where, 'does not ask before leaving something half typed')
+      await expect('leaves all the same', box('Headline').inputValue().then(v => v.includes(' again')))
+      await press('Save')
+      await told(/Saved\. It is on the site now/)
+    }
+
+    // A slip is said, and is where the eye goes.
+    await page.goto(`${base}/admin/awards/new`, { waitUntil: 'load' })
+    await box('Year').fill('2026')
+    await page.locator('[name=award]').fill('Team of the Year')
+    await page.locator('[name=category]').fill('An invented cup')
+    await page.locator('[name=winner]').fill('Ottoline Penhaligon')
+    await press('Save')
+    await told(/Please look again at what is marked below/)
+    await shot('surname')
+    await page.locator('[name=winner]').fill(INVENTED[0])
+    await press('Save')
+    await told(/Added/)
+
+    // A file of winners, seen before it is added.
+    await page.goto(`${base}/admin/awards/import`, { waitUntil: 'load' })
+    await page.getByLabel('The file').setInputFiles({ name: 'winners.csv', mimeType: 'text/csv', buffer: Buffer.from(`year,award,category,detail,winner\r\n2027,Team of the Year,A cup for tea,,"Scones, First XI"\r\n2027,Players of the Year,A cup for coffee,,${INVENTED[1]}\r\n`) })
+    await press('See what is in it')
+    await expect('does not say what is in the file', says(/2 to add/))
+    await shot('file')
+    await press('Add them to the site')
+    await told(/The winners from the file are on the site now/)
+
+    // One place down, and the keyboard and the eye are still at it.
+    await page.goto(`${base}/admin/events/order`, { waitUntil: 'load' })
+    const names = () => page.locator('.entry-moves .entry-name').allInnerTexts()
+    const [first, second] = await names()
+    await press(`Move ${first} down`)
+    if ((await names()).slice(0, 2).join() !== [second, first].join()) problem(where, 'does not move an event down')
+    await expect('is not at what was moved', page.evaluate(words => document.querySelector(':target').textContent.includes(words), first))
+
+    // A slab, looked at in its place, and then paid for.
+    await page.goto(`${base}/admin/slabs`, { waitUntil: 'load' })
+    await Promise.all([page.waitForNavigation(), page.locator('.slab').nth(11).click()])
+    await page.locator('[name=name]').fill('The Penhaligon family')
+    await page.getByText('It has been paid for').click()
+    await press('See how it looks first')
+    await lookedAt('slab', 'The Penhaligon family')
+    await press('Save it')
+    await told(/is gold now/)
+
+    // A page is hidden, and says so to whoever is signed in and no one else.
+    await page.goto(`${base}/admin/pages`, { waitUntil: 'load' })
+    await Promise.all([page.waitForNavigation({ waitUntil: 'load' }), page.locator('.entry-switch', { hasText: 'News and thank you' }).getByRole('button').click()])
+    await told(/It is hidden now/)
+    if (await fetch(`${base}/news`).then(r => r.status) !== 404) problem(where, 'a page that was hidden can still be reached')
+    await page.goto(`${base}/news`, { waitUntil: 'load' })
+    for (const f of (await page.evaluate(look, '.bar-foot')).found) problem(`${where}, hidden page`, f)
+    await expect('does not say that the page is hidden', page.locator('.bar-foot').innerText().then(t => /This page is hidden/.test(t)))
+    await page.screenshot({ path: path.join(SHOTS, `admin-used-hidden-${width}${script ? '' : '-no-script'}.png`) })
+
+    // Deleting asks first.
+    const { id } = await db.one("select id from stories where title like '%Scones%'")
+    await page.goto(`${base}/admin/news/${id}`, { waitUntil: 'load' })
+    await follow('Delete this news story')
+    await expect('does not say what would be deleted', says(/Scones/))
+    await press('Delete it')
+    await told(/Deleted\. It is gone from the site/)
+
+    // And out.
+    await page.goto(`${base}/admin/log`, { waitUntil: 'load' })
+    await shot('log')
+    await press('Sign out')
+    await page.goto(`${base}/admin/news`, { waitUntil: 'load' })
+    await expect('can still be used after signing out', page.getByLabel('Your email address').isVisible())
+  }, [200, 403, 404, 422])
+}
+
 async function lock() {
   const where = 'the lock'
   await visit(where, { ...everywhere.at(-1), path: '/about' }, {}, async (page) => {
@@ -827,6 +1061,8 @@ const parts = {
   moving: everywhere.map(p => () => movement(p)),
   loading: everywhere.map(p => () => loading(p)),
   fading: ['reduce', 'no-preference'].map(wish => () => fading(wish)),
+  desk: (await deskScreens()).map(d => () => deskScreen(d)),
+  admin: [{ width: 320 }, { width: 390 }, { width: 1440 }, { width: 360, script: false }].map(how => () => deskUsed(how)),
   walk: [
     { width: 390, height: 844, stops: ['hello', 'goals', 'covers'] },
     { width: 360, height: 640, stops: ['tables', 'give'] },

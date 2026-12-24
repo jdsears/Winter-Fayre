@@ -16,7 +16,7 @@ const send = (password, { headers = from(1), next = '/', at = site } = {}) => at
 const cookieOf = (res) => (res.headers.get('set-cookie') || '').split(';')[0]
 
 test('every address asks for the password and gives nothing else away', async () => {
-  for (const to of [...PAGES.map(p => p.path), '/nothing-here', '/give', '/give/cricket-covers', '/sitemap.xml', '/admin']) {
+  for (const to of [...PAGES.map(p => p.path), '/nothing-here', '/give', '/give/cricket-covers', '/sitemap.xml', '/administrator']) {
     const res = await site.get(to)
     assert.equal(res.status, 403, to)
     assert.equal(res.headers.get('x-robots-tag'), 'noindex, nofollow', to)
@@ -25,6 +25,18 @@ test('every address asks for the password and gives nothing else away', async ()
     assert.match(page, /type="password"/, to)
     assert.doesNotMatch(wordsOf(page), /£|JustGiving|Cricket/, to)
   }
+})
+
+// The admin has a way in of its own, by an emailed link (admin-signin.test.js).
+test('the admin asks for its own way in, and gives nothing else away', async () => {
+  for (const to of ['/admin', '/admin/enter']) {
+    const res = await site.get(to)
+    assert.equal(res.status, 200, to)
+    assert.equal(res.headers.get('x-robots-tag'), 'noindex, nofollow', to)
+    assert.match(res.headers.get('cache-control'), /no-store/, to)
+    assert.doesNotMatch(wordsOf(await res.text()), /£|JustGiving|Cricket/, to)
+  }
+  for (const to of ['/admin/news', '/admin/people', '/admin/anything']) assert.equal((await site.get(to)).headers.get('location'), '/admin', to)
 })
 
 test('search engines are turned away, and the health check stays open', async () => {

@@ -6,7 +6,7 @@ import { html } from '../html.js'
 import { SITE, CHARITY_REGISTER, COLLEGE_PSA_PAGE } from '../site.js'
 import { formBand } from './form.js'
 import { document, titled } from './layout.js'
-import { pageTop } from './parts.js'
+import { pageTop, bandHead } from './parts.js'
 
 export function renderAbout(view) {
   const { content, assets } = view
@@ -17,6 +17,14 @@ export function renderAbout(view) {
     { name: 'Governance', text: 'PSA trustees retain financial oversight. The College retains responsibility for sport, safeguarding and sponsor approval.', to: content.to('alumni'), words: 'Ambassadors and governance' },
     { name: 'Impact reporting', text: 'A termly update on this site shows what has been raised, what it bought and who to thank.', to: content.to('news'), words: 'News and thank you' },
   ]
+  const committee = content.committee.length > 0 && html`<section class="band band-white" aria-labelledby="committee">
+  <div class="wrap halves halves-roomy">
+    ${bandHead('committee', { over: 'The committee', title: 'Who runs the PSA' })}
+    <ul class="people">${content.committee.map(m => html`
+      <li><span class="sign-name">${m.name}</span>${m.role && html` <span class="sign-role">${m.role}</span>`}</li>`)}
+    </ul>
+  </div>
+</section>`
   const college = html`<p><a class="more more-gold" href="${COLLEGE_PSA_PAGE}">The PSA on the College website</a></p>`
   return document({
     view,
@@ -37,6 +45,7 @@ export function renderAbout(view) {
     </li>`)}
   </ul>
 </section>
+${committee}
 ${formBand(view, {
       title: 'Contact the PSA',
       words: html`<p class="soft">Questions about giving, sponsorship, volunteering or an idea for a project. A committee member will reply.</p>

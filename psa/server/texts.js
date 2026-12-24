@@ -5,28 +5,38 @@
 // is here once, however many pages show it, and a name that is not here
 // is a mistake in the code and says so.
 //
-//   label   what the admin calls it
-//   kind    line, or paragraphs: one to a line, with links (words.js)
-//   words   what it starts with. Where that is empty nothing is shown
-//           until there is something to say.
+//   label    what the admin calls it
+//   kind     line, or paragraphs: one to a line, with links (words.js)
+//   page     the page it is most seen on, and at, the part of it
+//   words    what it starts with. Where that is empty nothing is shown
+//            until there is something to say.
+//   agreed   for words that are someone's own: why they are changed only
+//            with that person's agreement, and what is ticked to say so
+
+const WELCOME = {
+  page: 'story',
+  at: 'welcome',
+  agreed: { why: "These are the Director of Sport's own words, and are used as they were given.", tick: 'The Director of Sport has agreed to this change' },
+}
 
 export const TEXTS = {
-  'sport.teams': { label: 'How many competitive teams', kind: 'line', words: '69' },
-  'sport.acres': { label: 'How many acres', kind: 'line', words: '83' },
-  'sport.academies': { label: 'The academies, with commas between', kind: 'line', words: 'football, cricket, netball, tennis' },
-  'sport.standing': { label: 'The last of the four key figures', kind: 'line', words: 'Top 25' },
-  'sport.standing.words': { label: 'What that figure is', kind: 'line', words: 'Cricketing state school, four years running' },
+  'sport.teams': { label: 'How many competitive teams', kind: 'line', page: 'story', words: '69' },
+  'sport.acres': { label: 'How many acres', kind: 'line', page: 'story', words: '83' },
+  'sport.academies': { label: 'The academies, with commas between', kind: 'line', page: 'story', words: 'football, cricket, netball, tennis' },
+  'sport.standing': { label: 'The last of the four key figures', kind: 'line', page: 'story', words: 'Top 25' },
+  'sport.standing.words': { label: 'What that figure is', kind: 'line', page: 'story', words: 'Cricketing state school, four years running' },
 
-  'wish.name': { label: 'The wish list, its name', kind: 'line', words: 'Flagship matchday facilities' },
-  'wish.summary': { label: 'The wish list in a sentence, on the home page', kind: 'line', words: 'A netball scoreboard, flip scoreboards for rugby and football, and two dugouts.' },
-  'wish.words': { label: 'What is said over the wish list', kind: 'paragraphs', words: "For indoor netball, 1st XV rugby and 1st XI football. The College's cricket scoreboards are already in good shape." },
-  'wish.prices': { label: 'What is said of its prices', kind: 'paragraphs', words: 'Prices are indicative and exclude VAT, delivery, installation and artwork. Three formal quotes will be obtained before any PSA bid is submitted.' },
+  'wish.name': { label: 'The wish list, its name', kind: 'line', page: 'projects', at: 'wish', words: 'Flagship matchday facilities' },
+  'wish.summary': { label: 'The wish list in a sentence, on the home page', kind: 'line', page: 'home', at: 'raising', words: 'A netball scoreboard, flip scoreboards for rugby and football, and two dugouts.' },
+  'wish.words': { label: 'What is said over the wish list', kind: 'paragraphs', page: 'projects', at: 'wish', words: "For indoor netball, 1st XV rugby and 1st XI football. The College's cricket scoreboards are already in good shape." },
+  'wish.prices': { label: 'What is said of its prices', kind: 'paragraphs', page: 'projects', at: 'wish', words: 'Prices are indicative and exclude VAT, delivery, installation and artwork. Three formal quotes will be obtained before any PSA bid is submitted.' },
 
-  'news.term': { label: 'Raised this term, such as £1,200', kind: 'line', words: '' },
+  'news.term': { label: 'Raised this term', kind: 'line', page: 'news', help: 'Such as £1,200. Leave this empty to say nothing of it.', words: '' },
 
   // The Director of Sport's own, word for word. It changes only when the
   // Director of Sport changes it.
   'welcome.words': {
+    ...WELCOME,
     label: "The Director of Sport's welcome, down to the links",
     kind: 'paragraphs',
     words: [
@@ -40,11 +50,12 @@ export const TEXTS = {
     ].join('\n'),
   },
   'welcome.end': {
+    ...WELCOME,
     label: "The end of the Director of Sport's welcome, after the links",
     kind: 'paragraphs',
     words: 'We want our students to leave with memories of fixtures played and friendships made. We also want them to feel they contributed to something that will outlast them. That is what legacy means here. If you are a parent, an Old Wymondhamian or a partner, I invite you to play your part too. Come and watch, support a project, or help us improve the facilities the next generation will use. Every generation leaves its mark on College sport. Thank you for helping us build the next chapter.',
   },
-  'welcome.saying': { label: 'The line that closes the welcome', kind: 'line', words: 'Play. Belong. Leave a legacy.' },
-  'welcome.name': { label: 'Who the welcome is from', kind: 'line', words: 'Aaron Marks' },
-  'welcome.role': { label: 'Their role', kind: 'line', words: 'Director of Sport' },
+  'welcome.saying': { ...WELCOME, label: 'The line that closes the welcome', kind: 'line', words: 'Play. Belong. Leave a legacy.' },
+  'welcome.name': { ...WELCOME, label: 'Who the welcome is from', kind: 'line', words: 'Aaron Marks' },
+  'welcome.role': { ...WELCOME, label: 'Their role', kind: 'line', words: 'Director of Sport' },
 }

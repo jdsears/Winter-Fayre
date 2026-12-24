@@ -74,7 +74,10 @@ test('there are forms only where the site can send an email, and the privacy pag
       assert.match(page, /The PSA on the College website/, to)
       assert.equal((await sendForm(without, to, TYPED[to])).status, 404, to)
     }
-    assert.doesNotMatch(await without.page('/privacy'), /Resend|Sending us a message/)
+    // Those who look after the site are still sent links to sign in.
+    const privacy = await without.page('/privacy')
+    assert.doesNotMatch(privacy, /Sending us a message/)
+    assert.equal(/Resend/.test(privacy), Boolean(options.mail))
   }
 })
 

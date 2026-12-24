@@ -56,8 +56,11 @@ export function smallBuild() {
   const dist = mkdtempSync(path.join(os.tmpdir(), 'psa-dist-'))
   mkdirSync(path.join(dist, '.vite'))
   mkdirSync(path.join(dist, 'assets'))
-  writeFileSync(path.join(dist, '.vite', 'manifest.json'), JSON.stringify({ 'client/main.js': { file: 'assets/site-abc123.js', isEntry: true, css: ['assets/site-abc123.css'] } }))
-  const words = { 'site-abc123.js': '/* the script */'.repeat(100), 'site-abc123.css': '/* the styles */'.repeat(100) }
+  writeFileSync(path.join(dist, '.vite', 'manifest.json'), JSON.stringify({
+    'client/admin.js': { file: 'assets/admin-abc123.js', isEntry: true, css: ['assets/admin-abc123.css'] },
+    'client/main.js': { file: 'assets/site-abc123.js', isEntry: true, css: ['assets/site-abc123.css'] },
+  }))
+  const words = { 'site-abc123.js': '/* the script */'.repeat(100), 'site-abc123.css': '/* the styles */'.repeat(100), 'admin-abc123.js': '/* the admin */'.repeat(100), 'admin-abc123.css': '/* its styles */'.repeat(100) }
   for (const [name, text] of Object.entries(words)) {
     writeFileSync(path.join(dist, 'assets', name), text)
     writeFileSync(path.join(dist, 'assets', `${name}.br`), zlib.brotliCompressSync(text))

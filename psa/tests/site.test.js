@@ -314,7 +314,7 @@ test('a link an editor types is drawn while it leads to a page that is open, and
 
 test('every passage an admin may change is on a page', () => {
   const folder = new URL('../server/render/', import.meta.url)
-  const pages = readdirSync(folder).map(f => readFileSync(new URL(f, folder), 'utf8')).join('\n')
+  const pages = readdirSync(folder).filter(f => f.endsWith('.js')).map(f => readFileSync(new URL(f, folder), 'utf8')).join('\n')
   for (const key of Object.keys(TEXTS)) assert.ok(pages.includes(`text('${key}')`), key)
   for (const [, key] of pages.matchAll(/\btext\('([^']+)'\)/g)) assert.ok(TEXTS[key], key)
 })
@@ -420,9 +420,11 @@ test('the terrace is as the database has it, and a slab is gold once it has been
 })
 
 test('nothing is priced that the PSA has not put a price on, or said to be on sale', async () => {
-  for (const path of ['/become-a-member', '/pave-the-pavilion']) {
-    for (const at of [site, full]) assert.doesNotMatch(wordsOf(await at.page(path)), /£|\bpence\b|\bcosts?\b/, path)
-  }
+  for (const [at, path] of [[site, '/become-a-member'], [full, '/become-a-member'], [site, '/pave-the-pavilion']]) assert.doesNotMatch(wordsOf(await at.page(path)), /£|\bpence\b|\bcosts?\b/, path)
+  // Once it has, those kinds are shown and one with no price is still not.
+  const priced = wordsOf(await full.page('/pave-the-pavilion'))
+  assert.match(priced, /What each slab will cost, and how whoever buys it is thanked\. Supporter slab Name on the website roll of honour £25 Family slab Family name on website and plaque £50 Gold slab Prominent plaque recognition £75 Team or House slab Team or House name on plaque £100/)
+  assert.doesNotMatch(priced, /Business slab/)
   assert.match(wordsOf(await site.page('/pave-the-pavilion')), /Slabs are not on sale yet\./)
   assert.match(wordsOf(await site.page('/become-a-member')), /Subscriptions are not open yet\./)
 })
@@ -512,7 +514,7 @@ test('a crowd arriving at once is one question to the database', async (t) => {
 })
 
 test('an address with nothing at it says so, and is kept out of search engines', async () => {
-  for (const to of ['/nothing-here', '/about/more', '/admin', '/wp-login.php', '/.env', '/server/app.js']) {
+  for (const to of ['/nothing-here', '/about/more', '/admins', '/wp-login.php', '/.env', '/server/app.js']) {
     const res = await site.get(to)
     assert.equal(res.status, 404, to)
     assert.equal(res.headers.get('x-robots-tag'), 'noindex, nofollow')

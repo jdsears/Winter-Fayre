@@ -44,6 +44,9 @@ export const SUPPORTERS = [
   { name: 'No Longer Listed', link: 'https://gone.example.org/', approved: true, published: false },
 ]
 
+// Those who run the PSA, who are grown up and say how they are named.
+export const COMMITTEE = [['Leocadia Quince', 'Chair'], ['Peregrine Quill-Penhaligon', 'Treasurer and trustee'], ['Ottoline Penhaligon', '']]
+
 // Slabs of the terrace, by row and column: two that have been paid for,
 // one of them with no name to show, and one with a name but not paid for.
 export const SLABS = [[2, 4, 'The Quince family', true], [3, 7, '', true], [5, 1, 'Not Paid For Yet', false]]
@@ -66,6 +69,8 @@ export async function fillWithInvented(db) {
   await db.rows("update projects set raised_pence = 40000, raised_on = '2027-01-12' where slug = 'cricket-covers'")
   await db.rows("update projects set raised_pence = 7000, raised_on = '2027-01-12' where slug = 'colours-legacy-fund'")
   await db.rows("insert into texts (key, value) values ('news.term', '£1,200')")
+  for (const [i, [name, role]] of COMMITTEE.entries()) await db.rows('insert into committee (name, role, position) values ($1, $2, $3)', [name, role, i])
+  await db.rows("update slab_levels set price_pence = position * 250 where name <> 'Business slab'")
   for (const [i, s] of SUPPORTERS.entries()) await db.rows('insert into supporters (name, link, approved, published, private_note, position) values ($1, $2, $3, $4, $5, $6)', [s.name, s.link || '', Boolean(s.approved), s.published !== false, NOTED, i])
   for (const [row, column, name, paid] of SLABS) await db.rows('update slabs set shown_name = $3, paid = $4 where row_number = $1 and column_number = $2', [row, column, name, paid])
   await db.rows("insert into events (name, on_day, words, label, link, position) values ('An invented quiz night in aid of cricket', '2099-03-14', 'Teams of up to eight, with a supper that was made up too.', 'Tickets', 'https://tickets.example.org/quiz', 99)")

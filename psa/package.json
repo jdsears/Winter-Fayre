@@ -10,6 +10,7 @@
   "scripts": {
     "build": "vite build",
     "migrate": "node tools/migrate.js",
+    "admin:link": "node tools/admin-link.js",
     "start": "node server/index.js",
     "dev": "vite build && node tools/migrate.js && node --watch-path=server server/index.js",
     "test": "node --test \"tests/**/*.test.js\" && vitest run",
@@ -18,6 +19,7 @@
     "check": "vite build && node tools/check.mjs"
   },
   "dependencies": {
+    "@fastify/busboy": "^3.2.7",
     "express": "^5.3.0",
     "pg": "^8.23.1",
     "three": "^0.186.1",
