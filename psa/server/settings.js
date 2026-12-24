@@ -2,6 +2,8 @@
 // named in .env.example. A setting that is wrong is said so plainly when
 // the service starts, by its name and never with its value.
 
+import { isFeed } from './instagram.js'
+
 export function readSettings(env = process.env) {
   const problems = []
   // On Railway it is always production, whether or not anyone said so: a
@@ -49,9 +51,16 @@ export function readSettings(env = process.env) {
   if (unset.length) problems.push(`There is nowhere to keep photographs yet, so none can be added. Still to be set: ${unset.join(', ')}.`)
   const bucket = unset.length ? null : parts
 
+  // The list of the PE Department's latest posts on Instagram. Until then
+  // the pages lead to Instagram, and have none of them.
+  const listAt = given(env.BEHOLD_FEED_URL)
+  const feed = isFeed(listAt) ? listAt : null
+  if (!listAt) problems.push('The latest posts from Instagram are not shown yet. Still to be set: BEHOLD_FEED_URL.')
+  else if (!feed) problems.push('BEHOLD_FEED_URL is not the address of a Behold feed (it should look like https://feeds.behold.so/ and then its letters).')
+
   // Who may sign in to the admin before anyone else has been invited.
   const ownerEmail = String(env.OWNER_EMAIL || '').trim() || null
   if (ownerEmail && !new RegExp(`^${address}$`).test(ownerEmail)) problems.push('OWNER_EMAIL is not an email address.')
 
-  return { production, port, origin, databaseUrl: env.DATABASE_URL || null, previewPassword, secret: env.SESSION_SECRET || '', mailKey, mailFrom, formsTo, bucket, ownerEmail, problems }
+  return { production, port, origin, databaseUrl: env.DATABASE_URL || null, previewPassword, secret: env.SESSION_SECRET || '', mailKey, mailFrom, formsTo, bucket, feed, ownerEmail, problems }
 }

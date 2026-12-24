@@ -162,6 +162,6 @@ ${raising(view)}
 ${story(view)}
 ${ways(view)}
 ${double(view)}
-${instagramBand('fixtures', 'Follow every fixture', 'Results, team news and matchday photographs from the PE Department.')}`,
+${instagramBand(view, 'fixtures', 'Follow every fixture', 'Results, team news and matchday photographs from the PE Department.')}`,
   })
 }

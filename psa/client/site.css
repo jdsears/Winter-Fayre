@@ -268,6 +268,19 @@ h3 { font-family: var(--display); font-weight: 700; font-size: 24px; line-height
 .title-row h2 { max-width: 700px }
 .title-row-middle { align-items: center; gap: 24px 48px }
 .fixtures-words { display: grid; gap: 10px; flex: 1 1 320px }
+/* The latest posts on Instagram, of which there are six, or four, or two:
+ * two across on a phone, and never a gap at the end of a row. */
+.posts { display: grid; grid-template-columns: repeat(2, minmax(0, 320px)); gap: 10px; margin-top: 32px }
+@media (min-width: 600px) {
+  .posts:has(> :nth-child(4)) { grid-template-columns: repeat(4, 1fr) }
+  .posts:has(> :nth-child(6)) { grid-template-columns: repeat(3, 1fr) }
+}
+@media (min-width: 900px) {
+  .posts:has(> :nth-child(6)) { grid-template-columns: repeat(6, 1fr) }
+}
+.post { position: relative; display: block; overflow: clip; border: 1px solid var(--gold-edge); border-radius: 12px; background: var(--panel) }
+.post img { display: block; width: 100%; height: auto; aspect-ratio: 1; object-fit: cover }
+.post-film { position: absolute; top: 8px; right: 8px; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--over); color: var(--white) }
 .tag { font: 700 15px/1.4 var(--display); letter-spacing: .16em; text-transform: uppercase; color: var(--gold) }
 .cards-ways { gap: 18px }
 .way { display: grid; grid-template-rows: auto 1fr auto; gap: 12px; padding: 28px; border: 1.5px solid var(--edge); border-radius: 16px }
@@ -784,6 +797,9 @@ h3 { font-family: var(--display); font-weight: 700; font-size: 24px; line-height
   .feature[href] .picture { transition: transform .7s cubic-bezier(.16, .8, .24, 1) }
   .feature[href]:hover { border-color: var(--gold) }
   .feature[href]:hover .picture { transform: scale(1.03) }
+  .post img { transition: transform .7s cubic-bezier(.16, .8, .24, 1) }
+  .post:hover { border-color: var(--gold) }
+  .post:hover img { transform: scale(1.04) }
   .slab:hover { transform: translateY(-2px) }
   .plaque-name[href]:hover { text-decoration: underline; text-underline-offset: 5px }
 }
@@ -809,8 +825,8 @@ h3 { font-family: var(--display); font-weight: 700; font-size: 24px; line-height
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto }
-  .btn, .feature[href] .picture, .question summary::after { transition: none }
-  .btn:hover, .feature[href]:hover .picture { transform: none }
+  .btn, .feature[href] .picture, .post img, .question summary::after { transition: none }
+  .btn:hover, .feature[href]:hover .picture, .post:hover img { transform: none }
 }
 /* With no script, what only the script can do is not offered. */
 @media (scripting: none) {

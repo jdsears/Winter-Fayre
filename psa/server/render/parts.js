@@ -2,6 +2,7 @@
 
 import { html } from '../html.js'
 import { priceOf, progressOf, inSentence } from '../figures.js'
+import { filmIcon } from './art.js'
 import { eyebrow, giveLink, instagramLink } from './layout.js'
 import { dusk, picture, picturesOf } from './pictures.js'
 
@@ -133,12 +134,22 @@ export const fundCase = (view, project) => inCase(view, project, {
 // Where the funds are listed together, while they are.
 export const whereFundsAre = (content) => (content.to('story') && content.raising.length ? `${content.to('story')}#funds` : null)
 
-export const instagramBand = (id, title, words) => html`<section class="band band-purple band-slim" aria-labelledby="${id}">
-  <div class="wrap title-row title-row-middle">
-    <div class="fixtures-words">
-      <h2 class="rise" id="${id}">${title}</h2>
-      <p class="soft">${words}</p>
+// The PE Department on Instagram, with its latest posts while there are
+// any to show (../instagram.js). Each leads to the post itself.
+export function instagramBand(view, id, title, words) {
+  const posts = view.posts()
+  return html`<section class="band band-purple band-slim" aria-labelledby="${id}">
+  <div class="wrap">
+    <div class="title-row title-row-middle">
+      <div class="fixtures-words">
+        <h2 class="rise" id="${id}">${title}</h2>
+        <p class="soft">${words}</p>
+      </div>
+      ${instagramLink('btn btn-line btn-plain', 20)}
     </div>
-    ${instagramLink('btn btn-line btn-plain', 20)}
+    ${posts.length > 0 && html`<ul class="posts" aria-label="The latest posts, on Instagram">${posts.map(p => html`
+      <li><a class="post" href="${p.link}" rel="noopener"><img src="/instagram/${p.name}.webp" width="${p.side}" height="${p.side}" alt="${p.words}" loading="lazy" decoding="async">${p.film && html`<span class="post-film">${filmIcon(18)}</span>`}</a></li>`)}
+    </ul>`}
   </div>
 </section>`
+}

@@ -6,6 +6,8 @@ import { html, raw } from '../html.js'
 const icon = (size, inside, { width = 2, cls = 'icon' } = {}) => raw(`<svg class="${cls}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${inside}</svg>`)
 
 export const menuIcon = icon(18, '<path d="M4 7h16M4 12h16M4 17h16"/>')
+// On the picture of something that is a film.
+export const filmIcon = (size = 20) => raw(`<svg class="icon" width="${size}" height="${size}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M7 3.5v17l14-8.5z"/></svg>`)
 export const instagramIcon = (size = 20) => icon(size, '<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1"/>')
 
 const SPORTS = [
