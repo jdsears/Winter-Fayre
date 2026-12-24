@@ -1,9 +1,11 @@
 // The admin: its way in, and what every screen of it asks first.
 //
 //   /admin            its first screen, or signing in
-//   /admin/sign-in    asks for a link by email
+//   /admin/sign-in    with an email address and a password, or asking for
+//                     a link by email
 //   /admin/enter      what the link opens: a page with a button, since
 //                     programs that check emails open every link in them
+//   /admin/password   where someone chooses a password, or changes it
 //   /admin/sign-out
 //   /admin/log        who changed what and when, for owners
 //   and the rest      routes/: totals, passages, pages, slabs, people,
@@ -23,16 +25,19 @@ import { A_DAY } from '../mail.js'
 import { createOnce, newOnce } from './once.js'
 import { pack, unpack } from './carry.js'
 import { createPeople, emailFrom, KEY_LIKE, SESSION_LASTS_MS } from './people.js'
-import { invitation, signInLink } from './letters.js'
+import { createPasswords, TOO_MANY } from './passwords.js'
+import { invitation, passwordChanged, signInLink } from './letters.js'
 import { latest } from './log.js'
-import { LISTS } from './lists.js'
+import { OWNERS_ONLY } from './lists.js'
 import { MOST_ROWS } from './awards.js'
 import { pageByKey } from '../pages.js'
 import { whatIsMissing } from './missing.js'
+import { fundsNow, gifts, howThingsStand } from './standing.js'
 import { readUpload } from './upload.js'
-import { renderSignIn, renderSent, renderEnter } from '../render/admin/signin.js'
+import { renderBack, renderSignIn, renderSent, renderEnter } from '../render/admin/signin.js'
 import { renderDesk, renderLog, renderPlain } from '../render/admin/desk.js'
 import { renderGuide } from '../render/admin/guide.js'
+import { passwordRoutes } from './routes/password.js'
 import { totalRoutes } from './routes/totals.js'
 import { wordRoutes } from './routes/words.js'
 import { pageRoutes } from './routes/pages.js'
@@ -47,18 +52,17 @@ const same = (a, b) => crypto.timingSafeEqual(digest(a), digest(b))
 // The number in an address, or null for anything that is not one.
 export const idOf = (text) => (/^[1-9]\d{0,14}$/.test(String(text)) ? Number(text) : null)
 
-// The first part of every address that is an owner's alone.
-const OWNERS_ONLY = new Set(['totals', 'words', 'pages', 'slabs', 'people', 'log', ...[...LISTS].filter(([, list]) => list.owners).map(([key]) => key)])
 // The first part of an address as the routes read it. Any letter of it can
 // be written another way (%6cevels is levels) and still lead there.
 const firstOf = (path) => { try { return decodeURIComponent(path.split('/').find(Boolean) || '').toLowerCase() } catch { return '' } }
 
-// db, origin, production, secret, mail, now, log   as in ../app.js
+// db, origin, production, secret, mail, passwords, now, log   as in
+//           ../app.js
 // base      what every page is drawn from
 // content   the site as visitors have it, to be read again after a change
 // media     the photographs and film (../media/)
 // send      puts a page on its way
-export function createAdmin({ db, origin, production, secret, mail, now, log, base, content, media, send }) {
+export function createAdmin({ db, origin, production, secret, mail, passwords = createPasswords(), now, log, base, content, media, send }) {
   const people = createPeople({ db, now })
   const [COOKIE, KNOWN] = ['psa_admin', 'psa_known'].map(name => (production ? `__Host-${name}` : name))
   const cookie = (value, forMs, name = COOKIE) => `${name}=${value}; Path=/; Max-Age=${Math.floor(forMs / 1000)}; HttpOnly; SameSite=Lax${production ? '; Secure' : ''}`
@@ -69,10 +73,10 @@ export function createAdmin({ db, origin, production, secret, mail, now, log, ba
   const DAY = 24 * HOUR
 
   // A browser that someone has signed in with is known again when they
-  // next ask for a link, by a mark that only this site could have made. It
-  // is counted by itself, and not with the others on its connection or
-  // with everyone who has asked for a link to that address: whatever they
-  // do, nobody is kept from a link of their own, least of all when a
+  // next sign in, by a mark that only this site could have made. It is
+  // counted by itself, and not with the others on its connection or with
+  // everyone who has guessed at that address or asked for a link to it:
+  // whatever they do, nobody is kept out by it, least of all when a
   // photograph has to come down. The mark does not say whose it is.
   const KNOWN_FOR = 180 * DAY
   const markFor = (email) => sealed(`has signed in as ${email}`)
@@ -81,6 +85,7 @@ export function createAdmin({ db, origin, production, secret, mail, now, log, ba
     const [mark, seal] = String(cookieIn(req.headers.cookie, KNOWN) || '').split('.')
     return seal && same(seal, sealed(`a mark ${mark}`)) ? mark : null
   }
+  const letIn = (res, key, email) => res.set('Set-Cookie', [cookie(key, SESSION_LASTS_MS), cookie(marked(email), KNOWN_FOR, KNOWN)])
 
   // Thirty tries in ten minutes from one connection: a committee may all
   // be signing in on the same wifi. Then five links in an hour to one
@@ -91,6 +96,11 @@ export function createAdmin({ db, origin, production, secret, mail, now, log, ba
   const mayTry = (req) => tries.take(markIn(req) || connection(req))
   const links = createLimit({ tries: 5, within: HOUR, now })
   const linksInADay = createLimit({ tries: 10, within: DAY, now })
+  // And ten passwords in an hour for one address from each connection, with
+  // fifty in a day from all of them. The right one takes its own back.
+  // Whoever has run out can still be sent a link.
+  const guesses = createLimit({ tries: 10, within: HOUR, now })
+  const guessesInADay = createLimit({ tries: 50, within: DAY, now })
   const strangers = createLimit({ tries: A_DAY.strangers, within: DAY, now, full: () => log.warn?.(`${A_DAY.strangers} links to sign in have been sent in a day to browsers that nobody had signed in with before, which is all there may be. Anyone else is sent theirs as ever.`) })
 
   // How many changes have been made, by anyone (once.js).
@@ -112,6 +122,10 @@ export function createAdmin({ db, origin, production, secret, mail, now, log, ba
     return mail.send({ id: crypto.randomUUID(), to: [who.email], ...letter })
   }
 
+  // The email that says a password has been changed, in case it was not
+  // them who changed it.
+  const sendChanged = (who) => mail?.send({ id: crypto.randomUUID(), to: [who.email], ...passwordChanged({ who, origin }) })
+
   // What the screens in routes/ are given to work with.
   const desk = {
     db,
@@ -119,9 +133,16 @@ export function createAdmin({ db, origin, production, secret, mail, now, log, ba
     content,
     media,
     people,
+    passwords,
     sendLink,
+    sendChanged,
     hasMail: Boolean(mail),
-    view: (req, more = {}) => ({ ...base, page: null, form: null, who: req.who, token: req.who && tokenFor(req.who), once: newOnce(), now: now(), ...more }),
+    // Whether someone signed in may guess again at their own password, or
+    // be sent another link.
+    mayGuess: (req) => guesses.take(`signed in ${req.who.id}`),
+    guessed: (req) => guesses.clear(`signed in ${req.who.id}`),
+    mayHaveLink: (req) => links.take(`their own ${req.who.email}`),
+    view: (req, more = {}) => ({ ...base, page: null, form: null, who: req.who, at: req.path, token: req.who && tokenFor(req.who), once: newOnce(), now: now(), ...more }),
     show: (req, res, page, status = 200) => send(req, res, page, { status, keepOut: true, kept: false }),
     say: (req, res, status, words) => desk.show(req, res, renderPlain(desk.view(req), words), status),
     go: (res, to) => res.redirect(303, to),
@@ -157,7 +178,7 @@ export function createAdmin({ db, origin, production, secret, mail, now, log, ba
     // For a button by itself, where there is nothing typed to be lost.
     button: (work) => async (req, res, next) => {
       if (desk.ours(req)) return work(req, res, next)
-      return desk.say(req, res, 403, { title: 'Please try that once more', words: 'That page had been open since before you signed in, so nothing has been changed. Go back to it from here and press the button again.', back: ['/admin', 'Admin'] })
+      return desk.say(req, res, 403, { title: 'Please try that once more', words: 'That page had been open since before you signed in, so nothing has been changed. Go back to it from here and press the button again.', back: ['/admin', 'Home'] })
     },
   }
   // The one gate, to the admin and to what is an owner's in it. Whoever is
@@ -172,7 +193,7 @@ export function createAdmin({ db, origin, production, secret, mail, now, log, ba
       return false
     }
     if (req.who.role === 'owner' || !OWNERS_ONLY.has(firstOf(req.path))) return true
-    await desk.say(req, res, 403, { title: 'That is for owners', words: 'An owner of the site can change it, or can make you one.', back: ['/admin', 'Admin'] })
+    await desk.say(req, res, 403, { title: 'That is for owners', words: 'An owner of the site can change it, or can make you one.', back: ['/admin', 'Home'] })
     return false
   }
 
@@ -196,13 +217,17 @@ export function createAdmin({ db, origin, production, secret, mail, now, log, ba
     const key = KEY_LIKE.test(link) && await people.begin(link)
     const who = key && await people.whoHas(key)
     if (!who) return desk.show(req, res, renderSignIn(view, { said: 'spent', hasMail: desk.hasMail }), 422)
-    res.set('Set-Cookie', [cookie(key, SESSION_LASTS_MS), cookie(marked(who.email), KNOWN_FOR, KNOWN)])
-    desk.go(res, '/admin')
+    letIn(res, key, who.email)
+    // They have come by a link because they have no password yet, or have
+    // forgotten it, so choosing one is what comes next.
+    desk.go(res, '/admin/password')
   })
 
-  // The answer is the same whoever is asking, and is on its way before
-  // anyone has been looked for, so that neither the words nor the time
-  // they take says whether an address is known.
+  // With a password, or for a link. Either way the answer is the same
+  // whether or not an address is known, in its words and in how long it
+  // takes. For a link it is on its way before anyone has been looked for,
+  // and a password is worked out for an address nobody has as it is for
+  // any other.
   router.post('/sign-in', async (req, res) => {
     const again = (said, status, more) => desk.show(req, res, renderSignIn(desk.view(req), { said, hasMail: desk.hasMail, ...more }), status)
     if (!fromHere(req)) return again('elsewhere', 403)
@@ -212,8 +237,9 @@ export function createAdmin({ db, origin, production, secret, mail, now, log, ba
     const email = emailFrom(req.body.email)
     if (!email) return again('address', 422, { packed, typed: String(req.body.email || '').slice(0, 254) })
     if (!mayTry(req)) return again('wait', 429, { packed, typed: email })
-    await desk.show(req, res, renderSent(desk.view(req), { packed, back }))
     const own = markIn(req) === markFor(email)
+    if (req.body.do !== 'link') return withPassword(req, res, { email, own, back, again: (said, status) => again(said, status, { packed, typed: email }) })
+    await desk.show(req, res, renderSent(desk.view(req), { packed, back }))
     if (!links.take(`${own ? 'their own' : connection(req)} ${email}`) || !(own || linksInADay.take(email))) return
     try {
       const who = await people.byEmail(email)
@@ -222,6 +248,25 @@ export function createAdmin({ db, origin, production, secret, mail, now, log, ba
       log.error?.(`A link to sign in could not be made: ${err.code || err.name}`)
     }
   })
+
+  async function withPassword(req, res, { email, own, back, again }) {
+    const whose = `${own ? 'their own' : connection(req)} ${email}`
+    if (!guesses.take(whose) || !(own || guessesInADay.take(email))) return again('guesses', 429)
+    const is = await people.keptOf(email)
+    let right
+    try {
+      right = await passwords.isIt(req.body.password, is?.kept)
+    } catch (err) {
+      if (err.code !== TOO_MANY) throw err
+      return again('busy', 503)
+    }
+    const key = right && await people.open(is.id, is.kept)
+    if (!key) return again('wrong', 422)
+    guesses.clear(whose)
+    letIn(res, key, is.email)
+    // Whoever was signed out with something typed goes back to that.
+    return back ? desk.show(req, res, renderBack(desk.view(req), { back })) : desk.go(res, '/admin')
+  }
 
   // Someone who is out already has nothing to be told about it.
   router.post('/sign-out', (req, res, next) => (req.who ? next() : desk.go(res, '/admin')))
@@ -238,11 +283,15 @@ export function createAdmin({ db, origin, production, secret, mail, now, log, ba
 
   router.get('/', async (req, res) => {
     const owner = req.who.role === 'owner'
-    const [missing, changes] = await Promise.all([
-      whatIsMissing(db, { owner, who: req.who, now: now(), locked: base.locked, forms: base.forms, photos: media.on, follows: base.follows }),
+    const password = await people.hasPassword(req.who.id)
+    const [missing, changes, standing, funds, pressed] = await Promise.all([
+      whatIsMissing(db, { owner, who: req.who, password, now: now(), locked: base.locked, forms: base.forms, photos: media.on, follows: base.follows }),
       latest(db, { owner }),
+      howThingsStand(db, { now: now() }),
+      owner ? fundsNow(db) : [],
+      owner ? gifts(db, { now: now() }) : null,
     ])
-    await desk.show(req, res, renderDesk(desk.view(req), { missing, changes, owner }))
+    await desk.show(req, res, renderDesk(desk.view(req), { missing, changes, standing, funds, gifts: pressed, owner, done: req.query.done === 'password' && password ? 'Your password is saved. From now on, sign in with your email address and that.' : null }))
   })
   router.get('/guide', (req, res) => desk.show(req, res, renderGuide(desk.view(req))))
   router.get('/log', async (req, res) => {
@@ -250,8 +299,8 @@ export function createAdmin({ db, origin, production, secret, mail, now, log, ba
     await desk.show(req, res, renderLog(desk.view(req), { changes: await latest(db, { owner: true, most: 50, before }), before }))
   })
 
-  for (const add of [totalRoutes, wordRoutes, pageRoutes, slabRoutes, peopleRoutes, awardRoutes, photoRoutes, listRoutes]) add(router, desk)
-  router.use((req, res) => desk.say(req, res, 404, { title: 'There is nothing at this address', words: 'It may have a slip in it. Everything here starts from the first screen.', back: ['/admin', 'Admin'] }))
+  for (const add of [passwordRoutes, totalRoutes, wordRoutes, pageRoutes, slabRoutes, peopleRoutes, awardRoutes, photoRoutes, listRoutes]) add(router, desk)
+  router.use((req, res) => desk.say(req, res, 404, { title: 'There is nothing at this address', words: 'It may have a slip in it. Everything here starts from the first screen.', back: ['/admin', 'Home'] }))
 
   return { router, whoIs }
 }

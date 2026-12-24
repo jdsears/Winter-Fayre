@@ -17,7 +17,18 @@ const written = (options) => {
 export const dayAndMonth = written({ day: 'numeric', month: 'long' })
 export const fullDay = written({ day: 'numeric', month: 'long', year: 'numeric' })
 
+// And as short as it can be, for the corner of something: "12 Jan".
+export const shortDay = written({ day: 'numeric', month: 'short' })
+// So many days after a day, or before it.
+export const daysAfter = (day, many) => new Date(Date.parse(`${day}T00:00:00Z`) + many * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+
 const CLOCK = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit' })
+
+// What someone in the UK would say it is, of a moment.
+export function partOfDay(moment) {
+  const hour = Number(CLOCK.format(new Date(moment)).slice(0, 2))
+  return hour < 12 ? 'morning' : hour < 18 ? 'afternoon' : 'evening'
+}
 
 // A moment, as someone would say it: "today at 14:05", "12 January at
 // 09:30", with the year once it is not this one.

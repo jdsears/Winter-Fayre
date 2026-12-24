@@ -26,9 +26,10 @@
 // nothing moving where movement is not wanted, and everything on show once
 // it has moved, with no gold left on the shield; one page fading into the next; nothing jumping as the page
 // loads; how much a phone has to fetch; the posts from Instagram, in
-// whole rows; the film, which plays only where it is welcome; the admin, screen by screen and then as a volunteer would
-// use it, from the link in the email to signing out, with a script and
-// without; and the two pictures in 3D, the walk round the fields and the
+// whole rows; the film, which plays only where it is welcome; the admin,
+// screen by screen, with its menu and what stays at the foot of it, and
+// then as a volunteer would use it, from the link in the email to signing
+// out and in again, with a script and without; and the two pictures in 3D, the walk round the fields and the
 // pavilion's terrace, which begin on a screen of any size, with the page as
 // it was if one stops working.
 //
@@ -52,6 +53,8 @@ import { createDb } from '../server/db.js'
 import { migrate } from '../server/migrate.js'
 import { createPeople } from '../server/admin/people.js'
 import { LISTS } from '../server/admin/lists.js'
+import { createPasswords } from '../server/admin/passwords.js'
+import { dayOf, daysAfter } from '../server/days.js'
 import { FORMS } from '../server/forms.js'
 import { createInstagram } from '../server/instagram.js'
 import { PAGES } from '../server/pages.js'
@@ -69,6 +72,7 @@ const SHOTS = path.resolve(process.env.CHECK_SCREENSHOTS || path.join(ROOT, 'scr
 const DATABASE = process.env.TEST_DATABASE_URL || 'postgres://psa:psa@127.0.0.1:5432/psa_test'
 const WIDTHS = { 320: 568, 360: 740, 375: 667, 390: 844, 512: 700, 720: 560, 768: 1024, 1024: 768, 1440: 900 }
 const PASSWORD = 'an invented password'
+const CHOSEN = 'kettle umbrella Tuesday'
 // A phone's first load, in bytes, before any photograph or 3D, and what
 // the pictures on and near the first screen may add to it.
 const MOST_BYTES = 250 * 1024
@@ -109,10 +113,16 @@ async function corner(name, fill = async () => {}) {
 }
 const OWNER = { name: 'Leocadia Quince', email: 'leocadia@example.org', role: 'owner' }
 const EDITOR = { name: 'Peregrine Quill-Penhaligon', email: 'peregrine.quill-penhaligon@a-very-long-address.example.org', role: 'editor' }
+// Two more owners, who have each chosen a password. One of them came in
+// just now by a link, as someone does who has forgotten it.
+const KEPT = { name: 'Leocadia Kept', email: 'kept@example.org', role: 'owner', password: true }
+const FORGOT = { ...KEPT, name: 'Leocadia Forgot', email: 'forgot@example.org', link: true }
 async function fillTheDesk(db) {
   await fillWithInvented(db)
   for (const p of [OWNER, EDITOR]) await db.rows('insert into admins (name, email, role) values ($1, $2, $3)', [p.name, p.email, p.role])
+  for (const p of [KEPT, FORGOT]) await db.rows("with who as (insert into admins (name, email, role) values ($1, $2, $3) returning id) insert into passwords (admin_id, kept) select id, 'not one that opens anything' from who", [p.name, p.email, p.role])
   for (const did of ['brought the totals for Cricket covers and Colours Legacy Fund up to date', 'invited someone to look after the site', 'changed a winner in Award winners: the winner']) await db.rows('insert into audit_log (who, did, owners) values ($1, $2, true)', [EDITOR.name, did])
+  for (const [ago, n] of [[0, 3], [1, 12], [2, 5], [6, 21], [9, 2], [16, 8], [27, 1], [30, 40]]) await db.rows('insert into counts (day, name, total) values ($1, $2, $3)', [daysAfter(dayOf(Date.now()), -ago), 'give', n])
 }
 const { bucket, held } = standInBucket()
 const album = {}
@@ -175,10 +185,12 @@ async function visit(where, { base, path: to, status = 200 }, options, work, ans
   }
 }
 
-// The cookie of someone who has signed in, for a context to start with.
-async function signedIn(db, base, { email }) {
+// The cookie of someone who has signed in, for a context to start with:
+// by a link, or with a password if they have one.
+async function signedIn(db, base, { email, password = false, link = !password }) {
   const people = createPeople({ db })
-  const key = await people.begin(await people.linkFor((await people.byEmail(email)).id))
+  const who = await people.keptOf(email)
+  const key = link ? await people.begin(await people.linkFor(who.id)) : await people.open(who.id, who.kept)
   return { storageState: { cookies: [{ name: 'psa_admin', value: key, domain: new URL(base).hostname, path: '/', expires: -1, httpOnly: true, secure: false, sameSite: 'Lax' }], origins: [] } }
 }
 
@@ -223,7 +235,7 @@ function look(within = 'body') {
   for (const r of runs) for (const b of r.boxes) if (b.left < -0.5 || b.right > wide + 0.5) { found.push(`cut off at the side: "${r.words}"`); break }
   // Words that spill out of the box that should hold them.
   for (const r of runs) {
-    const box = r.el.closest('.btn, .badge, .card, .case, .feature, .slab, .sum-box, .box, .tile, .total-panel, .letter-paper, .form, .home, li, td, th, .field, .amount, .preset, .money, .calc-sum, .calc-total, .slab-said, .entry-state, .move')
+    const box = r.el.closest('.btn, .badge, .card, .case, .feature, .slab, .sum-box, .box, .tile, .total-panel, .letter-paper, .form, .home, li, td, th, .field, .amount, .preset, .money, .calc-sum, .calc-total, .slab-said, .entry-state, .move, .tile-to, .desk-card, .form-card, .desk-save, .side-to, .side-in, .side-small, .tab, .mark, .initials, .shot, .find, .entry-to')
     if (!box) continue
     const b = box.getBoundingClientRect()
     if (r.boxes.some(x => x.left < b.left + scrollX - 1 || x.right > b.right + scrollX + 1 || x.top < b.top + scrollY - 1 || x.bottom > b.bottom + scrollY + 1)) found.push(`spills out of ${say(box)}: "${r.words}"`)
@@ -971,6 +983,46 @@ async function no3d({ of, why, width = 390, height = 844, to = '', draws = true,
   })
 }
 
+// The admin has bars that stay on the screen while the page moves under
+// them. In a window as tall as the page, or as its menu where that is the
+// taller, nothing has to move and each thing is in its own place.
+async function atRest(page, work) {
+  const real = page.viewportSize()
+  const tall = await page.evaluate(() => {
+    const [side, list] = [document.querySelector('.desk-side'), document.querySelector('.side-list')]
+    return Math.max(document.documentElement.scrollHeight, side ? side.offsetHeight - list.clientHeight + list.scrollHeight : 0)
+  })
+  const y = await page.evaluate(() => scrollY)
+  await page.setViewportSize({ width: real.width, height: Math.max(real.height, tall) })
+  try { return await work() } finally {
+    await page.setViewportSize(real)
+    await page.evaluate(top => window.scrollTo({ top, behavior: 'instant' }), y)
+  }
+}
+
+// Those bars leave most of the screen to the page, and whatever someone
+// goes to with a keyboard is not left behind them.
+async function underBars(where, page) {
+  const found = await page.evaluate(() => {
+    const out = []
+    const bars = [...document.querySelectorAll('.desk-tabs, .desk-save')].filter(b => b.checkVisibility() && getComputedStyle(b).position === 'sticky')
+    const taken = bars.reduce((sum, b) => sum + b.getBoundingClientRect().height, 0)
+    if (taken > innerHeight * 0.24) out.push(`the bars at its foot take ${Math.round(taken)} of ${innerHeight}`)
+    for (const el of document.querySelectorAll('main :is(a[href], button, input:not([type=hidden]), select, textarea, summary)')) {
+      if (!el.checkVisibility({ visibilityProperty: true }) || el.disabled || bars.some(b => b.contains(el))) continue
+      el.focus()
+      const { top, bottom } = el.getBoundingClientRect()
+      const seen = Math.min(bottom, innerHeight) - Math.max(top, 0) - bars.map(b => b.getBoundingClientRect()).reduce((sum, b) => sum + Math.max(0, Math.min(bottom, b.bottom, innerHeight) - Math.max(top, b.top)), 0)
+      // All of it, or of something large the line that is typed on first.
+      if (seen < (bottom - top > 60 ? 44 : bottom - top) - 1) out.push(`goes behind a bar when it is come to: ${el.tagName.toLowerCase()} "${(el.labels?.[0] || el).textContent.replace(/\s+/g, ' ').trim().slice(0, 40)}"`)
+    }
+    document.activeElement.blur()
+    window.scrollTo({ top: 0, behavior: 'instant' })
+    return out
+  })
+  for (const f of found) problem(where, f)
+}
+
 // Every screen of the admin, at each of the widths John set for it. The
 // page is made wider under the same browser, as a phone is when turned.
 //   sheets   how many of paper it takes, if it is for printing
@@ -983,10 +1035,13 @@ async function deskScreen({ name, path: to, status = 200, who = OWNER, sheets = 
       await page.setViewportSize({ width, height: WIDTHS[width] })
       // Another width may want another size of a picture.
       await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))).then(() => Promise.all([...document.images].map(i => i.decode().catch(() => {})))))
-      const { found, runs } = await page.evaluate(look)
-      for (const f of found) problem(`${where} at ${width}`, f)
-      await page.screenshot({ path: path.join(SHOTS, `admin-${name}-${width}.png`), fullPage: true })
-      if (width === 390 || width === 1440) await standOut(`${where} at ${width}`, page, runs)
+      await atRest(page, async () => {
+        const { found, runs } = await page.evaluate(look)
+        for (const f of found) problem(`${where} at ${width}`, f)
+        await page.screenshot({ path: path.join(SHOTS, `admin-${name}-${width}.png`), fullPage: true })
+        if (width === 390 || width === 1440) await standOut(`${where} at ${width}`, page, runs)
+      })
+      if (who) await underBars(`${where} at ${width}`, page)
     }
     // One heading over everything, and a way back to where it was come to from.
     const [heads, back] = await page.evaluate(() => [document.querySelectorAll('h1').length, document.querySelectorAll('.desk-back').length])
@@ -1007,6 +1062,7 @@ async function deskScreens() {
   return [
     { name: 'sign-in', path: '/admin', who: null }, { name: 'link', path: '/admin/enter', who: null },
     { name: 'start', path: '/admin' }, { name: 'start-editor', path: '/admin', who: EDITOR },
+    { name: 'password', path: '/admin/password' }, { name: 'password-change', path: '/admin/password', who: KEPT }, { name: 'password-forgotten', path: '/admin/password', who: FORGOT },
     ...[...LISTS.keys()].flatMap(key => [{ name: key, path: `/admin/${key}` }, { name: `${key}-new`, path: `/admin/${key}/new` }]),
     ...Object.entries(entries).map(([key, id]) => ({ name: `${key}-one`, path: `/admin/${key}/${id}` })),
     { name: 'delete', path: `/admin/news/${entries.news}/delete` },
@@ -1022,6 +1078,83 @@ async function deskScreens() {
   ]
 }
 
+// The menu, on a screen without room for it to be there always. It opens
+// over the page, all of it can be got to, and closing it leaves someone
+// where they were. With no script its links do the same.
+async function deskMenu({ width, script = true }) {
+  const where = `the admin's menu at ${width}${script ? '' : ' with no script'}`
+  const height = WIDTHS[width]
+  await visit(where, { base: looked, path: '/admin/news' }, { viewport: { width, height }, hasTouch: true, javaScriptEnabled: script, ...await as(OWNER) }, async (page) => {
+    const [menu, opener] = [page.locator('.desk-side'), page.getByRole('link', { name: 'Menu', exact: true })]
+    const isOpen = () => menu.isVisible()
+    // Pressed where it is on the screen, as a thumb would.
+    const tap = async () => { const b = await opener.boundingBox(); await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2) }
+    const inMenu = () => page.evaluate(() => document.activeElement.closest('.desk-side') !== null)
+    if (await isOpen()) problem(where, 'is open before it is pressed')
+    await page.evaluate(() => window.scrollTo({ top: 200, behavior: 'instant' }))
+    const y = await page.evaluate(() => scrollY)
+    await tap()
+    if (!await isOpen()) problem(where, 'does not open')
+    const box = await menu.boundingBox()
+    if (box.x !== 0 || box.y !== 0 || box.width !== width || box.height !== height) problem(where, `does not fill the screen: ${JSON.stringify(box)}`)
+    // Everything in it, with its parts unfolded.
+    for (const part of await menu.locator('summary').all()) await part.click()
+    const { found, runs } = await page.evaluate(look, '.desk-side')
+    for (const f of found) problem(where, f)
+    await page.screenshot({ path: path.join(SHOTS, `admin-menu-${width}${script ? '' : '-no-script'}.png`) })
+    const inSight = runs.filter(r => r.boxes.every(b => b.top >= 0 && b.bottom <= height))
+    if (script) await standOut(where, page, inSight, false)
+    const last = menu.getByRole('button', { name: 'Sign out' })
+    await last.scrollIntoViewIfNeeded()
+    if (!await last.boundingBox().then(b => b.y >= 0 && b.y + b.height <= height)) problem(where, 'its last button cannot be got to')
+    if (script) {
+      if (!await inMenu()) problem(where, 'does not take the keyboard with it')
+      for (let i = 0; i < 40; i++) await page.keyboard.press('Tab')
+      if (!await page.evaluate(() => document.activeElement === document.body || document.activeElement.closest('.desk-side') !== null)) problem(where, 'lets the keyboard into the page behind it')
+      await page.keyboard.press('Escape')
+      if (await isOpen()) problem(where, 'does not close at Escape')
+      if (!await opener.evaluate(el => el === document.activeElement)) problem(where, 'does not go back to what opened it')
+      if (await page.evaluate(() => scrollY) !== y || new URL(page.url()).hash) problem(where, 'has moved the page behind it')
+      await tap()
+    }
+    await page.getByRole('link', { name: 'Close the menu' }).click()
+    if (await isOpen()) problem(where, 'does not close')
+    // On from it, to somewhere that is folded away.
+    await tap()
+    const part = menu.locator('.side-group', { hasText: 'Settings' })
+    if (!await part.evaluate(d => d.open)) await part.locator('summary').click()
+    await Promise.all([page.waitForURL('**/admin/log'), part.getByRole('link', { name: 'The log' }).click()])
+    if (await isOpen()) problem(where, 'is still open on the next screen')
+  })
+}
+
+// Finding one of a long list by what is remembered of it, and asking the
+// chart of the Donate button about one of its days.
+async function deskFinds({ width }) {
+  const where = `finding something in the admin at ${width}`
+  await visit(where, { base: looked, path: '/admin/awards' }, { viewport: { width, height: WIDTHS[width] }, ...await as(OWNER) }, async (page) => {
+    const rows = page.locator('.entry-to:visible')
+    const all = await rows.count()
+    const box = page.getByLabel('Find one of these')
+    await box.fill(`${INVENTED[0].split(' ')[0]} personality 2025`)
+    const [some, says] = [await rows.count(), await rows.allInnerTexts()]
+    if (!some || some >= all || !says.every(t => t.includes(INVENTED[0].split(' ')[0]))) problem(where, `finds ${some} of ${all}: ${says.join(' / ')}`)
+    for (const f of await atRest(page, () => page.evaluate(look)).then(l => l.found)) problem(where, f)
+    await page.screenshot({ path: path.join(SHOTS, `admin-found-${width}.png`) })
+    await box.fill('nothing like this')
+    if (await rows.count() || !await page.getByText('There is nothing with those words in it.').isVisible()) problem(where, 'does not say that there is nothing')
+    await box.fill('')
+    if (await rows.count() !== all) problem(where, 'does not bring them all back')
+
+    await page.goto(`${looked}/admin`, { waitUntil: 'load' })
+    const day = page.locator('.day').nth(26)
+    await day.scrollIntoViewIfNeeded()
+    await day.hover()
+    if (!/: 12$/.test(await page.locator('[data-day]').innerText())) problem(where, 'the chart does not say how many it was on a day')
+    await page.screenshot({ path: path.join(SHOTS, `admin-days-${width}.png`) })
+  })
+}
+
 // The admin as a volunteer would use it, on a site of its own: from an
 // address typed in, by way of the link in the email, to signing out.
 async function deskUsed({ width, script = true }) {
@@ -1029,7 +1162,7 @@ async function deskUsed({ width, script = true }) {
   const db = await corner(`used_${width}_${script}`, fillTheDesk)
   const letters = []
   const store = standInBucket()
-  const base = await start({ db, mail: { async send(letter) { letters.push(letter); return true } }, formsTo: ['psa@example.org'], bucket: store.bucket })
+  const base = await start({ db, mail: { async send(letter) { letters.push(letter); return true } }, formsTo: ['psa@example.org'], bucket: store.bucket, passwords: createPasswords({ cost: { N: 2 ** 10, r: 8, p: 1 } }) })
   const height = WIDTHS[width]
   await visit(where, { base, path: '/admin' }, { viewport: { width, height }, hasTouch: width < 700, javaScriptEnabled: script }, async (page) => {
     const expect = async (what, ok) => { if (!await ok) problem(where, what) }
@@ -1038,14 +1171,20 @@ async function deskUsed({ width, script = true }) {
     const press = (name) => Promise.all([page.waitForNavigation({ waitUntil: 'load' }), page.getByRole('button', { name, exact: true }).first().click()])
     const follow = (name) => Promise.all([page.waitForNavigation({ waitUntil: 'load' }), page.getByRole('link', { name, exact: true }).first().click()])
     const shot = async (name) => {
-      for (const f of (await page.evaluate(look)).found) problem(`${where}, ${name}`, f)
       await page.screenshot({ path: path.join(SHOTS, `admin-used-${name}-${width}${script ? '' : '-no-script'}.png`) })
+      for (const f of await atRest(page, () => page.evaluate(look)).then(l => l.found)) problem(`${where}, ${name}`, f)
     }
-    // What has just been done is said on the screen that comes back.
+    // What has just been done is said on the screen that comes back, and
+    // not behind what stays at its foot.
     const told = async (words) => {
-      const said = page.locator('.done, .entry-done, .form-said').filter({ hasText: words }).first()
+      const said = page.locator('.done, .entry-done, .form-said, .field-wrong').filter({ hasText: words }).first()
       const place = await said.boundingBox({ timeout: 4000 }).catch(() => null)
-      if (!place || place.y < 0 || place.y + Math.min(place.height, 40) > height) problem(where, `does not say ${words} where it can be seen`)
+      const foot = await page.evaluate(() => Math.min(innerHeight, ...[...document.querySelectorAll('.desk-tabs, .desk-save')].filter(b => b.checkVisibility()).map(b => b.getBoundingClientRect().top)))
+      if (!place || place.y < 0 || place.y + Math.min(place.height, 40) > foot) problem(where, `does not say ${words} where it can be seen`)
+    }
+    const signOut = async () => {
+      if (width < 1000) await page.getByRole('link', { name: 'Menu', exact: true }).click()
+      await press('Sign out')
     }
     // How a change would look: the page itself, with a bar at its foot
     // that leaves room for it, and its last words clear of the bar.
@@ -1085,7 +1224,26 @@ async function deskUsed({ width, script = true }) {
     } else await page.getByLabel('Paste the whole link').fill(link)
     await shot('ready')
     await press('Sign in')
-    await expect('does not greet whoever signed in', says(/Hello, Leocadia/i))
+
+    // A password is chosen there and then. One that would be guessed is
+    // turned down, beside the box it was typed in.
+    const secret = page.getByLabel('Your password', { exact: true })
+    await expect('does not ask for a password to be chosen', says(/Choose a password/i))
+    await secret.fill('wymondham sport')
+    if (script) {
+      await page.getByRole('button', { name: 'Show the password' }).click()
+      await expect('does not show the password', secret.getAttribute('type').then(t => t === 'text'))
+    }
+    await shot('choosing')
+    await press('Save my password')
+    await expect('takes a password that anyone would guess', page.url().includes('/admin/password'))
+    await told(/That has not been saved yet/)
+    await shot('guessed')
+    await secret.fill(CHOSEN)
+    await press('Save my password')
+    await told(/Your password is saved/)
+    await expect('does not greet whoever signed in', says(/Good (morning|afternoon|evening), Leocadia/i))
+    await shot('home')
 
     // A total, with the day it was true.
     await follow('Update a total')
@@ -1165,6 +1323,16 @@ async function deskUsed({ width, script = true }) {
     await told(/Nothing you typed is lost: please press Save once more/)
     await expect('loses what was typed when somebody is signed out', isTyped())
     await shot('typed-again')
+    // Or at once, with the password.
+    await page.goto(`${base}/admin/news/new`, { waitUntil: 'load' })
+    for (const [i, words] of Object.values(typing).entries()) await boxes[i].fill(words)
+    await saveSignedOut()
+    await page.getByLabel('Your email address').fill(OWNER.email)
+    await secret.fill(CHOSEN)
+    await press('Sign in')
+    await shot('in-again')
+    await press('Go back to what I typed')
+    await expect('loses what was typed when somebody signs in with a password', isTyped())
     // Or having signed in some other way, by the browser's Back button.
     await page.goto(`${base}/admin/news/new`, { waitUntil: 'load' })
     for (const [i, words] of Object.values(typing).entries()) await boxes[i].fill(words)
@@ -1277,12 +1445,22 @@ async function deskUsed({ width, script = true }) {
     await press('Delete it')
     await told(/Deleted\. It is gone from the site/)
 
-    // And out.
+    // And out, and in again with the password, once it is typed right.
     await page.goto(`${base}/admin/log`, { waitUntil: 'load' })
     await shot('log')
-    await press('Sign out')
+    await signOut()
     await page.goto(`${base}/admin/news`, { waitUntil: 'load' })
     await expect('can still be used after signing out', page.getByLabel('Your email address').isVisible())
+    await page.getByLabel('Your email address').fill(OWNER.email)
+    await secret.fill(`${CHOSEN}r`)
+    await press('Sign in')
+    await told(/That email address and password do not go together/)
+    await shot('wrong')
+    await secret.fill(CHOSEN)
+    await press('Sign in')
+    await expect('does not let someone in with their password', says(/Good (morning|afternoon|evening), Leocadia/i))
+    await signOut()
+    await expect('does not sign out again', page.getByLabel('Your email address').isVisible())
   }, [200, 403, 404, 422])
 }
 
@@ -1317,7 +1495,7 @@ const parts = {
   moving: everywhere.map(p => () => movement(p)),
   loading: everywhere.map(p => () => loading(p)),
   fading: ['reduce', 'no-preference'].map(wish => () => fading(wish)),
-  desk: (await deskScreens()).map(d => () => deskScreen(d)),
+  desk: (await deskScreens()).map(d => () => deskScreen(d)).concat([[320], [390], [768], [360, false]].map(([width, script]) => () => deskMenu({ width, script })), [320, 390, 1440].map(width => () => deskFinds({ width }))),
   admin: [{ width: 320 }, { width: 390 }, { width: 1440 }, { width: 360, script: false }].map(how => () => deskUsed(how)),
   // A picture in 3D begins only while what it says is all below the screen.
   // Tablets held upright, and large ones on a desk.

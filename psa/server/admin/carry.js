@@ -16,9 +16,10 @@ const MOST = 200 * 1000
 const AN_ADDRESS = /^\/admin(\/\w[\w.-]*)+$/
 
 // What was sent, in one piece for a hidden box, or null if there is
-// nothing to carry or it came from another site.
+// nothing to carry or it came from another site. A password is never put
+// in a page, so what was typed to change one is typed again.
 export function pack(req) {
-  if (!fromHere(req) || !req.is('urlencoded')) return null
+  if (!fromHere(req) || !req.is('urlencoded') || /^\/password\b/i.test(req.path)) return null
   const { token, once, ...boxes } = req.body
   const packed = JSON.stringify({ to: `${req.baseUrl}${req.path}`, boxes })
   return packed.length <= MOST && unpack(packed) ? packed : null

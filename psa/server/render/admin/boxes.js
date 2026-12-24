@@ -4,7 +4,8 @@
 //
 // A field that says so (always) is not marked as one that may be left, one
 // that says so (needed) must be ticked, and a choice may be drawn with
-// every one of its options spelled out (spelled).
+// every one of its options spelled out (spelled). One that is seldom
+// wanted is folded away (folded).
 //
 // None of them tells the browser to forget what is typed in it
 // (autocomplete="off"). One that is told so gives nothing back to someone
@@ -35,7 +36,9 @@ const about = (f, form) => {
       <p class="field-wrong" id="wrong-${f.id}">${wrong}</p>`}`
 }
 
-export function box(f, form) {
+export const box = (f, form) => (f.folded ? html`<details class="earlier"${form.typed[f.id] && html` open`}><summary>${f.folded}</summary>${drawnBox(f, form)}</details>` : drawnBox(f, form))
+
+function drawnBox(f, form) {
   if (f.kind === 'facts') return pairs(f, form)
   const value = form.typed[f.id]
   const wrong = form.errors[f.id] || form.cautions?.[f.id]

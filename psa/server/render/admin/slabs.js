@@ -2,7 +2,7 @@
 // where it is someone's and not paid for yet. Each is a link to its form.
 
 import { html } from '../../html.js'
-import { screen, tokenIn, doneBox, saidBox, way, ways } from './frame.js'
+import { screen, tokenIn, doneBox, saidBox, saveBar, way, ways } from './frame.js'
 import { box } from './boxes.js'
 
 const kept = (s) => !s.paid && Boolean(s.name || s.levelId)
@@ -10,9 +10,9 @@ const whose = (s) => [s.name || 'No name to show', s.level, s.paid ? 'paid for' 
 
 export const renderSlabs = (view, { slabs, fields, form, said, done }) => screen(view, {
   title: 'The terrace',
-  back: ['/admin', 'Admin'],
-  first: html`<p class="soft desk-about">Press a slab to say whose it is. It turns gold on the site once you mark it as paid for, and not before.</p>
-    <p class="buttons"><a class="btn btn-line" href="/pave-the-pavilion#terrace">See the page</a><a class="btn btn-line" href="/admin/levels">Kinds of slab</a></p>`,
+  back: ['/admin', 'Home'],
+  about: html`<p>Press a slab to say whose it is. It turns gold on the site once you mark it as paid for, and not before.</p>`,
+  does: html`<a class="btn btn-outline" href="/admin/levels">Kinds of slab</a>`,
   body: html`${doneBox(done)}
 ${slabs.length > 0 && html`<div class="paving paving-desk">
   <p class="paving-side">Nearest the pavilion</p>
@@ -33,22 +33,22 @@ ${slabs.some(s => s.paid || kept(s)) && html`<section class="desk-list" aria-lab
   <form class="form desk-form" method="post" action="/admin/slabs#said">
     ${tokenIn(view)}
     ${saidBox(said)}
-    ${fields.map(f => box(f, form))}
-    <div class="buttons desk-buttons"><button class="btn btn-outline" type="submit">Change how many there are</button></div>
+    <div class="form-card">${fields.map(f => box(f, form))}
+      <div class="buttons desk-buttons"><button class="btn btn-outline" type="submit">Change how many there are</button></div>
+    </div>
   </form>
-</section>`,
+</section>
+<p class="desk-after"><a class="more" href="/pave-the-pavilion#terrace">See the page</a></p>`,
 })
 
 export const renderSlab = (view, { slab, fields, form }) => screen(view, {
   title: `Row ${slab.row}, slab ${slab.column}`,
   back: ['/admin/slabs', 'The terrace'],
+  saves: true,
   body: html`<form class="form desk-form" method="post" action="/admin/slabs/${slab.row}/${slab.column}#said" data-keep>
     ${tokenIn(view)}<input type="hidden" name="seen" value="${form.seen}">
     ${saidBox(form.said || (Object.keys(form.errors).length ? 'This has not been saved yet. Please look at what is marked below.' : null))}
-    ${fields.map(f => box(f, form))}
-    <div class="buttons desk-buttons">
-      <button class="btn btn-purple" type="submit" name="do" value="save">Save</button>
-      <button class="btn btn-outline" type="submit" name="do" value="look" formaction="/admin/slabs/${slab.row}/${slab.column}/look#terrace">See how it looks first</button>
-    </div>
+    <div class="form-card">${fields.map(f => box(f, form))}</div>
+    ${saveBar(html`<button class="btn btn-purple" type="submit" name="do" value="save">Save</button><button class="btn btn-outline" type="submit" name="do" value="look" formaction="/admin/slabs/${slab.row}/${slab.column}/look#terrace">See how it looks first</button>`)}
   </form>`,
 })

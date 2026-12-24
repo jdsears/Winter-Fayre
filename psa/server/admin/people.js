@@ -1,10 +1,13 @@
 // Who may change the site, and how they are let in.
 //
-// There are no passwords. Someone who has been invited types their email
-// address and is sent a link, which works once and for fifteen minutes.
-// It begins a session, which lasts seven days, or until they sign out or
-// are taken off the list, and then ends at once. Neither a link nor a
-// session is written down: only a fingerprint of each is.
+// Someone who has been invited is sent a link, which works once and for
+// fifteen minutes, and chooses a password of their own (passwords.js).
+// From then on they sign in with that and their email address, and a link
+// is there for whoever has forgotten theirs, or would rather have one each
+// time. Either begins a session, which lasts seven days, or until they
+// sign out or are taken off the list, and then ends at once. No link,
+// session or password is written down: only a fingerprint of the first
+// two, and what scrypt makes of the last.
 
 import crypto from 'node:crypto'
 import { EMAIL_LIKE } from '../forms.js'
@@ -12,6 +15,10 @@ import { EMAIL_LIKE } from '../forms.js'
 const MINUTE = 60 * 1000
 export const LINK_LASTS_MS = 15 * MINUTE
 export const SESSION_LASTS_MS = 7 * 24 * 60 * MINUTE
+// How long after coming in by a link someone may choose a password without
+// giving the one they have. After that it could be anyone who has picked
+// up their phone.
+const MAY_CHOOSE_MS = 60 * MINUTE
 
 export const ROLES = [
   { value: 'editor', label: 'Editor', words: 'News, events, photographs, quotes, awards and the committee' },
@@ -49,6 +56,16 @@ export async function firstOwner(db, typed) {
 
 export function createPeople({ db, now = () => Date.now() }) {
   const from = (ms = 0) => new Date(now() + ms)
+  // Begins a session for someone, inside a change of its own (q), and
+  // gives its key, or null if they have just been taken off the list.
+  async function session(q, id, byLink) {
+    const key = newKey()
+    await q.rows('delete from sessions where ends_at <= $1', [from()])
+    const who = await q.one('update admins set signed_in_at = $2 where id = $1 returning id', [id, from()])
+    if (!who) return null
+    await q.rows('insert into sessions (fingerprint, admin_id, ends_at, by_link, began_at) values ($1, $2, $3, $4, $5)', [fingerprint(key), id, from(SESSION_LASTS_MS), byLink, from()])
+    return key
+  }
   return {
     all: () => db.rows(`select ${WHO} from admins order by role = 'owner' desc, lower(name), id`),
     one: (id) => db.one(`select ${WHO} from admins where id = $1`, [id]),
@@ -69,20 +86,28 @@ export function createPeople({ db, now = () => Date.now() }) {
       return db.together(async (q) => {
         const used = await q.one('delete from login_links where fingerprint = $1 and ends_at > $2 returning admin_id as id', [fingerprint(link), from()])
         if (!used) return null
-        const key = newKey()
         await q.rows('delete from login_links where admin_id = $1', [used.id])
-        await q.rows('delete from sessions where ends_at <= $1', [from()])
-        await q.rows('insert into sessions (fingerprint, admin_id, ends_at) values ($1, $2, $3)', [fingerprint(key), used.id, from(SESSION_LASTS_MS)])
-        await q.rows('update admins set signed_in_at = $2 where id = $1', [used.id, from()])
-        return key
+        return session(q, used.id, true)
       })
     },
 
-    // Whose session this is, as they are on the list now.
+    // What is kept of someone's password, if they have chosen one, looked
+    // for in the same way whether or not there is any such person.
+    keptOf: (email) => db.one('select a.id, a.email, p.kept from admins a left join passwords p on p.admin_id = a.id where a.email = $1', [email]),
+    hasPassword: async (id) => Boolean(await db.one('select 1 from passwords where admin_id = $1', [id])),
+    // A session for someone whose password was the right one, as long as
+    // it is still theirs: they may be changing it at this very moment.
+    open: (id, kept) => db.together(async (q) => {
+      await q.one('select 1 from admins where id = $1 for update', [id])
+      return await q.one('select 1 from passwords where admin_id = $1 and kept = $2', [id, kept]) ? session(q, id, false) : null
+    }),
+
+    // Whose session this is, as they are on the list now, and whether it
+    // began with a link not long ago (fresh).
     async whoHas(key) {
       if (!KEY_LIKE.test(String(key ?? ''))) return null
       const mark = fingerprint(key)
-      const who = await db.one('select a.id, a.name, a.email, a.role from sessions s join admins a on a.id = s.admin_id where s.fingerprint = $1 and s.ends_at > $2', [mark, from()])
+      const who = await db.one('select a.id, a.name, a.email, a.role, s.by_link and s.began_at > $3 as fresh from sessions s join admins a on a.id = s.admin_id where s.fingerprint = $1 and s.ends_at > $2', [mark, from(), from(-MAY_CHOOSE_MS)])
       return who && { ...who, mark }
     },
     end: (mark) => db.rows('delete from sessions where fingerprint = $1', [mark]),
@@ -114,4 +139,20 @@ export async function removePerson(q, id) {
   const now = await owners(q)
   if (now.length === 1 && now[0] === id) return NO_OWNER
   return q.one('delete from admins where id = $1 returning id', [id])
+}
+
+// Gives someone a new password, of which this is what is kept. Wherever
+// else they are signed in, they are signed out: if somebody had got hold
+// of the old one, this is how they are put out. Nor can it be done again
+// without the new one, until they come in by another link. null if they
+// have themselves been signed out since they asked.
+export async function givePassword(q, { id, mark }, kept) {
+  await q.rows('delete from login_links where admin_id = $1', [id])
+  await q.one('select 1 from admins where id = $1 for update', [id])
+  if (!await q.one('select 1 from sessions where fingerprint = $1 and admin_id = $2', [mark, id])) return null
+  const had = Boolean(await q.one('select 1 from passwords where admin_id = $1', [id]))
+  await q.rows('insert into passwords (admin_id, kept) values ($1, $2) on conflict (admin_id) do update set kept = $2, set_at = now()', [id, kept])
+  await q.rows('delete from sessions where admin_id = $1 and fingerprint <> $2', [id, mark])
+  await q.rows('update sessions set by_link = false where fingerprint = $1', [mark])
+  return { had }
 }

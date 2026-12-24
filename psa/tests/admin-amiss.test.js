@@ -273,7 +273,7 @@ test('a stranger who asks for links cannot keep anyone from being sent their own
   const [owner, editor] = [await site.signIn(OWNER), await site.signIn(EDITOR)]
   clock += 25 * 60 * 60 * 1000
   site.box.tried.length = 0
-  const ask = (from, email = OWNER.email, cookie = '') => site.post('/admin/sign-in', { email }, { 'x-real-ip': from, cookie })
+  const ask = (from, email = OWNER.email, cookie = '') => site.post('/admin/sign-in', { email, do: 'link' }, { 'x-real-ip': from, cookie })
   // A letter goes once the answer has, so it is given a moment.
   const letters = async () => { await new Promise(resolve => { setTimeout(resolve, 80) }); return site.box.tried.length }
   const answers = []
@@ -415,12 +415,12 @@ test('someone who was signed out as they saved finds all that they typed when th
     let page = await turned.text()
     assert.match(wordsOf(page), /You are not signed in any more, so that has not been saved yet\. Nothing you typed is lost/)
     for (const [email, status, next] of [['nobody', 422, null], ['nobody@example.org', 200, 'another']]) {
-      const res = await site.post('/admin/sign-in', { ...boxesOf(page), email })
+      const res = await site.post('/admin/sign-in', { ...boxesOf(page), email, do: 'link' })
       assert.equal(res.status, status)
       page = await res.text()
       if (next) page = await (await site.post('/admin/sign-in', { ...boxesOf(page, '<form method="post" action="/admin/sign-in">'), do: next })).text()
     }
-    page = await (await site.post('/admin/sign-in', { ...boxesOf(page), email: OWNER.email })).text()
+    page = await (await site.post('/admin/sign-in', { ...boxesOf(page), email: OWNER.email, do: 'link' })).text()
     assert.match(wordsOf(page), /Keep this page open, because what you typed is in it/)
     // Pressed too soon, it is still there.
     const [, back] = /<form class="form" method="post" action="([^"#]+)#said">/.exec(page)
@@ -454,7 +454,7 @@ test('what someone typed is only ever carried back to a form of this site, and o
   const packed = JSON.stringify({ to: '/admin/news/new', boxes: typed })
   // Sent by another site, there is nothing of it in the answer.
   for (const headers of [{ 'sec-fetch-site': 'cross-site' }, { 'sec-fetch-site': 'same-site' }]) {
-    for (const [to, boxes] of [['/admin/news/new', typed], ['/admin/sign-in', { email: OWNER.email, carried: packed }]]) {
+    for (const [to, boxes] of [['/admin/news/new', typed], ['/admin/sign-in', { email: OWNER.email, do: 'link', carried: packed }]]) {
       const res = await site.post(to, boxes, headers)
       assert.equal(res.status, 403)
       assert.doesNotMatch(await res.text(), /Scones|name="carried"/)
@@ -462,14 +462,14 @@ test('what someone typed is only ever carried back to a form of this site, and o
   }
   // Nor is anything but a form of the admin's gone back to.
   for (const wrong of ['', 'x', 'null', '[]', '{}', '"/admin/news/new"', JSON.stringify({ to: '/admin/news/new' }), JSON.stringify({ to: '/admin/news/new', boxes: null }), ...['https://example.org/admin/news', '//example.org/admin/news', '/admin', '/admin/', '/give', '/admin/../give', '/admin/news/..', '/admin/news?x=1', '/admin/"><b>', ['/admin/news'], 7].map(to => JSON.stringify({ to, boxes: typed }))]) {
-    const res = await site.post('/admin/sign-in', { email: OWNER.email, carried: wrong })
+    const res = await site.post('/admin/sign-in', { email: OWNER.email, do: 'link', carried: wrong })
     const page = await res.text()
     assert.ok(res.status === 200 || res.status === 429, wrong)
     assert.doesNotMatch(page, /what I typed|name="carried"/, wrong)
   }
   // What is in it is words, whatever they are.
   const odd = await startAdmin({ t })
-  const page = await (await odd.post('/admin/sign-in', { email: OWNER.email, carried: JSON.stringify({ to: '/admin/news/new', boxes: { '"><b>x': '"><script>', 'list': ['a', 'b'] } }) })).text()
+  const page = await (await odd.post('/admin/sign-in', { email: OWNER.email, do: 'link', carried: JSON.stringify({ to: '/admin/news/new', boxes: { '"><b>x': '"><script>', 'list': ['a', 'b'] } }) })).text()
   assert.doesNotMatch(page, /<b>x|<script>/)
   assert.match(page, /name="list" value="a"><input type="hidden" name="list" value="b"/)
   // More than anyone types is not carried, and is not said to be.

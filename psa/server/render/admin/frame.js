@@ -1,27 +1,36 @@
-// What every screen of the admin shares: a bar with the way back to the
-// start of it and the way out to the site, and a heading. The people who
-// use it are volunteers with a phone in one hand, so there is one thing
-// to do on a screen and it says what it is.
+// What every screen of the admin shares: the menu, the way back to where
+// it was come to from, the way out to the site, and a heading. The people
+// who use it are volunteers with a phone in one hand, so there is one
+// thing to do on a screen and it says what it is.
 //
 // view   as for any page (../layout.js), and:
-//   who      who is signed in, or null
+//   who      who is signed in
+//   at       the address of the screen, after /admin
 //   token    what each change must carry (../../admin/index.js)
 //   once     the number of this page's forms (../../admin/once.js)
 
 import { html } from '../../html.js'
 import { typeset } from '../../typeset.js'
 import { PURPLE } from '../../site.js'
-import { chevron } from './icons.js'
+import { chevron, eye } from './icons.js'
+import { menu, tabs } from './menu.js'
+
+// The way back may be to something with a long name, and has half of a
+// phone's width.
+const brief = (words) => (words.length > 34 ? `${words.slice(0, 32).replace(/\s\S*$/, '')}...` : words)
 
 // title    the heading, and the words in the browser's tab
 // back     where one step back is: [address, words]
-// first    what stands under the heading, on the purple
-export function screen(view, { title, back = null, first = null, body, tab = title }) {
-  const { assets: { built, brand }, who } = view
+// about    what stands under the heading, and does, the buttons beside it
+// over     a picture for them to lie over
+// saves    whether it has a form with a bar to save it (saveBar). On a phone
+//          that takes the place of the links along the foot of the screen
+export function screen(view, { title, back = null, about = null, does = null, over = null, body, tab = title, saves = false }) {
+  const { assets: { built, brand } } = view
   return typeset(`<!doctype html>\n${html`<html lang="en-GB">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${tab} | Admin</title>
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="${PURPLE}">
@@ -32,33 +41,28 @@ ${built.fonts.map(f => html`<link rel="preload" href="${f}" as="font" type="font
 `)}${[...built.styles, ...built.admin.styles].map(s => html`<link rel="stylesheet" href="${s}">
 `)}${built.admin.script && html`<script type="module" src="${built.admin.script}"></script>`}
 </head>
-<body class="desk">
-<a class="skip" href="#words">Skip to the page</a>
+<body class="desk${saves && ' desk-saves'}">
+<a class="skip" href="#words" data-behind>Skip to the page</a>
+${menu(view, { at: view.at, who: view.who, token: tokenIn(view) })}
+<div class="desk-page" data-behind>
 <header class="desk-top">
-  <div class="desk-row">
-    <a class="desk-home" href="/admin"><img class="desk-shield" src="${brand.shield.src}" width="44" height="44" alt=""><span class="desk-name">The PSA sport website <span class="desk-part">Admin</span></span></a>
-    ${who && html`<a class="btn btn-quiet btn-plain desk-out" href="/">See the site</a>`}
+  <div class="desk-row desk-bar">
+    ${back ? html`<a class="desk-back" href="${back[0]}">${chevron}<span>${brief(back[1])}</span></a>` : html`<a class="desk-home" href="/admin"><img class="desk-shield" src="${brand.shield.src}" width="44" height="44" alt=""><span class="desk-name">The PSA sport website <span class="desk-part">Admin</span></span></a>`}
+    <a class="desk-out" href="/">${eye}<span>See the site</span></a>
   </div>
 </header>
 <main id="words" tabindex="-1">
-<div class="desk-head">
-  <div class="desk-row desk-heads">
-    ${back && html`<p><a class="more more-gold desk-back" href="${back[0]}">${chevron}${back[1]}</a></p>`}
-    <h1 class="desk-title">${title}</h1>
-    ${first}
-  </div>
+<div class="desk-row desk-head${over && ' desk-hello'}">
+  ${over}<div class="desk-heads"><h1 class="desk-title">${title}</h1>${about && html`
+    <div class="desk-about">${about}</div>`}</div>
+  ${does && html`<p class="buttons desk-does">${does}</p>`}
 </div>
 <div class="desk-row desk-in">
 ${body}
 </div>
 </main>
-${who && html`<footer class="desk-foot">
-  <div class="desk-row desk-ends">
-    <p class="small">You are signed in as ${who.name}.</p>
-    <a class="more" href="/admin/guide">How to look after the site</a>
-    <form method="post" action="/admin/sign-out">${tokenIn(view)}<button class="btn btn-outline btn-small" type="submit">Sign out</button></form>
-  </div>
-</footer>`}
+</div>
+${!saves && tabs(view.at)}
 </body>
 </html>`}\n`)
 }
@@ -71,14 +75,25 @@ export const doneBox = (words, id = 'said') => words && html`<p class="done" id=
 // What went wrong, or needs a second look.
 export const saidBox = (words) => words && html`<p class="form-said" id="said" role="alert" tabindex="-1">${words}</p>`
 
+// How something stands: a gold light and a word where it is on the site, or
+// what it is that is not as usual about it.
+export const standing = (state, isOn = true, words = 'On the site') => (state ? html`<span class="entry-state">${state}</span>` : isOn && html`<span class="entry-state entry-on"><span>${words}</span></span>`)
+
+// The buttons of a form. They stay at the foot of the screen while the form
+// is on it, so that nobody has to go and look for Save.
+//   stands   how it stands now: what keeps it off the site, or '' if it is
+//            on it, or null if there is nothing to say
+export const saveBar = (buttons, stands = null) => html`<div class="desk-save"><p class="save-words">${stands === null ? 'Nothing is changed until you save it.' : standing(stands, true)}</p>${buttons}</div>`
+
 // A way on to something, as large as a thumb: its name, what else there
-// is to say of it, and a word or two where something is not as usual.
-//   shows   a small picture to start it with, if it has one
-export const way = ({ to, name, words = null, state = null, id = null, done = null, shows = null }) => html`
+// is to say of it, and a word or two of how it stands.
+//   shows   what it starts with, if anything (marks.js)
+//   state   what is not as usual about it, and isOn, that it is on the site
+export const way = ({ to, name, words = null, state = null, isOn = false, id = null, done = null, shows = null }) => html`
     <li class="entry"${id && html` id="${id}" tabindex="-1"`}>
-      <a class="entry-to${shows && ' entry-shows'}" href="${to}">
+      <a class="entry-to${shows && ' entry-shows'}${state && ' entry-told'}" href="${to}">
         ${shows}<span class="entry-words"><span class="entry-name">${name}</span>${words && html` <span class="entry-note">${words}</span>`}</span>
-        ${state && html`<span class="entry-state">${state}</span>`}
+        ${standing(state, isOn)}
         ${chevron}
       </a>
       ${done && html`<p class="entry-done" role="status">${done}</p>`}

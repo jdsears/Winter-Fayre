@@ -6,16 +6,14 @@ import { html } from '../../html.js'
 import { dayOf, fullDay } from '../../days.js'
 import { FILM_PLACE } from '../../places.js'
 import { picture } from '../pictures.js'
-import { screen, tokenIn, doneBox, saidBox, way, ways } from './frame.js'
+import { screen, tokenIn, doneBox, saidBox, saveBar, way, ways } from './frame.js'
 import { box, sure } from './boxes.js'
+import { smallShot } from './marks.js'
+import { plus } from './icons.js'
 
 const LIBRARY = ['/admin/photos', 'Photographs']
 const RULE = "Everyone shown must be covered by the College's photo consent."
 const short = (text, most = 70) => (text.length > most ? `${text.slice(0, most).replace(/\s\S*$/, '')}...` : text)
-
-// A photograph as small as it is kept, with nothing said of it: whatever
-// stands beside it does that.
-export const smallShot = (photo, cls = 'shot-small') => html`<span class="${cls}">${photo && html`<img src="/media/${photo.name}-${photo.widths[0]}.webp" width="${photo.width}" height="${photo.height}" alt="" loading="lazy" decoding="async">`}</span>`
 
 // One as large as the screen has room for: all of it, or cut to the shape
 // it is to be shown in.
@@ -48,10 +46,10 @@ const notYet = (form, said) => saidBox(said || (Object.keys(form.errors).length 
 const addForm = (view, { action, form, ask: [words, agreed], save = 'Add it' }) => html`<form class="form desk-form" method="post" action="${action}#said" enctype="multipart/form-data" data-keep data-send="15">
     ${tokenIn(view)}
     ${notYet(form, form.said)}
-    ${chooseFile(form, { label: 'The photograph', help: 'A JPEG, a PNG or a WebP, up to 15 MB. Where and when it was taken, and on what, are taken out of it.', takes: 'image/jpeg,image/png,image/webp' })}
+    <div class="form-card">${chooseFile(form, { label: 'The photograph', help: 'A JPEG, a PNG or a WebP, up to 15 MB. Where and when it was taken, and on what, are taken out of it.', takes: 'image/jpeg,image/png,image/webp' })}
     <canvas class="chosen" hidden data-chosen></canvas>
     ${box(words, form)}${agreedBox(form, agreed)}
-    <div class="buttons desk-buttons"><button class="btn btn-purple" type="submit" data-sending="Sending it...">${save}</button></div>
+    <div class="buttons desk-buttons"><button class="btn btn-purple" type="submit" data-sending="Sending it...">${save}</button></div></div>
   </form>`
 
 // Every photograph, after the places on the pages.
@@ -64,16 +62,16 @@ export function renderLibrary(view, { photos, places, used, said, put, on }) {
   const beside = (p) => { const [first, ...rest] = used.get(p.id) || []; return first ? `${short(first.name)}${rest.length ? `, and ${rest.length} more` : ''}` : 'Not used yet' }
   return screen(view, {
     title: 'Photographs',
-    back: ['/admin', 'Admin'],
-    first: html`<p class="soft desk-about">${RULE} If someone asks for one to be taken down, delete it here. It leaves the site at once.</p>
-    ${on && html`<p class="buttons"><a class="btn btn-gold" href="/admin/photos/new">Add a photograph</a></p>`}`,
+    back: ['/admin', 'Home'],
+    about: html`<p>${RULE} If someone asks for one to be taken down, delete it here. It leaves the site at once.</p>`,
+    does: on && html`<a class="btn btn-purple" href="/admin/photos/new">${plus}Add a photograph</a>`,
     body: html`${doneBox(said)}
 ${!on && html`<p class="desk-note">There is nowhere to keep photographs yet. They can be added once an owner has set up the storage for them in Railway.</p>`}
 <section class="desk-part-of" aria-labelledby="places">
   <h2 class="desk-under" id="places">Places on the pages</h2>
   <ul class="entries">${places.map(s => way({ to: s.at, name: s.name, shows: smallShot(of.get(s.photoId)), words: s.photoId ? null : s.without, state: s.photoId ? null : 'None yet', id: `p-${s.key}`, done: put?.key === s.key && put.words }))}
   </ul>
-  <p class="muted small">A news story, a quote, someone on the committee and a project can each have one too. Open it, and its photograph is under its form.</p>
+  <p class="muted small">A news story, a quote, someone on the committee and a project can each have one too. Open it to add one or change it.</p>
 </section>
 <section class="desk-part-of" aria-labelledby="all">
   <h2 class="desk-under" id="all">All of them</h2>
@@ -85,8 +83,8 @@ ${!on && html`<p class="desk-note">There is nowhere to keep photographs yet. The
 export const renderUpload = (view, { form, ask, action, back }) => screen(view, {
   title: 'Add a photograph',
   back,
-  body: html`<p>${RULE}</p>
-${addForm(view, { action, form, ask })}`,
+  about: html`<p>${RULE}</p>`,
+  body: addForm(view, { action, form, ask }),
 })
 
 // Who said that everyone in it had agreed, and when.
@@ -112,8 +110,8 @@ ${large(view, photo)}
 <form class="form desk-form" method="post" action="/admin/photos/${photo.id}#said" data-keep>
     ${tokenIn(view)}<input type="hidden" name="seen" value="${form.seen}">
     ${saidBox(said || (Object.keys(form.errors).length ? 'This has not been saved yet. Please look at what is marked below.' : form.cautions?.words ? 'This has not been saved yet. Please look again at what is marked below.' : null))}
-    ${box(words, form)}${form.cautions?.words && sure('It is right as it is. Save it.')}
-    <div class="buttons desk-buttons"><button class="btn btn-purple" type="submit">Save</button></div>
+    <div class="form-card">${box(words, form)}${form.cautions?.words && sure('It is right as it is. Save it.')}
+    <div class="buttons desk-buttons"><button class="btn btn-purple" type="submit">Save</button></div></div>
   </form>
 <section class="desk-part-of" aria-labelledby="film">
   <h2 class="desk-under" id="film">Its film</h2>
@@ -129,13 +127,13 @@ ${large(view, photo)}
 export const renderFilm = (view, { photo, form, agreed }) => screen(view, {
   title: 'Add a film',
   back: [`/admin/photos/${photo.id}`, `Photograph ${photo.id}`],
-  body: html`<p>It plays by itself, over and over, with no sound. Photograph ${photo.id} is what is there before it plays, and for anyone who would rather have things keep still.</p>
-<form class="form desk-form" method="post" action="/admin/photos/${photo.id}/film#said" enctype="multipart/form-data" data-keep data-send="60">
+  about: html`<p>It plays by itself, over and over, with no sound. Photograph ${photo.id} is what is there before it plays, and for anyone who would rather have things keep still.</p>`,
+  body: html`<form class="form desk-form" method="post" action="/admin/photos/${photo.id}/film#said" enctype="multipart/form-data" data-keep data-send="60">
     ${tokenIn(view)}
     ${notYet(form, form.said)}
-    ${chooseFile(form, { label: 'The film', help: 'An MP4, or one straight from a phone: up to 30 seconds, and 60 MB. Its sound is taken off, and so are where and when it was filmed.', takes: 'video/mp4,video/quicktime' })}
+    <div class="form-card">${chooseFile(form, { label: 'The film', help: 'An MP4, or one straight from a phone: up to 30 seconds, and 60 MB. Its sound is taken off, and so are where and when it was filmed.', takes: 'video/mp4,video/quicktime' })}
     ${agreedBox(form, agreed)}
-    <div class="buttons desk-buttons"><button class="btn btn-purple" type="submit" data-sending="Sending it...">Add it</button></div>
+    <div class="buttons desk-buttons"><button class="btn btn-purple" type="submit" data-sending="Sending it...">Add it</button></div></div>
   </form>`,
 })
 
@@ -144,6 +142,7 @@ export const renderDeletePhoto = (view, { photo, used }) => screen(view, {
   back: [`/admin/photos/${photo.id}`, 'Go back'],
   body: html`<form class="form desk-form" method="post" action="/admin/photos/${photo.id}/delete">
     ${tokenIn(view)}
+    <div class="form-card">
     ${smallShot(photo, 'shot-one')}
     <p class="desk-what">${photo.words}</p>
     ${used.length > 0 && html`<p>It is used in ${used.length === 1 ? 'one place' : `${used.length} places`}.</p>
@@ -152,6 +151,7 @@ export const renderDeletePhoto = (view, { photo, used }) => screen(view, {
     <div class="buttons desk-buttons">
       <button class="btn btn-wrong" type="submit">Delete it</button>
       <a class="btn btn-outline" href="/admin/photos/${photo.id}">Keep it</a>
+    </div>
     </div>
   </form>`,
 })
@@ -167,8 +167,7 @@ export function renderChoose(view, { spot, photos, form, ask, on, cuts }) {
     title: there ? 'Its photograph' : 'Add a photograph',
     tab: `A photograph: ${spot.name}`,
     back: spot.back,
-    first: html`<p class="lede desk-about">${spot.name}</p>
-    <p class="soft desk-about">${spot.help}</p>`,
+    about: html`<p><strong>${spot.name}</strong></p><p>${spot.help}</p>`,
     body: html`${there && html`<section class="desk-part-of" aria-labelledby="there">
   <h2 class="desk-under" id="there">There now</h2>
   ${large(view, there, spot.shape)}
@@ -194,16 +193,14 @@ export const renderPut = (view, { spot, photo, asks, naming, form, said }) => sc
   title: 'Put it on the site?',
   tab: `A photograph: ${spot.name}`,
   back: [spot.at, 'Choose another'],
-  first: html`<p class="lede desk-about">${spot.name}</p>`,
+  about: html`<p><strong>${spot.name}</strong></p>`,
+  saves: true,
   body: html`<form class="form desk-form" method="post" action="${spot.at}#said" data-cut>
     ${tokenIn(view)}<input type="hidden" name="seen" value="${form.seen}"><input type="hidden" name="photo" value="${photo.id}">
     ${saidBox(said)}
-    ${large(view, { ...photo, focus: form.typed.focus || photo.focus }, spot.shape)}
+    <div class="form-card">${large(view, { ...photo, focus: form.typed.focus || photo.focus }, spot.shape)}
     ${asks.map(f => box(f, form))}
-    ${naming && html`<p class="desk-note">${naming} <a href="/admin/photos/${photo.id}">Change what it says</a>.</p>`}
-    <div class="buttons desk-buttons">
-      <button class="btn btn-purple" type="submit" name="do" value="save">Put it on the site</button>
-      <button class="btn btn-outline" type="submit" name="do" value="look" formaction="${spot.at}/look${spot.part && `#${spot.part}`}">See how it looks first</button>
-    </div>
+    ${naming && html`<p class="desk-note">${naming} <a href="/admin/photos/${photo.id}">Change what it says</a>.</p>`}</div>
+    ${saveBar(html`<button class="btn btn-purple" type="submit" name="do" value="save">Put it on the site</button><button class="btn btn-outline" type="submit" name="do" value="look" formaction="${spot.at}/look${spot.part && `#${spot.part}`}">See how it looks first</button>`)}
   </form>`,
 })

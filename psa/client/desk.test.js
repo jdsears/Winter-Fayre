@@ -2,7 +2,7 @@
 // that each piece of it touches. npm run check tries it in a real browser.
 
 import { test, expect } from 'vitest'
-import { keyIn, startCut, startEnter, startKeep, startOnce, startSend, startTotals } from './desk.js'
+import { keyIn, startCut, startDays, startEnter, startFind, startKeep, startMenu, startOnce, startSecret, startSend, startTotals } from './desk.js'
 
 const KEY = 'abcdefghijkmnpqrstuvwxyz23456789'
 
@@ -37,6 +37,102 @@ test('a form is sent once, and is ready again if someone comes back to it', () =
   expect([send(), send(), send()]).toEqual([true, false, false])
   page.dispatchEvent(happens('pageshow'))
   expect([send(), send()]).toEqual([true, false])
+})
+
+test('a password can be seen as it is typed, and is a password again when it is sent', () => {
+  const form = new EventTarget()
+  const input = { type: 'password', form, focused: 0, focus() { input.focused += 1 } }
+  const word = { textContent: 'Show' }
+  const button = Object.assign(new EventTarget(), { hidden: true, querySelector: () => word })
+  startSecret({ querySelector: what => ({ input, button })[what] })
+  expect(button.hidden).toBe(false)
+  const press = () => { button.dispatchEvent(happens('click')); return [input.type, word.textContent] }
+  expect(press()).toEqual(['text', 'Hide'])
+  expect(press()).toEqual(['password', 'Show'])
+  press()
+  form.dispatchEvent(happens('submit'))
+  expect([input.type, word.textContent, input.focused]).toEqual(['password', 'Show', 3])
+})
+
+// Something on a page that classes are put on and that can be moved to.
+function thing(more = {}) {
+  const classes = new Set()
+  const own = Object.assign(new EventTarget(), { inert: false, focused: 0, scrollTop: 90, focus() { own.focused += 1 }, classList: { toggle: (cls, on) => { if (on) classes.add(cls); else classes.delete(cls) } }, has: cls => classes.has(cls) }, more)
+  return own
+}
+
+test('the menu opens over the page and closes again, and sends nobody anywhere', () => {
+  const [close, opener, tile, behind, html, page, wide] = Array.from({ length: 7 }, () => thing())
+  const side = thing({ querySelector: () => close })
+  const doc = Object.assign(new EventTarget(), { documentElement: html, querySelectorAll: what => ({ '[data-behind]': [behind], '[data-side-open]': [opener, tile] })[what] })
+  startMenu(side, { doc, page, wide })
+  const press = (what) => { const e = happens('click'); what.dispatchEvent(e); return e.defaultPrevented }
+  const isOpen = () => [side.has('side-open'), html.has('side-out'), behind.inert]
+  const [OPEN, SHUT] = [[true, true, true], [false, false, false]]
+  expect(isOpen()).toEqual(SHUT)
+
+  // It is opened at its top, and Tab goes on from there.
+  expect(press(opener)).toBe(true)
+  expect(isOpen()).toEqual(OPEN)
+  expect([side.scrollTop, side.focused]).toEqual([0, 1])
+  // Closed, whoever opened it is back at what they pressed.
+  expect(press(close)).toBe(true)
+  expect(isOpen()).toEqual(SHUT)
+  expect([opener.focused, tile.focused]).toEqual([1, 0])
+  press(tile)
+  doc.dispatchEvent(happens('keydown', { key: 'a' }))
+  expect(isOpen()).toEqual(OPEN)
+  doc.dispatchEvent(happens('keydown', { key: 'Escape' }))
+  expect(isOpen()).toEqual(SHUT)
+  expect([opener.focused, tile.focused]).toEqual([1, 1])
+  // A screen that is turned, or come back to, has it closed.
+  for (const [what, type] of [[wide, 'change'], [page, 'pageshow']]) {
+    press(opener)
+    what.dispatchEvent(happens(type))
+    expect(isOpen()).toEqual(SHUT)
+  }
+  // Someone who came to it by its link goes back by the other one.
+  expect(press(close)).toBe(false)
+})
+
+test('something is found in a long list by any of its words, and a part with none is put away', () => {
+  const row = (textContent) => ({ textContent, hidden: false })
+  const part = (ariaLabel, ...rows) => ({ ariaLabel, hidden: false, rows, querySelectorAll: () => rows })
+  const [funded, wished] = [part('Funded already', row('Football goals \u00a310,000 On the site'), row("The girls\u2019 caf\u00e9 On the site")), part('Wished for', row('A netball scoreboard Hidden'))]
+  const none = { hidden: true }
+  const input = Object.assign(new EventTarget(), { value: '' })
+  const [label, page] = [{ hidden: true, querySelector: () => input }, new EventTarget()]
+  startFind(label, { doc: { querySelector: () => none, querySelectorAll: () => [funded, wished] }, page })
+  expect(label.hidden).toBe(false)
+  const find = (words) => {
+    input.value = words
+    input.dispatchEvent(happens('input'))
+    return [[...funded.rows, ...wished.rows].map(r => !r.hidden), [funded, wished].map(p => !p.hidden), !none.hidden]
+  }
+  expect(find('GOALS foot')).toEqual([[true, false, false], [true, false], false])
+  expect(find("girls' cafe")).toEqual([[false, true, false], [true, false], false])
+  expect(find('hidden')).toEqual([[false, false, true], [false, true], false])
+  expect(find('funded goals')).toEqual([[true, false, false], [true, false], false])
+  expect(find('umbrella')).toEqual([[false, false, false], [false, false], true])
+  expect(find('  ')).toEqual([[true, true, true], [true, true], false])
+  // The browser may have kept what was typed, when a page is come back to.
+  input.value = 'netball'
+  page.dispatchEvent(happens('pageshow'))
+  expect(funded.hidden).toBe(true)
+})
+
+test('the day that is pointed at says how many it was', () => {
+  const said = { textContent: '' }
+  const listens = {}
+  startDays({ querySelector: () => said, addEventListener: (type, does) => { listens[type] = does } })
+  const over = { closest: () => ({ querySelector: () => ({ textContent: '5 January: 9' }) }) }
+  listens.pointermove({ target: over })
+  expect(said.textContent).toBe('5 January: 9')
+  listens.pointermove({ target: { closest: () => null } })
+  expect(said.textContent).toBe('')
+  listens.pointerdown({ target: over })
+  listens.pointerleave()
+  expect(said.textContent).toBe('')
 })
 
 test('a total is given today as its day, unless a day has been chosen', () => {

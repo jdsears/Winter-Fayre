@@ -13,7 +13,7 @@ This file is in a public repository. Names, inboxes and the reasons behind some 
 | 0 | Protect the arcade | Repository side done. Railway side waiting on John |
 | 1 | Service, database, preview lock, design system, header and footer, Home, About, Privacy | Built and merged (pull request 23). Waiting for its service on Railway |
 | 2 | All other pages, page switches and seed data | Built: every list in the database and what it starts with, the other twelve open pages, and a pass over the look of the whole site (see decision 8 and "The look" below). The three hidden pages are written, and wait outside this repository until it is private (see the end) |
-| 3 | Admin: signing in, roles, every list, photographs, the awards import, the log | Built: see "The admin" and "Photographs and film" below |
+| 3 | Admin: signing in, roles, every list, photographs, the awards import, the log | Built: see "The admin" and "Photographs and film" below. On 24 December John asked for more of it (decisions 18 and 19): a password for each person and a new look are built; changing a page on the page itself, and writing a story with buttons, come next |
 | 4 | Forms, giving links and counts, Instagram, film | Built: see "The latest posts from Instagram" below for that. The film is one an admin adds to a photograph |
 | 5 | Blender models, the 3D story, the terrace, motion | The models are made and every picture on the site comes from them. The 3D story and the terrace are built: see "The walk round the fields" and "The terrace in 3D" below |
 | 6 | Launch check | What can be done before the service exists is done. The rest is in "Before launch" below |
@@ -45,6 +45,11 @@ On 24 December 2026, asked, he said yes to all of these:
 15. The two photographs of the pavilion that he sent may be shown on the site.
 16. The arcade shows the box goals as already funded. That is done.
 17. The repository is to be private. Only he can change that, on GitHub. The three hidden pages' words join the repository once it is.
+
+And in his own words, the same day:
+
+18. "Can we also build a password protected CMS that looks great, intuitive and easy to use?" A CMS is what the admin is, so it is the admin that has been made into that. Each person has a password of their own, where the brief had "no passwords to manage". The emailed link is still how someone comes in the first time, and when they have forgotten theirs.
+19. It is for this site and not for the arcade.
 
 ## Railway, in this order
 
@@ -103,9 +108,13 @@ On 24 December 2026, asked, he said yes to all of these:
 
 **The admin** (`/admin`, `server/admin/`): how the PSA keeps the site up to date, made for volunteers with a phone in one hand. There is one thing to do on a screen, and it says what it is.
 
-- **Signing in.** Someone types their email address and is sent a link. It opens a page with one button, and they are in for seven days. There is no password. The first owner comes from `OWNER_EMAIL`, and invites the rest. A browser that somebody has signed in with is known again for six months, by a second cookie that does not say whose it is. So however many links strangers ask for, or tries they use up on the College's wifi, nobody is kept from their own.
+- **Signing in.** With an email address and a password, for seven days. The first owner comes from `OWNER_EMAIL`, and invites the rest. Someone new is sent a link, which opens a page with one button, and chooses a password there and then. Whoever forgets theirs asks for a link again and chooses another. If a password is changed, its owner is told by email. A browser that somebody has signed in with is known again for six months, by a second cookie that does not say whose it is. So however many links strangers ask for, or passwords they guess at, nobody is kept from their own.
+- **A password** is twelve letters or more, and "three words that have nothing to do with each other" is what the site suggests. One that a stranger would try first, such as the College's name with a year after it, is turned down. The site keeps only what is needed to know the right one when it is typed, so nobody can look one up, John and the owners included.
+- **The menu** is down the side of a computer and stays there. On a phone the few things that are wanted most are along the foot of the screen, and Menu opens the rest over it.
 - **Two roles.** An editor has news, events, quotes, award winners and the committee. An owner has those and everything else: projects and funds, business supporters, sports, alumni, kinds of slab, the passages and key figures, the terrace, the pages, the people and the log. There is always at least one owner.
-- **The first screen** has a button to update a total and one to add a news story, then what the site is waiting for: award winners, the committee, prices, a total that has grown old, a business to approve. The public pages never mention what is missing, so this is the only place that does.
+- **The first screen** greets whoever has signed in, over the evening view of the fields, with a button to add a news story and one to update a total. Under it is a tile for each thing with how it stands ("5 stories, 2 drafts", "Next: 14 March"), then what the site is waiting for: award winners, the committee, prices, a total that has grown old, a business to approve. The public pages never mention what is missing, so this is the only place that does. An owner also sees how each fund is doing, and how often the Donate button was pressed on each of the last 28 days.
+- **Every list says how each thing in it stands.** A gold light means that it is on the site, and anything else is said in words: a draft, waiting for its day, its page hidden. Each starts with something to know it by, such as its photograph, its day or its drawing, and a long list has a box to find something in it.
+- **Save stays at the foot of the screen,** and beside it on a computer is how the thing stands now.
 - **Totals are all on one screen,** each with the day it was true, because they change most often.
 - **"See how it looks first"** is beside every Save. It shows the site's own page as it would be, with a bar at the foot to save it or go back and change it.
 - **It asks before anything that cannot be undone,** and about a name that looks whole: a winner's, or one in a quote, a headline, a story, an event or what a photograph shows. It may be right, so it can be saved all the same.
@@ -116,8 +125,8 @@ On 24 December 2026, asked, he said yes to all of these:
 - **Pages** has a switch for each. Someone signed in can still look at a page that is hidden. The home page and the privacy page are always on show.
 - **The log** says who changed what and when for twelve months, and which parts of it. It never says what the words were: that may have been a name taken off because someone asked.
 - **Nothing typed is lost** if something is wrong, or if someone else has changed the same thing meanwhile. Someone who has been signed out by the time they press Save keeps what they typed while they sign in again, and one press brings it back. Only a photograph or a film has to be chosen again.
-- It works with no script, on every width the site is checked at. `npm run check` has a volunteer's whole visit in it, from the emailed link to signing out.
-- **The guide for whoever looks after the site** is a screen of the admin, `/admin/guide`, led to from the first screen and from the foot of every other. It prints on one side of A4. Its words are in `server/render/admin/guide.js`, and a test holds the names it uses to the ones on the screens.
+- It works with no script, on every width the site is checked at. `npm run check` has a volunteer's whole visit in it, from the emailed link to signing out and in again with a password.
+- **The guide for whoever looks after the site** is a screen of the admin, `/admin/guide`, led to from the first screen and from the menu. It prints on one side of A4. Its words are in `server/render/admin/guide.js`, and a test holds the names it uses to the ones on the screens.
 
 **Photographs and film** (`/admin/photos`, `server/media/`, `server/places.js`). A photograph goes beside a news story, a quote, someone on the committee or a project, between two paragraphs of a story, or in one of five places on the pages: the home page, the Director of Sport's welcome, the facilities, the top of Events and the Old Wymondhamians. Every one of them reads well with none, so nothing waits for photographs.
 
@@ -190,7 +199,7 @@ The pavilion itself, which the model in `assets/3d/things.py` follows and the te
 - A single strip of pale paving runs along the front, level with the mown grass, which comes right up to it. Tall trees stand close behind.
 - The cricket square is out in front. Its stumps are dark blue.
 
-**The two do not agree about the walls.** In one they are honey coloured timber boards, with white railings of turned spindles round the two covered corners. In the other they are brown brick, with no railings to be seen. John has been asked which is how it stands today. Until he answers, the model is the timber one with its white railings. It is called an artist's impression either way, because the new paving has not been laid.
+**The two do not agree about the walls.** In one they are honey coloured timber boards, with white railings of turned spindles round the two covered corners. In the other they are brown brick, with no railings to be seen. Asked which is how it stands today, John said the timber one with its white railings (24 December 2026), which is how it is drawn. It is called an artist's impression all the same, because the new paving has not been laid.
 
 ## Waiting on John
 

@@ -51,12 +51,15 @@ server/       index.js starts it, app.js has the routes, pages.js the list of pa
               storage, index.js puts them in it, takes them out and gives them to visitors
               admin/ the admin: index.js its way in and its gate, people.js who may sign in, lists.js
               every list it looks after, entries.js how an entry is saved, fields.js the boxes and what
-              is typed in them, log.js, letters.js, looking.js a change seen before it is saved,
-              missing.js what the site is waiting for, photographs.js what each one is beside,
-              awards.js the winners and their file, upload.js a file that is sent, names.js what
-              looks like a whole name, slugs.js a story's address, once.js a form taken once,
-              carry.js what was typed by someone who had been signed out, routes/ its screens'
-              addresses; and render/admin/ the screens themselves
+              is typed in them, passwords.js what is kept of a password and which are too easy,
+              log.js, letters.js, looking.js a change seen before it is saved, standing.js how
+              each thing stands, for the first screen, missing.js what the site is waiting for,
+              photographs.js what each one is beside, awards.js the winners and their file,
+              upload.js a file that is sent, names.js what looks like a whole name, slugs.js a
+              story's address, once.js a form taken once, carry.js what was typed by someone who
+              had been signed out, routes/ its screens' addresses; and render/admin/ the screens
+              themselves: frame.js has what they share, menu.js the menu, marks.js what each row
+              of a list starts with, icons.js the drawings
 client/       site.css and main.js: the menu, the figure that counts up, headings and cards that rise;
               give.js the calculators, slabs.js the terrace's buttons, film.js the film on the home
               page; stage.js what a picture in 3D is drawn on, walk/ the walk round the fields on the
@@ -150,9 +153,10 @@ Figures live in the database, in whole pence, and are edited in the admin. Total
 
 ## Admin
 
-At `/admin`, `noindex` and never cached. The people using it are volunteers on phones, so it is calm and obvious.
+At `/admin`, `noindex` and never cached. The people using it are volunteers on phones, so it is calm and obvious. John asked for it to be protected by a password, to look great, and to be intuitive and easy to use (24 December 2026). It is for this site alone: the arcade has none, and he does not want one there.
 
-- **Signing in** is by invitation, with an emailed link: 15 minutes, used once, no passwords. Opening the link shows a Sign in button, because email scanners open links and would use it up. The answer is the same whether or not an address is known. Attempts are limited by address and by connection. Only a hash of each link and session is stored. The session cookie is `HttpOnly`, `Secure`, `SameSite=Lax`, 7 days, and ends at once on signing out or being removed. A second one, for 180 days, marks a browser that someone has signed in with, so that strangers cannot use up the links or the tries of anyone who has. It says nothing of whose it is and lets nobody in. Every change carries a cross-site request token. `npm run admin:link` prints a link for an owner if email fails.
+- **Signing in** is by invitation, with an email address and a password of one's own. The first time, and for whoever has forgotten theirs, there is an emailed link: 15 minutes, used once, and then a password can be chosen. Opening the link shows a Sign in button, because email scanners open links and would use it up. The answer is the same, and takes as long, whether or not an address is known. Attempts are limited by address and by connection. Only a hash of each link and session is stored, and only what scrypt makes of a password (`passwords.js`). The session cookie is `HttpOnly`, `Secure`, `SameSite=Lax`, 7 days, and ends at once on signing out or being removed. A second one, for 180 days, marks a browser that someone has signed in with, so that strangers cannot use up the links or the tries of anyone who has. It says nothing of whose it is and lets nobody in. Every change carries a cross-site request token. `npm run admin:link` prints a link for an owner if email fails.
+- **A password** is 12 letters or more, and not one that a stranger who knows the site would try first. It is never put in a page, in the log or in an email, not even to be put right, and nobody can look one up: an owner can only have a new link sent. Changing one asks for the one there is, unless someone came in by a link in the last hour, ends every other session of theirs, and tells them by email. (The brief said "no passwords to manage". John's later words replace that, and the link is still there for anyone who would rather have it.)
 - **Two roles.** An owner does everything, including people, page switches, slabs and figures. The last owner cannot be removed. An editor has news, events, photographs, quotes, awards and committee.
 - Deleting asks first. There is a preview before publishing. News takes plain paragraphs, headings, links and photographs, never raw HTML. The log says who changed what and when, for 12 months.
 - **Photographs:** JPEG, PNG and WebP. (HEIC is not taken: `sharp` is built without it, and an iPhone sends a JPEG where it is not asked for.) The real file type is checked. 15 MB for a picture, 60 MB for film. They are turned the right way up, **stripped of all hidden data including location**, and stored as WebP at 480, 960 and 1600 wide. Alt text is required, and so is a tick that the College's photo consent covers everyone shown, kept with who ticked it and when. Deleting one removes every size from the bucket and the pages at once.
@@ -161,6 +165,9 @@ At `/admin`, `noindex` and never cached. The people using it are volunteers on p
 
 How it is made, and what a change to it must keep:
 
+- **A screen is `screen()`** (`server/render/admin/frame.js`): the menu, one heading, the way back, and for a form its bar with Save on it (`saveBar`, and `saves`). It goes in the menu (`MENU`, `menu.js`) and in the check (`deskScreens`). There is one look, in `client/admin.css`: use the cards, rows, marks and tiles that are there before making another.
+- **It says how things stand.** A row, a form's bar and a tile each say whether something is on the site and what keeps it off, in words, with the gold light only for what is on show.
+- **The bars at the foot of a screen,** the menu's few on a phone and Save on a form, stay in sight while the page moves under them. They take less than a quarter of the screen, and whatever is come to with a keyboard stands clear of them. The check measures both.
 - **A list is one entry in `LISTS`** (`server/admin/lists.js`) and a table in `migrations/`. Its screens, its saving, its log and its tests are all made from that. Passages and key figures come from `server/texts.js` in the same way.
 - **What is an owner's is behind one gate** (`OWNERS_ONLY` and `mayGoOn`, `server/admin/index.js`), by the first part of its address, before any route is reached. That part is read as the routes read it, however it was spelled: `/admin/%6cevels` is `/admin/levels`. A new screen for owners goes in it.
 - **Every change** asks `desk.ours(req)` first, or is a `desk.button`, and is made by `desk.change` with its line in the log beside it, so that neither is ever there without the other. Visitors see it at once.
@@ -172,7 +179,7 @@ How it is made, and what a change to it must keep:
 - **A story's address** is made from its headline and does not change once the story has been out, so that a link to it goes on working. A name taken out of the headline would still be in it, so there is a tick to give it a new one (`slugs.js`).
 - **Looking first is the site's own page,** drawn from the change made and then undone (`supposing`), and never a copy of how a page looks.
 - **A photograph is the consent behind it.** None is added without the tick, a visitor is given one only while it is on a page they can open (`photographs` in `server/content.js`) and a film only while it plays there (`films`), and deleting one is never an owner's alone. Its files are written down as loose before they are put in the storage and before they are let go of (`loose_files`), so that whatever goes wrong in between they are found and deleted. A new place for one is an entry in `server/places.js`, or `photo` on a list, and the page must read well without it.
-- It works with no script. The script asks before someone leaves with something typed and not saved, and fills in the link that was sent.
+- It works with no script. The script opens the menu over the page, finds something in a long list, shows a password as it is typed, asks before someone leaves with something typed and not saved, and fills in the link that was sent.
 - **The guide** (`server/render/admin/guide.js`, at `/admin/guide`) tells a volunteer how to use all of this on one sheet of paper. If a screen, a button or what someone may do changes, it changes in the same piece of work.
 
 ## Forms and email

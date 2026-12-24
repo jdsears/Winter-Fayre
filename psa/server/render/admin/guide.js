@@ -8,15 +8,15 @@ import { screen } from './frame.js'
 
 export const renderGuide = (view) => screen(view, {
   title: 'How to look after the site',
-  back: ['/admin', 'Admin'],
-  first: html`<p class="soft desk-about">A page to read once and come back to. It prints on one sheet of paper.</p>`,
+  back: ['/admin', 'Home'],
+  about: html`<p>A page to read once and come back to. It prints on one sheet of paper.</p>`,
   body: html`<div class="guide">
 <section>
   <h2>Signing in</h2>
   <ul>
-    <li>Go to <strong class="guide-at">${view.origin.replace(/^https?:\/\//, '')}/admin</strong> and type your email address. You are sent a link, which works once and for fifteen minutes. There is no password.</li>
-    <li>Press <b>Sign in</b>, and that phone or computer stays signed in for seven days. On one that is not yours, press <b>Sign out</b> when you have finished.</li>
-    <li>If no link comes, look in your spam folder. Then ask an owner which of your addresses was invited.</li>
+    <li>Go to <strong class="guide-at">${view.origin.replace(/^https?:\/\//, '')}/admin</strong>, type your email address and your password, and press <b>Sign in</b>. That phone or computer stays signed in for seven days. On one that is not yours, press <b>Sign out</b> when you have finished.</li>
+    <li>The first time, or if you have forgotten your password, press <b>Send me a link</b>. It works once, for fifteen minutes, and then you can choose one.</li>
+    <li>If no link comes, look in your junk folder. Then ask an owner which of your addresses was invited.</li>
   </ul>
 </section>
 <section>

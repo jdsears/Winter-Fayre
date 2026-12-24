@@ -2,24 +2,25 @@
 
 import { html } from '../../html.js'
 import { priceOf } from '../../figures.js'
-import { screen, tokenIn, doneBox, saidBox } from './frame.js'
+import { screen, tokenIn, doneBox, saidBox, saveBar } from './frame.js'
 import { box } from './boxes.js'
 
 export const renderTotals = (view, { funds, form, today }) => screen(view, {
   title: 'Update a total',
   tab: 'Totals',
-  back: ['/admin', 'Admin'],
-  first: html`<p class="soft desk-about">What each fund has raised, and the day that was true. JustGiving gives one total for its whole page, so how it divides between the funds is yours to say.</p>`,
+  back: ['/admin', 'Home'],
+  saves: funds.length > 0,
+  about: html`<p>What each fund has raised, and the day that was true. JustGiving gives one total for its whole page, so how it divides between the funds is yours to say.</p>`,
   body: funds.length ? html`<form class="form desk-form" method="post" action="/admin/totals#said" data-keep>
     ${tokenIn(view)}
     ${form.done ? doneBox(form.said) : saidBox(form.said)}
-    ${funds.map(p => html`<fieldset class="fund">
+    <div class="form-card">${funds.map(p => html`<div class="fund"><fieldset>
       <legend class="fund-name">${p.name} <span class="fund-price">${priceOf(p)}</span></legend>
       <input type="hidden" name="seen-${p.id}" value="${p.seen}">
       <div class="fund-boxes" data-today="${today}">${p.fields.map(f => box(f, form))}</div>
-    </fieldset>
+    </fieldset></div>
     `)}
-    <div class="buttons desk-buttons"><button class="btn btn-purple" type="submit">Save the totals</button></div>
-  </form>
-  <p class="muted small">A bar is shown on the site only for a fund with both. To stop showing one, empty its two boxes.</p>` : html`<p class="desk-empty">Nothing is being raised for at the moment. <a href="/admin/projects">Projects and funds</a></p>`,
+    <p class="muted small">A bar is shown on the site only for a fund with both. To stop showing one, empty its two boxes.</p></div>
+    ${saveBar(html`<button class="btn btn-purple" type="submit">Save the totals</button>`)}
+  </form>` : html`<p class="desk-empty">Nothing is being raised for at the moment. <a href="/admin/projects">Projects and funds</a></p>`,
 })
