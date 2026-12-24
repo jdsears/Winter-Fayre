@@ -12,6 +12,7 @@ import { RENDER } from '../server/render/index.js'
 import { cardFor } from '../server/render/cards.js'
 import { JUSTGIVING } from '../server/site.js'
 import { KEPT_FOR_MS } from '../server/content.js'
+import { SPORTS } from '../server/starting.js'
 import { PARTS, TEXTS, keptAs } from '../server/texts.js'
 import { corner, startSite, wordsOf } from './support/site.js'
 import { fillWithInvented, AWARDS, INVENTED, NOTED, SLABS, STORY, SUPPORTERS } from './support/invented.js'
@@ -335,6 +336,13 @@ test('all the words an owner may change are on the page they are said to be on',
   // What a form says once it has gone is looked for in forms.test.js.
   const missing = [...marks].filter(([key]) => !key.endsWith('-form.thanks')).filter(([key, words]) => !words.every(w => pages[TEXTS[key].page || PARTS[key.split('.')[0]].page].includes(w))).map(([key]) => key)
   assert.deepEqual(missing, [])
+})
+
+test('the site begins with as many teams as its lists of them come to', () => {
+  // "U15 A and B" is two of them, and "Girls: U15" is one.
+  const listed = (sport) => sport.teams.split('\n').flatMap(l => l.replace(/^(Boys|Girls):/, '').split(',')).reduce((n, team) => n + (/ and /.test(team) ? 2 : 1), 0)
+  for (const sport of SPORTS) assert.equal(listed(sport), sport.teamCount, sport.name)
+  assert.equal(TEXTS['sport.teams'].words, String(SPORTS.reduce((n, sport) => n + sport.teamCount, 0)))
 })
 
 test('what an admin writes takes the place of what the site began with', async (t) => {
