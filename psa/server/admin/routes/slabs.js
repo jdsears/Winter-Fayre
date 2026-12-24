@@ -37,7 +37,7 @@ export function slabRoutes(router, desk) {
   // One slab, by its place on the terrace.
   const at = async ({ row, column }, q = db, lock = '') => {
     const place = [idOf(row), idOf(column)]
-    const slab = place.every(Boolean) && await q.one(`${SLABS} where s.row_number = $1 and s.column_number = $2${lock}`, place)
+    const slab = place.every(n => n && n <= 1000) && await q.one(`${SLABS} where s.row_number = $1 and s.column_number = $2${lock}`, place)
     return slab && { ...slab, levelId: slab.levelId ?? '' }
   }
 

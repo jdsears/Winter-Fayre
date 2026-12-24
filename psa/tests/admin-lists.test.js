@@ -17,11 +17,12 @@ const EVERYONES = [...LISTS].filter(([, l]) => !l.owners).map(([key]) => key)
 const OWNERS_SCREENS = ['totals', 'words', 'words/welcome.words', 'pages', 'slabs', 'slabs/1/1', 'people', 'people/new', 'log']
 const PHOTO_SCREENS = ['photos', 'photos/new', 'photos/1', 'photos/1/film', 'photos/1/film/off', 'photos/1/delete', ...['places/home-sport', 'news/1/photo'].flatMap(at => [at, `${at}/new`, `${at}/look`, `${at}/off`])]
 
-// Something for every box a list has.
+// Something for every box a list has. One that is asked only of some
+// entries is left out: it is not in every form.
 const PLANTED = '<b>planted</b> "quoted" & <img src=x onerror=alert(1)>'
 function filled(list, words = PLANTED) {
   const out = {}
-  for (const f of list.fields) {
+  for (const f of list.fields.filter(x => !x.when)) {
     if (f.kind === 'tick') out[f.id] = 'yes'
     else if (f.kind === 'money') out[f.id] = '1,234.50'
     else if (f.kind === 'number') out[f.id] = String(Math.min(f.to, 2031))
@@ -48,7 +49,7 @@ test('without being signed in there is nothing but the way in', async (t) => {
     assert.equal(res.headers.get('location'), '/admin')
     const sent = await site.post(`/admin/${path}`, { title: 'x', name: 'x', do: 'save' })
     assert.equal(sent.status, 403, path)
-    assert.match(wordsOf(await sent.text()), /You are not signed in any more, so that was not saved/)
+    assert.match(wordsOf(await sent.text()), /You are not signed in any more, so that has not been saved yet/)
   }
   assert.deepEqual(await holds(site.db), before)
 })
@@ -288,7 +289,7 @@ test('a name that looks like a whole surname is asked about, and may be saved al
   for (const name of ['Penhaligon', 'Ottoline', ADA, BERTIE]) assert.ok(!log.includes(name), name)
 })
 
-test('a story is a draft, waits for its day, or is out, and its address never changes', async (t) => {
+test('a story is a draft, waits for its day, or is out, and once it is out its address stays', async (t) => {
   let clock = Date.parse('2027-01-10T12:00:00Z')
   const site = await startAdmin({ t, now: () => clock })
   await site.db.rows("update stories set published_at = '2027-01-05T09:00:00Z'")
@@ -296,6 +297,7 @@ test('a story is a draft, waits for its day, or is out, and its address never ch
   const story = { title: "A cup of tea: how it's made", label: 'Made up', summary: 'In a sentence.', body: 'First this.\n\n## Then that\n\nAnd [the PSA](/about).' }
   const added = await editor.fill('/admin/news/new', { ...story, published: [] })
   const id = /entry=(\d+)/.exec(added.to)[1]
+  const slug = async () => (await site.db.one('select slug from stories where id = $1', [id])).slug
   assert.match(wordsOf(await editor.page(added.to)), /Added\. It is not on the site: draft\./)
   assert.equal((await site.get('/news/a-cup-of-tea-how-its-made')).status, 404)
 
@@ -306,8 +308,19 @@ test('a story is a draft, waits for its day, or is out, and its address never ch
   assert.match(wordsOf(looked.page), /This is how it would look\. It is set to stay hidden for now\./)
   assert.equal((await site.get('/news/a-cup-of-tea-how-its-made')).status, 404)
 
-  const out = await editor.fill(`/admin/news/${id}`, { published: 'yes', title: 'Another name' })
+  // Nobody has the address of a draft yet, so it keeps up with the headline,
+  // but not with a headline that only says more.
+  await editor.fill(`/admin/news/${id}`, { title: 'A pot of tea' })
+  assert.equal(await slug(), 'a-pot-of-tea')
+  await editor.fill(`/admin/news/${id}`, { title: 'A pot of tea, and how it is made' })
+  assert.equal(await slug(), 'a-pot-of-tea')
+  await editor.fill(`/admin/news/${id}`, { title: story.title })
+  assert.equal(await slug(), 'a-cup-of-tea-how-its-made')
+
+  // It goes out at the address it has then, and stays there.
+  const out = await editor.fill(`/admin/news/${id}`, { published: 'yes' })
   assert.match(wordsOf(await editor.page(out.to)), /Saved\. It is on the site now\./)
+  await editor.fill(`/admin/news/${id}`, { title: 'Another name' })
   assert.equal((await site.get('/news/a-cup-of-tea-how-its-made')).status, 200)
   assert.match(wordsOf(await site.page('/news')), /Another name/)
   // Saving it again leaves it where it was in the order.
@@ -322,9 +335,47 @@ test('a story is a draft, waits for its day, or is out, and its address never ch
   assert.equal((await site.get('/news/a-cup-of-tea-how-its-made')).status, 404)
   assert.equal((await site.db.one('select published_at from stories where id = $1', [id])).published_at.toISOString(), '2099-06-30T23:00:00.000Z')
 
-  // Two with the same name have addresses of their own.
-  const again = await editor.fill('/admin/news/new', { ...story, published: 'yes' })
-  assert.equal((await site.db.one('select slug from stories where id = $1', [/entry=(\d+)/.exec(again.to)[1]])).slug, 'a-cup-of-tea-how-its-made-2')
+  // Two with the same name have addresses of their own, though they were
+  // added at the same moment, and each keeps its own.
+  const two = await Promise.all([1, 2].map(n => editor.fill('/admin/news/new', { ...story, label: `Number ${n}`, published: [] })))
+  const theirs = await Promise.all(two.map(async ({ to }) => site.db.one('select id, slug from stories where id = $1', [/entry=(\d+)/.exec(to)[1]])))
+  assert.deepEqual(theirs.map(r => r.slug).sort(), ['a-cup-of-tea-how-its-made-2', 'a-cup-of-tea-how-its-made-3'])
+  await editor.fill(`/admin/news/${theirs[0].id}`, { summary: 'In a third.' })
+  assert.equal((await site.db.one('select slug from stories where id = $1', [theirs[0].id])).slug, theirs[0].slug)
+})
+
+test("somebody's name comes out of a story's address as well as its headline", async (t) => {
+  const site = await startAdmin({ t })
+  const editor = await site.signIn(EDITOR)
+  const story = { title: 'Ottoline Penhaligon runs a mile', summary: 'In a sentence.', body: 'All of it.', sure: 'yes' }
+  const find = async (to) => { const id = /entry=(\d+)/.exec(to)[1]; return { at: `/admin/news/${id}`, slug: async () => (await site.db.one('select slug from stories where id = $1', [id])).slug } }
+  const statuses = async () => Promise.all(['ottoline-penhaligon-runs-a-mile', 'ada-q-runs-a-mile'].map(async s => (await site.get(`/news/${s}`)).status))
+
+  // While it is a draft, there is nothing more to do.
+  const draft = await find((await editor.fill('/admin/news/new', { ...story, published: [] })).to)
+  assert.equal(await draft.slug(), 'ottoline-penhaligon-runs-a-mile')
+  assert.equal(boxesOf(await editor.page(draft.at)).anew, undefined)
+  await editor.fill(draft.at, { title: `${ADA} runs a mile` })
+  assert.equal(await draft.slug(), 'ada-q-runs-a-mile')
+  await editor.fill(`${draft.at}/delete`)
+
+  // Once it has been out, others may have its address. So it stays, and the
+  // form says what it is and offers another.
+  const out = await find((await editor.fill('/admin/news/new', story)).to)
+  await editor.fill(out.at, { title: `${ADA} runs a mile` })
+  assert.deepEqual(await statuses(), [200, 404])
+  assert.match(wordsOf(await editor.page(out.at)), /Its page is at \/news\/ottoline-penhaligon-runs-a-mile and stays there when the headline changes.*Links to the old one stop working\. Give it a new address, from the headline/)
+  const looked = await editor.fill(out.at, { anew: 'yes' }, { press: 'look', to: `${out.at}/look` })
+  assert.deepEqual([looked.status, await statuses()], [200, [200, 404]], 'looking changes nothing')
+  await editor.post(out.at, { ...boxesOf(looked.page, '<form class="bar-in"'), do: 'save' })
+  assert.deepEqual(await statuses(), [404, 200])
+  // That was something to be done, and is not done again.
+  assert.deepEqual(boxesOf(await editor.page(out.at)).anew, [])
+  await editor.fill(out.at, { title: `${ADA} runs two miles` })
+  assert.equal(await out.slug(), 'ada-q-runs-a-mile')
+  const log = (await site.db.rows('select did from audit_log order by id')).map(l => l.did)
+  assert.match(log.at(-2), /^changed the story of \d+ \w+ \d{4} in News: its address$/)
+  assert.doesNotMatch(log.join('\n'), /Ottoline|Penhaligon/i)
 })
 
 test('nothing is said to be on the site while its page, or what it leads to, is hidden', async (t) => {

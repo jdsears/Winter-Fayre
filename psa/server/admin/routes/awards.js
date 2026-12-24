@@ -3,10 +3,8 @@
 
 import { idOf } from '../index.js'
 import { looksWhole } from '../names.js'
-import { moveIn, putIn, readWinners, trophies, weigh, yearsOf } from '../awards.js'
+import { MOST_LETTERS, moveIn, putIn, readWinners, readYear, saveYear, trophies, weigh, yearsOf } from '../awards.js'
 import { note } from '../log.js'
-import { readUpload } from '../upload.js'
-import { tidy } from '../../forms.js'
 import { dayOf } from '../../days.js'
 import { renderYear, renderTrophies, renderImport, renderFound } from '../../render/admin/awards.js'
 import { STALE } from './lists.js'
@@ -29,22 +27,35 @@ export function awardRoutes(router, desk) {
     const year = yearIn(req)
     if (!year) return next()
     const list = await trophies(db, year)
-    await desk.show(req, res, renderYear(desk.view(req), { year, years: await yearsOf(db), list, form: { errors: {} }, done: req.query.done === 'saved' && await desk.saved('awards', 'Saved. They are on the site now.') }))
+    const said = list.some(t => t.hidden) ? 'Saved. They are on the site now, but for any marked below as hidden.' : 'Saved. They are on the site now.'
+    await desk.show(req, res, renderYear(desk.view(req), { year, years: await yearsOf(db), list, form: { errors: {} }, done: req.query.done === 'saved' && await desk.saved('awards', said) }))
   })
   router.post('/awards/year/:year', async (req, res, next) => {
     const year = yearIn(req)
     if (!year) return next()
-    const there = await trophies(db, year)
-    const list = there.map((t) => { const at = Object.keys(req.body || {}).find(k => /^key-\d+$/.test(k) && req.body[k] === t.key); return at ? { ...t, was: t.winner, winner: tidy(req.body[at.replace('key', 'winner')]) } : null }).filter(Boolean)
-    const errors = {}
-    for (const t of list) if (t.winner.length > 120) errors[t.key] = 'Please keep this to 120 letters or fewer.'
-    const whole = req.body.sure ? [] : list.filter(t => t.winner !== t.was && looksWhole(t.winner)).map(t => t.key)
-    const again = async (said, status = 422) => desk.show(req, res, renderYear(desk.view(req), { year, years: await yearsOf(db), list, form: { errors, whole, said }, done: null }), status)
+    const sent = readYear(req.body)
+    // The page again, with what was typed in it. Any trophy that has come
+    // since is there too, and any that has gone is not lost.
+    const again = async (said, status, { errors = {}, whole = [], show = t => t } = {}) => {
+      const typed = new Map(sent.map(t => [t.key, t]))
+      const there = await trophies(db, year)
+      const list = [...there.map(t => ({ ...t, ...typed.get(t.key) })), ...sent.filter(t => !there.some(x => x.key === t.key))].map(show)
+      return desk.show(req, res, renderYear(desk.view(req), { year, years: await yearsOf(db), list, form: { errors, whole, said }, done: null }), status)
+    }
     if (!desk.ours(req)) return again(STALE, 403)
-    if (Object.keys(errors).length || whole.length) return again('This has not been saved yet. Please look at what is marked below.')
-    const of = ({ award, category, detail, winner }) => ({ year, award, category, detail, winner })
-    await desk.change(q => putIn(q, list.filter(t => t.winner).map(of), { who: req.who, did: n => `changed ${winners(n)} of ${year} in Award winners`, drop: list.filter(t => !t.winner && t.was).map(of) }))
-    desk.go(res, `/admin/awards/year/${year}?done=saved#said`)
+    const changed = sent.filter(t => t.winner !== t.was)
+    const errors = Object.fromEntries(changed.filter(t => t.winner.length > MOST_LETTERS).map(t => [t.key, `Please keep this to ${MOST_LETTERS} letters or fewer.`]))
+    const whole = req.body.sure ? [] : changed.filter(t => looksWhole(t.winner)).map(t => t.key)
+    if (Object.keys(errors).length || whole.length) return again('This has not been saved yet. Please look at what is marked below.', 422, { errors, whole })
+    const theirs = await desk.change(q => saveYear(q, sent, { year, who: req.who, did: n => `changed ${winners(n)} of ${year} in Award winners` }))
+    if (!theirs) return desk.go(res, `/admin/awards/year/${year}?done=saved#said`)
+    // Each box says what is there now, so that saving again takes its place.
+    // Those that were not touched are drawn as they are.
+    const present = new Map((await trophies(db, year)).map(t => [t.key, t.winner]))
+    return again('Someone else has changed some of these while you had this open, so yours have not been saved. They are marked below. If you save them now, yours take the place of theirs.', 409, {
+      errors: Object.fromEntries([...theirs].map(([key, winner]) => [key, winner ? `Someone else has put ${winner} here.` : 'Someone else has taken the winner out here.'])),
+      show: t => ({ ...t, was: present.get(t.key) || '', winner: changed.some(c => c.key === t.key) ? t.winner : present.get(t.key) || '' }),
+    })
   })
 
   // The order the page has them in.
@@ -64,8 +75,9 @@ export function awardRoutes(router, desk) {
   router.get('/awards/import', (req, res) => desk.show(req, res, renderImport(desk.view(req))))
   router.post('/awards/import', async (req, res) => {
     const again = (wrong, status = 422) => desk.show(req, res, renderImport(desk.view(req), { wrong }), status)
-    const { fields, file, tooLarge } = await readUpload(req, { most: MOST_BYTES })
-    req.body = fields
+    const sent = await desk.upload(req, res, { most: MOST_BYTES })
+    if (!sent) return
+    const { file, tooLarge } = sent
     if (!desk.ours(req)) return again(['That page had been open since before you signed in. Please choose the file again.'], 403)
     if (tooLarge) return again(['That file is far larger than a list of winners. Please check that it is the right one.'])
     if (!file?.bytes.length) return again(['Please choose the file first.'])

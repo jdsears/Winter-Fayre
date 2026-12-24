@@ -12,9 +12,9 @@ import { idOf } from '../index.js'
 import { readAll, showAll } from '../fields.js'
 import { asItWouldBe } from '../looking.js'
 import { note } from '../log.js'
+import { newNamesIn } from '../names.js'
 import { supposing } from '../entries.js'
 import { addFilm, addPhoto, deletePhoto, everyPhoto, everyPlace, findSpot, onePhoto, whereUsed } from '../photographs.js'
-import { readUpload } from '../upload.js'
 import { MOST_PHOTO_BYTES, Unusable } from '../../media/photo.js'
 import { MOST_FILM_BYTES } from '../../media/film.js'
 import { SHAPES } from '../../places.js'
@@ -24,6 +24,8 @@ import { renderChoose, renderDeletePhoto, renderFilm, renderLibrary, renderPhoto
 import { STALE, THEIRS } from './lists.js'
 
 const WORDS = { id: 'words', kind: 'words', label: 'What it shows', help: 'For anyone who cannot see it. Such as: Two hockey teams shake hands on the AstroTurf. Name a pupil by their first name and initial only, or not at all.', most: 300, ask: 'Please say what it shows.' }
+// Whether that seems to have somebody's whole name in it.
+const naming = newNamesIn('words')
 const AGREED = { id: 'agreed', kind: 'tick', label: "The College's photo consent covers everyone shown" }
 // Which part of it is to stay in, where its place is another shape. Only
 // two of its edges are ever cut off, so those are what is asked about. If
@@ -48,9 +50,10 @@ export function photoRoutes(router, desk) {
   // that will not do, the form comes back with what to do about it. The
   // file has to be chosen again: a browser will not do that by itself.
   async function take(req, res, { most, ask, large, again, work }) {
-    const { fields, file, tooLarge } = await readUpload(req, { most })
-    req.body = fields
-    const { typed, errors } = readAll(ask, fields)
+    const sent = await desk.upload(req, res, { most })
+    if (!sent) return
+    const { file, tooLarge } = sent
+    const { typed, errors } = readAll(ask, req.body)
     const back = (said, status = 422, more = {}) => again({ typed, errors: { ...errors, ...more }, said }, status)
     if (!desk.ours(req)) return back('That page had been open since before you signed in, so nothing has been added. Please choose the file once more.', 403)
     if (tooLarge) return back(null, 422, { file: large })
@@ -84,9 +87,12 @@ export function photoRoutes(router, desk) {
   router.get('/photos/new', (req, res) => (media.on ? upload(req, res, empty) : nowhere(req, res)))
   router.post('/photos/new', (req, res) => takePhoto(req, res, (form, status) => upload(req, res, form, status), id => desk.go(res, `/admin/photos/${id}?done=added#said`)))
 
-  // One of them.
+  // One of them. One that has just been added may have somebody's whole
+  // name in its words. That is asked about here, where it can be put right,
+  // and not before: a browser would want the file chosen all over again.
   async function show(req, res, photo, { form = null, said = null, status = 200 } = {}) {
-    const done = { added: 'It is here now, and is not on the site until it is put somewhere.', saved: 'Saved.', film: 'The film is with it now.', filmOff: 'The film has been deleted.' }[req.query.done]
+    const added = ['It is here now, and is not on the site until it is put somewhere.', naming(photo).words].filter(Boolean).join(' ')
+    const done = { added, saved: 'Saved.', film: 'The film is with it now.', filmOff: 'The film has been deleted.' }[req.query.done]
     await desk.show(req, res, renderPhoto(desk.view(req), {
       photo, said, done, words: WORDS, used: (await whereUsed(db)).get(photo.id) || [], places: await everyPlace(db), owner: req.who.role === 'owner',
       form: form || { typed: showAll([WORDS], photo), errors: {}, seen: photo.seen },
@@ -104,6 +110,8 @@ export function photoRoutes(router, desk) {
     const form = { typed, errors, seen: String(req.body.seen || '') }
     if (!desk.ours(req)) return show(req, res, photo, { form, said: STALE, status: 403 })
     if (Object.keys(errors).length) return show(req, res, photo, { form, status: 422 })
+    if (!req.body.sure) form.cautions = naming(values, photo)
+    if (form.cautions?.words) return show(req, res, photo, { form, status: 422 })
     const kept = await desk.change(async (q) => {
       const row = await q.one('update photographs set words = $2, changed_at = now() where id = $1 and changed_at::text = $3 returning id', [photo.id, values.words, form.seen])
       if (row && values.words !== photo.words) await note(q, req.who, 'changed what is said of a photograph')
@@ -141,7 +149,7 @@ export function photoRoutes(router, desk) {
     // With one chosen, it is asked whether to put it there. Without, there
     // is adding one, or choosing from those that are here.
     const choose = async (req, res, spot, form = empty, status = 200) => desk.show(req, res, renderChoose(desk.view(req), { spot, photos: await everyPhoto(db), form, ask: [WORDS, AGREED], on: media.on, cuts: photo => cutsOf(photo, spot.shape).length > 0 }), status)
-    const put = (req, res, spot, photo, { typed, errors = {}, said = null, status = 200 }) => desk.show(req, res, renderPut(desk.view(req), { spot, photo, asks: cutsOf(photo, spot.shape), form: { typed, errors, seen: spot.photoId || '' }, said }), status)
+    const put = (req, res, spot, photo, { typed, errors = {}, said = null, status = 200 }) => desk.show(req, res, renderPut(desk.view(req), { spot, photo, naming: naming(photo).words, asks: cutsOf(photo, spot.shape), form: { typed, errors, seen: spot.photoId || '' }, said }), status)
 
     router.get(base, withSpot(async (req, res, spot) => {
       const photo = idOf(req.query.photo) && await onePhoto(db, idOf(req.query.photo))

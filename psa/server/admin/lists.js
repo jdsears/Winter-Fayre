@@ -16,9 +16,9 @@
 //   fields    what is asked (fields.js)
 //   reads     anything else the screens need of an entry
 //   title     what an entry is called, and note, what else is said of it
-//   logged    what the log calls one, where its title is a person's name:
-//             the log is kept for a year, and that person may have asked
-//             to be taken off the site
+//   logged    what the log calls one, where its title is a person's name
+//             or may have one in it: the log is kept for a year, and that
+//             person may have asked to be taken off the site
 //   group     which part of the list it is in, if it is in parts
 //   state     why it is not on the site, in a word or two, or nothing
 //   shown     what makes it show, for looking at it on its page first
@@ -26,17 +26,20 @@
 //   photo     that an entry may have a photograph beside it (photographs.js):
 //             help says what would suit it, and shape how it is cut
 //   check     what is wrong with the answers taken together
-//   caution   what is worth a second look before it is saved
+//   caution   what is worth a second look before it is saved, given what
+//             was there before
 //   keep      what is written down, where that is not simply the answers. A
 //             field that is not a column of the table says so (column: null)
-//   slug      which answer an entry's address is made from, once
+//   slug      which answer an entry's address is made from
+//   moves     whether that is to be made again. Without it, it never is
 //   twice     what to say of one that is there already
 //   needed    what to say of one that cannot be deleted
 
 import { pounds, priceOf } from '../figures.js'
 import { dayOf, fullDay, whenOf } from '../days.js'
 import { PAGES, pageByKey } from '../pages.js'
-import { ASK_AGAIN, looksWhole } from './names.js'
+import { ASK_AGAIN, looksWhole, newNamesIn } from './names.js'
+import { fits } from './slugs.js'
 
 const ON = { id: 'published', kind: 'tick', label: 'Show it on the site', starts: true }
 const shown = { published: true }
@@ -59,30 +62,40 @@ export function startOf(day) {
   return new Date(dayOf(midnight - hour) === day ? midnight - hour : midnight)
 }
 
+// Whether visitors have a story's own page, or have had it: somebody may
+// have a link to it.
+const isOut = (story, now) => Boolean(story.body && story.publishedAt && story.publishedAt.getTime() <= now)
+
 export const LISTS = new Map(Object.entries({
   news: {
     name: 'News', what: 'Stories, thanks and termly updates', one: 'news story', see: 'news', only: 'news', page: row => (row.body ? { story: row.slug } : 'news'), table: 'stories', order: 'published_at desc nulls first, id desc',
     about: 'The newest is first on the News page, and largest.',
     fields: [
-      { id: 'title', label: 'Headline', most: 160, ask: 'Please give the story a headline.' },
+      { id: 'title', label: 'Headline', help: 'Here and in the story, a pupil is named by their first name and initial only.', most: 160, ask: 'Please give the story a headline.' },
       { id: 'label', label: 'A few words over it', help: 'Such as Thank you, or Termly update.', most: 40 },
       { id: 'summary', kind: 'words', label: 'The story in a sentence or two', help: 'This is what the News page shows.', most: 400, ask: 'Please say in a sentence what the story is.' },
       { id: 'body', kind: 'paragraphs', label: 'The whole story', help: 'Each new line is a new paragraph. Start a line with ## to make it a heading. For a link, write [the words](https://www.example.org). For a photograph between two paragraphs, write [photo 12] on a line of its own, with the number it has under Photographs. If you leave this empty the story has no page of its own.', most: 20000 },
       { id: 'leadsTo', kind: 'choice', label: 'If it has no page of its own, it leads to', help: 'If that page is hidden, the story is hidden with it.', options: () => [...pagesToChoose('Nowhere'), { value: 'give', label: 'The appeal on JustGiving' }], starts: '' },
       { id: 'published', kind: 'tick', column: null, label: 'Publish it', starts: true },
       { id: 'day', kind: 'day', column: null, label: 'On which day', help: 'Leave this empty for today. With a day to come, it appears by itself when that day begins. A draft does not keep its day.' },
+      { id: 'anew', kind: 'tick', column: null, when: isOut, label: 'Give it a new address, from the headline', help: row => `Its page is at /news/${row.slug} and stays there when the headline changes, so that links to it go on working. Give it a new address if that one says something it should not, such as a surname. Links to the old one stop working.` },
     ],
     reads: { slug: 'slug', publishedAt: 'published_at', photoId: 'photograph_id' },
     photo: { help: 'It is over the story on the News page, and at the head of its own page.', shape: 'wide' },
     from: row => ({ ...row, published: Boolean(row.publishedAt), day: row.publishedAt && dayOf(row.publishedAt) }),
     slug: 'title',
+    // Until a story is out nobody has its address, so that never says what
+    // the headline no longer does. Afterwards it is changed only if asked.
+    moves: (row, { title, body, anew }, now) => (isOut(row, now) ? anew : Boolean(body) && !fits(row.slug, title)),
     title: row => row.title,
+    logged: row => (row.publishedAt ? `the story of ${fullDay(dayOf(row.publishedAt))}` : 'a story that is not out yet'),
+    caution: newNamesIn('title', 'summary', 'body'),
     note: row => [row.label, row.publishedAt && fullDay(dayOf(row.publishedAt))].filter(Boolean).join(', '),
     state: (row, now) => (!row.publishedAt ? 'Draft' : row.publishedAt.getTime() > now ? 'Waiting for its day' : ''),
     shown: (values, now) => ({ published: true, day: values.day && startOf(values.day).getTime() > now ? null : values.day }),
     // A day that has not been touched keeps the moment it had, so that two
     // stories of the same day stay in their order.
-    keep({ published, day, ...rest }, before, now) {
+    keep({ published, day, anew, ...rest }, before, now) {
       const was = before?.publishedAt || null
       const at = !published ? null : !day ? was || new Date(now) : was && dayOf(was) === day ? was : day === dayOf(now) ? new Date(now) : startOf(day)
       return { ...rest, published_at: at }
@@ -96,13 +109,14 @@ export const LISTS = new Map(Object.entries({
       { id: 'name', label: 'What it is', most: 120, ask: 'Please say what the event is.' },
       { id: 'happens', label: 'When, in words', help: 'Such as Most Saturdays, or Spring term.', most: 60 },
       { id: 'onDay', kind: 'day', label: 'Or the day it is on', help: 'If you give both, the words are shown and the day says when it is over.' },
-      { id: 'words', kind: 'words', label: 'About it', most: 400 },
+      { id: 'words', kind: 'words', label: 'About it', help: 'A pupil is named by their first name and initial only.', most: 400 },
       { id: 'label', label: 'A word or two beside it', help: 'Such as Tickets, or Volunteers welcome.', most: 40 },
       { id: 'link', kind: 'link', label: 'A web address for more, if there is one' },
       { id: 'leadsTo', kind: 'choice', label: 'Or a page of this site that it is about', help: 'If that page is hidden, the event is hidden with it.', options: () => pagesToChoose('None'), starts: '' },
       ON,
     ],
-    title: row => row.name, note: whenOf,
+    title: row => row.name, note: whenOf, logged: row => (row.onDay ? `the event on ${fullDay(row.onDay)}` : 'an event'),
+    caution: newNamesIn('name', 'words'),
     state: (row, now) => hidden(row) || (row.onDay && row.onDay < dayOf(now) ? 'Gone by' : ''),
     shown,
     check: ({ happens, onDay }) => (happens || onDay ? {} : { happens: 'Please say when it is, in words here or with a day below.' }),
@@ -121,7 +135,7 @@ export const LISTS = new Map(Object.entries({
     photo: { help: 'It is over their words.', shape: 'wide' },
     title: row => [row.name, row.speaker].filter(Boolean).join(', '), note: row => row.words, logged: row => `the words of a ${row.speaker}`,
     state: hidden, shown,
-    caution: ({ name, speaker }) => (looksWhole(name) && !/parent|carer|staff|alum|old wymondhamian|teacher|coach|sponsor|business/i.test(speaker) ? { name: ASK_AGAIN } : {}),
+    caution: (values, before) => ({ ...newNamesIn('words')(values, before), ...(looksWhole(values.name) && !/parent|carer|staff|alum|old wymondhamian|teacher|coach|sponsor|business/i.test(values.speaker) && { name: ASK_AGAIN }) }),
   },
 
   awards: {

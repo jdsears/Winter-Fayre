@@ -9,6 +9,10 @@ import { startAdmin, holds, withFile, OWNER, EDITOR } from './support/admin.js'
 import { boxesOf } from './support/forms.js'
 import { standInBucket } from './support/bucket.js'
 import { aFilm, aPhoto, fillWithPhotographs } from './support/photos.js'
+import { Away } from '../server/media/bucket.js'
+import { createMedia } from '../server/media/index.js'
+import { addPhoto, deletePhoto } from '../server/admin/photographs.js'
+import { PAGES } from '../server/pages.js'
 import { fillWithInvented } from './support/invented.js'
 import { wordsOf } from './support/site.js'
 import { PLACES } from '../server/places.js'
@@ -252,6 +256,32 @@ test('one that is only on something hidden is given to nobody but those signed i
   assert.match(wordsOf(await site.page('/')), /Apart from the photographs, the pictures of the fields and equipment are illustrations\./)
 })
 
+test('the picture of a project is given only while a page that shows it can be opened', async (t) => {
+  const site = await start(t)
+  await fillWithInvented(site.db)
+  const projects = await site.db.rows('select id, slug, status from projects where published order by status, position, id')
+  assert.ok(['funded', 'raising', 'wish'].every(status => projects.filter(p => p.status === status).length > 1))
+  for (const [i, p] of projects.entries()) {
+    p.name = String.fromCharCode(97 + i).repeat(24)
+    const { id } = await site.db.one("insert into photographs (name, words, width, height, widths, focus, agreed_by) values ($1, 'x', 1600, 1200, '{480,960,1600}', 'middle', 'Someone') returning id", [p.name])
+    await site.db.rows('update projects set photograph_id = $2 where id = $1', [p.id, id])
+    site.bucket.held.set(`${p.name}-480.webp`, { bytes: Buffer.from('x'), type: 'image/webp' })
+  }
+  const pages = ['projects', 'support', 'business', 'story']
+  const gone = new Set()
+  for (const hidden of [[], ...pages.map(p => [p]), ['projects', 'story'], pages]) {
+    await site.db.rows("update pages set published = not (key = any($1)) where key = any($2)", [hidden, pages])
+    site.app.forgetContent()
+    const seen = (await Promise.all(PAGES.map(async (page) => { const res = await site.get(page.path); return res.status === 200 ? res.text() : '' }))).join('')
+    for (const p of projects) {
+      const shown = seen.includes(p.name)
+      assert.equal(await site.statusOf(`${p.name}-480.webp`), shown ? 200 : 404, `${p.slug}, ${p.status}, with ${hidden.join(', ') || 'nothing'} hidden`)
+      if (!shown) gone.add(p.status)
+    }
+  }
+  assert.deepEqual([...gone].sort(), ['raising', 'wish'], 'some of them did go with their pages')
+})
+
 test('a photograph that is deleted is gone from every page, from its address and from the storage, at once', async (t) => {
   const site = await start(t)
   await fillWithInvented(site.db)
@@ -304,12 +334,43 @@ test('with the storage away, one is still gone from the site at once, and from t
   assert.doesNotMatch(await site.page('/'), /\/media\//)
   for (const f of [small, ...rest]) assert.equal(await site.statusOf(f), 404)
   assert.equal(site.bucket.held.size, 3)
+  // It is not asked for each of them, one after another, when it has not
+  // answered for the first.
+  site.bucket.asked.length = 0
   assert.equal(await site.app.media.sweep(), 3)
+  assert.equal(site.bucket.asked.length, 1)
   site.bucket.works = true
   assert.equal(await site.app.media.sweep(), 0)
   assert.equal(site.bucket.held.size, 0)
   assert.deepEqual(await site.db.rows('select * from loose_files'), [])
   assert.doesNotMatch(site.logged.join('\n'), new RegExp(small.slice(0, 24)))
+})
+
+test('nobody who deletes one waits for long, or is told that they could not', async (t) => {
+  const { db } = await start(t)
+  // What each does when it is asked to delete a file, and how many of the
+  // three are left there when it has been asked about them all.
+  const refuses = (first) => { let n = 0; return async () => { if (n++ < first) throw new Away(403) } }
+  for (const [what, remove, wait, gone, left] of [
+    ['never answers', () => new Promise(() => {}), 50, false, 3],
+    ['will not have one of them', refuses(1), 5000, false, 1],
+    ['is there', refuses(0), 5000, true, 0],
+  ]) {
+    const { bucket } = standInBucket()
+    const media = createMedia({ db, bucket: { ...bucket, remove }, log: {}, waits: wait })
+    const id = await addPhoto({ media, change: db.together }, { bytes: chosen, words: SHOWS, who: { id: null, name: EDITOR.name } })
+    const from = performance.now()
+    assert.deepEqual(await deletePhoto({ media, change: db.together }, { id, who: { id: null, name: EDITOR.name } }), { gone }, what)
+    assert.ok(performance.now() - from < 2000, what)
+    assert.equal((await db.rows('select * from photographs')).length, 0, what)
+    assert.equal((await db.rows('delete from loose_files returning name')).length, left, what)
+  }
+  // It has been deleted by then, whatever else goes wrong.
+  const media = createMedia({ db: { rows: async () => { throw new Error('away') } }, bucket: standInBucket().bucket, log: {} })
+  assert.equal(await media.clear(), false)
+  // Where the storage has been taken away its files are still to go.
+  await db.rows("insert into loose_files (name, clear_after) values ('a.mp4', now())")
+  assert.equal(await createMedia({ db }).sweep(), 1)
 })
 
 test('one that could not be kept leaves nothing behind', async (t) => {
@@ -343,7 +404,7 @@ test('a film plays on the home page over its photograph, silently, and in parts 
   const unsaid = await editor.send(at, { ...film, agreed: '' })
   assert.equal(unsaid.status, 422)
   assert.match(wordsOf(unsaid.page), /Please tick the box to say that the consent covers everyone shown/)
-  assert.match(wordsOf((await editor.send(at, { ...film, file: aFilm({ seconds: 42 }).bytes })).page), /That film is 42 seconds long\. Please cut it to 30 or fewer\./)
+  assert.match(wordsOf((await editor.send(at, { ...film, file: aFilm({ seconds: 42 }).bytes })).page), /That film is 42 seconds long\. Please make one of 30 or fewer\./)
   assert.equal(site.bucket.held.size, 3)
   const added = await editor.send(at, film)
   assert.deepEqual([added.status, added.to], [303, `/admin/photos/${id}?done=film#said`])
@@ -364,12 +425,19 @@ test('a film plays on the home page over its photograph, silently, and in parts 
   assert.deepEqual(await ask('bytes=0-1'), [206, `bytes 0-1/${whole.length}`, '2', whole.subarray(0, 2)])
   assert.deepEqual(await ask('bytes=100-'), [206, `bytes 100-${whole.length - 1}/${whole.length}`, String(whole.length - 100), whole.subarray(100)])
   assert.deepEqual(await ask('bytes=-10'), [206, `bytes ${whole.length - 10}-${whole.length - 1}/${whole.length}`, '10', whole.subarray(-10)])
-  assert.equal((await ask(`bytes=${whole.length}-`))[0], 416)
+  const beyond = await site.get(`/media/${p.film}.mp4`, { headers: { range: `bytes=${whole.length}-` } })
+  assert.deepEqual([beyond.status, beyond.headers.get('content-range'), beyond.headers.get('content-type'), beyond.headers.get('cache-control'), (await beyond.arrayBuffer()).byteLength], [416, `bytes */${whole.length}`, null, 'no-store', 0])
   assert.deepEqual((await ask('bytes=0-1,4-5'))[0], 200, 'one part at a time, or all of it')
   assert.deepEqual((await ask(null, 'HEAD')).slice(0, 3), [200, null, String(whole.length)])
   const head = await site.get(`/media/${p.film}.mp4`)
   assert.deepEqual([head.headers.get('content-type'), head.headers.get('accept-ranges')], ['video/mp4', 'bytes'])
   await head.body.cancel()
+
+  // It plays there and nowhere else, so nowhere else is it given.
+  await editor.press('/admin/places/home-sport/off')
+  assert.deepEqual([await site.statusOf(site.filesOf(p)[0]), await site.statusOf(`${p.film}.mp4`), (await editor.get(`/media/${p.film}.mp4`)).status], [200, 404, 200])
+  await editor.put('/admin/places/home-sport', id)
+  assert.equal(await site.statusOf(`${p.film}.mp4`), 200)
 
   // Another takes its place, and the one that was there is gone.
   await editor.send(at, { ...film, file: aFilm({ seconds: 6 }).bytes })
@@ -436,6 +504,35 @@ test('two people changing the same thing cannot do so unseen', async (t) => {
   assert.equal((await editor.fill(`/admin/photos/${mine}`, { words: ' ' })).status, 422)
   // The log never says what was said.
   assert.doesNotMatch((await site.did()).join('\n'), /Mine|Theirs|What the/)
+})
+
+test("somebody's whole name in what one shows is asked about, and may be right", async (t) => {
+  const site = await start(t)
+  const editor = await site.enter(EDITOR)
+  const ASKS = /Is this somebody's whole name: Ottoline Penhaligon\? A pupil is shown by their first name and initial only\./
+  // When it has just been added, with no need to choose the file again.
+  const { to } = await editor.send('/admin/photos/new', { words: 'Ottoline Penhaligon with the cup.' })
+  assert.match(wordsOf(await editor.page(to)), new RegExp(`It is here now, and is not on the site until it is put somewhere\\. ${ASKS.source}`))
+  const at = '/admin/photos/1'
+  assert.doesNotMatch(wordsOf(await editor.page(at)), ASKS, 'and only then')
+  // Where it is about to be put on the site.
+  const put = await editor.send('/admin/places/home-sport/new', { words: 'The cup, with Ottoline Penhaligon.' })
+  const asked = await editor.page(put.to)
+  assert.match(wordsOf(asked), ASKS)
+  assert.match(asked, /<a href="\/admin\/photos\/2">Change what it says<\/a>/)
+  assert.equal((await editor.put('/admin/places/home-sport', 2)).status, 303)
+  // And when the words are changed, if it was not in them before.
+  assert.equal((await editor.fill(at, { words: 'Ottoline Penhaligon, with the cup.' })).status, 303)
+  const more = await editor.fill(at, { words: 'Ottoline Penhaligon and Barnaby Thistle, with the cup.' })
+  assert.equal(more.status, 422)
+  assert.match(wordsOf(more.page), /This has not been saved yet\. Please look again at what is marked below\. .*Is this somebody's whole name: Barnaby Thistle\?/)
+  assert.equal(boxesOf(more.page).words, 'Ottoline Penhaligon and Barnaby Thistle, with the cup.')
+  assert.equal((await editor.post(at, { ...boxesOf(more.page), sure: 'yes' })).status, 303)
+  // Nobody is asked about anything else.
+  for (const words of ['Two hockey teams shake hands on the AstroTurf.', 'The Cricket Pavilion at Wymondham College, from the Sports Hall.', 'Ada Q. with the Long-Invented Trophy.']) {
+    const fine = await editor.send('/admin/photos/new', { words })
+    assert.doesNotMatch(wordsOf(await editor.page(fine.to)), /whole name/, words)
+  }
 })
 
 test('with nowhere to keep them, the admin says so and the site is whole', async (t) => {

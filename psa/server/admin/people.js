@@ -93,13 +93,18 @@ export function createPeople({ db, now = () => Date.now() }) {
 // always an owner: whatever would leave none is refused, and two owners
 // taking each other off at the same moment take turns.
 export const NO_OWNER = 'no owner'
+export const CHANGED = 'changed'
 const owners = async (q) => {
   await q.rows('lock table admins in share row exclusive mode')
   return (await q.rows("select id from admins where role = 'owner'")).map(r => r.id)
 }
 
-export async function changePerson(q, id, { name, role }) {
+// seen is what the form was drawn from. If someone else has changed them
+// since, an older page must not give back what was taken away.
+export async function changePerson(q, id, { name, role }, seen) {
   const now = await owners(q)
+  const is = await q.one('select changed_at::text as seen from admins where id = $1', [id])
+  if (is && is.seen !== seen) return CHANGED
   if (role !== 'owner' && now.length === 1 && now[0] === id) return NO_OWNER
   return q.one('update admins set name = $2, role = $3, changed_at = now() where id = $1 returning id', [id, name, role])
 }

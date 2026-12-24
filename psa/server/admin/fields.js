@@ -10,6 +10,8 @@
 //   ask       what to say when it is empty. Without one it may be
 //   options   for a choice: [{ value, label }]
 //   starts    what a new entry has in it
+//   when      that it is asked only of some entries, and is something to be
+//             done and not something kept
 //
 // Reading one gives { value } or { wrong }, and the value is what is kept.
 

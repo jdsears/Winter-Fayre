@@ -4,9 +4,9 @@
 import { readAll, showAll } from '../fields.js'
 import { note } from '../log.js'
 import { idOf } from '../index.js'
-import { changePerson, removePerson, NO_OWNER, ROLES } from '../people.js'
+import { changePerson, removePerson, CHANGED, NO_OWNER, ROLES } from '../people.js'
 import { renderPeople, renderPerson, renderRemove } from '../../render/admin/people.js'
-import { STALE } from './lists.js'
+import { STALE, THEIRS } from './lists.js'
 
 const NAME = { id: 'name', label: 'Name', help: 'As it will read in the log.', most: 80, ask: 'Please give their name.' }
 const ROLE = { id: 'role', kind: 'choice', spelled: true, label: 'What they may change', options: ROLES, starts: 'editor' }
@@ -46,21 +46,23 @@ export function peopleRoutes(router, desk) {
   router.get('/people/:person', async (req, res) => {
     const person = await find(req)
     if (!person) return desk.gone(req, res, list)
-    await desk.show(req, res, renderPerson(desk.view(req), { person, fields: [NAME, ROLE], form: { typed: showAll([NAME, ROLE], person), errors: {}, seen: '' } }))
+    await desk.show(req, res, renderPerson(desk.view(req), { person, fields: [NAME, ROLE], form: { typed: showAll([NAME, ROLE], person), errors: {}, seen: person.seen } }))
   })
   router.post('/people/:person', async (req, res) => {
     const person = await find(req)
     if (!person) return desk.gone(req, res, list)
     const { typed, values, errors } = readAll([NAME, ROLE], req.body)
-    const again = (said, status = 422) => desk.show(req, res, renderPerson(desk.view(req), { person, fields: [NAME, ROLE], form: { typed, errors, seen: '' }, said }), status)
+    const form = { typed, errors, seen: String(req.body.seen || '') }
+    const again = (said, status = 422) => desk.show(req, res, renderPerson(desk.view(req), { person, fields: [NAME, ROLE], form, said }), status)
     if (!desk.ours(req)) return again(STALE, 403)
     if (Object.keys(errors).length) return again()
     const done = await desk.change(async (q) => {
-      const out = await changePerson(q, person.id, values)
-      if (out && out !== NO_OWNER && (values.name !== person.name || values.role !== person.role)) await note(q, req.who, person.id === req.who.id && values.role === person.role ? 'changed their own name' : `changed ${values.name} in People: ${[values.name !== person.name && 'their name', values.role !== person.role && `now an ${values.role}`].filter(Boolean).join(', ')}`, { owners: true })
+      const out = await changePerson(q, person.id, values, form.seen)
+      if (out?.id && (values.name !== person.name || values.role !== person.role)) await note(q, req.who, person.id === req.who.id && values.role === person.role ? 'changed their own name' : `changed ${values.name} in People: ${[values.name !== person.name && 'their name', values.role !== person.role && `now an ${values.role}`].filter(Boolean).join(', ')}`, { owners: true })
       return out
     })
     if (done === NO_OWNER) return again(LAST, 409)
+    if (done === CHANGED) { form.seen = person.seen; return again(THEIRS, 409) }
     if (!done) return desk.gone(req, res, list)
     desk.go(res, person.id === req.who.id && values.role !== 'owner' ? '/admin' : `/admin/people?done=saved&entry=${person.id}#e${person.id}`)
   })
@@ -75,7 +77,7 @@ export function peopleRoutes(router, desk) {
     if (!person) return desk.gone(req, res, list)
     const done = await desk.change(async (q) => {
       const out = await removePerson(q, person.id)
-      if (out && out !== NO_OWNER) await note(q, req.who, person.id === req.who.id ? 'took themselves off the list of people' : `took ${person.name} off the list of people`, { owners: true })
+      if (out?.id) await note(q, req.who, person.id === req.who.id ? 'took themselves off the list of people' : `took ${person.name} off the list of people`, { owners: true })
       return out
     })
     if (done === NO_OWNER) return desk.show(req, res, renderRemove(desk.view(req), { person, said: LAST }), 409)

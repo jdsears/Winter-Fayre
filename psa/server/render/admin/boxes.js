@@ -6,6 +6,10 @@
 // that says so (needed) must be ticked, and a choice may be drawn with
 // every one of its options spelled out (spelled).
 //
+// None of them tells the browser to forget what is typed in it
+// (autocomplete="off"). One that is told so gives nothing back to someone
+// who was signed out as they saved, and goes back to the page before.
+//
 // form   the form as it stands:
 //   typed      what is in each box
 //   errors     what is wrong, by field
@@ -18,8 +22,8 @@ const pairs = (f, form) => html`<fieldset class="field facts" id="box-${f.id}">
       <legend>${f.label} <span class="field-note">(if you like)</span></legend>
       ${about(f, form)}
       ${form.typed[f.id].map((p, i) => html`<div class="fact">
-        <label class="field"><span>Figure ${i + 1}</span><input name="${f.id}-figure-${i + 1}" value="${p.figure}" maxlength="12" autocomplete="off"></label>
-        <label class="field"><span>What it is</span><input name="${f.id}-words-${i + 1}" value="${p.words}" maxlength="90" autocomplete="off"></label>
+        <label class="field"><span>Figure ${i + 1}</span><input name="${f.id}-figure-${i + 1}" value="${p.figure}" maxlength="12"></label>
+        <label class="field"><span>What it is</span><input name="${f.id}-words-${i + 1}" value="${p.words}" maxlength="90"></label>
       </div>
       `)}
     </fieldset>
@@ -35,7 +39,7 @@ export function box(f, form) {
   if (f.kind === 'facts') return pairs(f, form)
   const value = form.typed[f.id]
   const wrong = form.errors[f.id] || form.cautions?.[f.id]
-  if (f.kind === 'tick') return html`${tick(f.label, html`name="${f.id}" value="yes"${f.needed && html` required`}`, value)}
+  if (f.kind === 'tick') return html`${f.help && about(f, form)}${tick(f.label, html`name="${f.id}" value="yes"${f.needed && html` required`}${f.help && html` aria-describedby="help-${f.id}"`}`, value)}
     `
   if (f.spelled) return html`<fieldset class="field ticks" id="box-${f.id}">
       <legend>${f.label}</legend>
@@ -51,13 +55,13 @@ export function box(f, form) {
     words: () => several,
     lines: () => several,
     paragraphs: () => several,
-    money: () => html`<span class="pounds"><span aria-hidden="true">£</span><input ${shared} value="${value}" inputmode="decimal" autocomplete="off"></span>`,
-    number: () => html`<input ${shared} value="${value}" inputmode="numeric" autocomplete="off">`,
+    money: () => html`<span class="pounds"><span aria-hidden="true">£</span><input ${shared} value="${value}" inputmode="decimal"></span>`,
+    number: () => html`<input ${shared} value="${value}" inputmode="numeric">`,
     day: () => html`<input type="date" ${shared} value="${value}" min="2000-01-01" max="2099-12-31">`,
-    link: () => html`<input ${shared} value="${value}" inputmode="url" autocapitalize="none" autocomplete="off" spellcheck="false">`,
-    email: () => html`<input type="email" ${shared} value="${value}" autocapitalize="none" autocomplete="${f.fills || 'off'}" spellcheck="false">`,
+    link: () => html`<input ${shared} value="${value}" inputmode="url" autocapitalize="none" spellcheck="false">`,
+    email: () => html`<input type="email" ${shared} value="${value}" autocapitalize="none" ${f.fills && html` autocomplete="${f.fills}"`} spellcheck="false">`,
     choice: () => html`<select ${shared}>${f.options.map(o => html`<option value="${o.value}"${String(o.value) === String(value) && html` selected`}>${o.label}</option>`)}</select>`,
-    line: () => html`<input ${shared} value="${value}" autocomplete="off"${f.suggests?.length > 0 && html` list="was-${f.id}"`}>${f.suggests?.length > 0 && html`<datalist id="was-${f.id}">${f.suggests.map(s => html`<option value="${s}"></option>`)}</datalist>`}`,
+    line: () => html`<input ${shared} value="${value}"${f.suggests?.length > 0 && html` list="was-${f.id}"`}>${f.suggests?.length > 0 && html`<datalist id="was-${f.id}">${f.suggests.map(s => html`<option value="${s}"></option>`)}</datalist>`}`,
   }[f.kind || 'line']
   return html`<div class="field${['money', 'number', 'day'].includes(f.kind) && ' field-short'}">
       <label for="box-${f.id}">${f.label}${!f.ask && !f.always && f.kind !== 'choice' && html` <span class="field-note">(if you like)</span>`}</label>

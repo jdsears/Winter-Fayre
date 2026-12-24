@@ -3,14 +3,16 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { once } from 'node:events'
 import { cpSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { migrate, migrationFiles, stateOf } from '../server/migrate.js'
 import { createDb } from '../server/db.js'
 import { PAGES } from '../server/pages.js'
-import { corner } from './support/site.js'
+import { corner, TEST_DATABASE_URL } from './support/site.js'
 
 const fresh = async (t) => (await corner(t)).db
 
@@ -129,6 +131,70 @@ test('several changes together all happen, or none do', async (t) => {
     throw new Error('changed my mind')
   }), /changed my mind/)
   assert.equal((await db.one("select count(*) as n from projects where status = 'wish'")).n, 4)
+})
+
+// The way to the database, which can go quiet: what is sent is taken, and
+// nothing ever comes back, as when a machine on the way has lost its place.
+async function wayTo(t) {
+  const real = new URL(TEST_DATABASE_URL)
+  const open = new Set()
+  const relay = net.createServer((near) => {
+    const far = net.connect(Number(real.port) || 5432, real.hostname)
+    const one = { near, far, quiet: false }
+    open.add(one)
+    near.on('data', part => one.quiet || far.write(part))
+    far.on('data', part => one.quiet || near.write(part))
+    for (const [end, other] of [[near, far], [far, near]]) end.on('error', () => {}).on('close', () => { other.destroy(); open.delete(one) })
+  }).listen(0, '127.0.0.1')
+  await once(relay, 'listening')
+  t.after(() => { for (const { near } of open) near.destroy(); relay.close() })
+  const url = new URL(real)
+  url.host = `127.0.0.1:${relay.address().port}`
+  return { url: url.href, open, goQuiet() { for (const one of open) one.quiet = true } }
+}
+const inTime = (work, ms = 3000) => Promise.race([work, new Promise((_, reject) => { setTimeout(() => reject(new Error('It waited for ever')), ms).unref() })])
+
+test('a connection that goes quiet is given up on, and another takes its place', async (t) => {
+  const way = await wayTo(t)
+  const db = createDb({ url: way.url, max: 2, patience: 200 })
+  t.after(() => db.close())
+  const ask = async () => (await db.one('select 7 as n')).n
+  assert.equal(await ask(), 7)
+  assert.equal(await inTime(db.together(q => q.one('select 7 as n'))).then(r => r.n), 7)
+
+  // Something asked by itself, by as many as there is room for.
+  await Promise.all([ask(), ask()])
+  way.goQuiet()
+  for (const one of await Promise.allSettled([ask(), ask()].map(p => inTime(p)))) assert.match(String(one.reason), /Query read timeout/)
+  assert.equal(await inTime(ask()), 7)
+
+  // And part of the way through a change, which is not made.
+  for (const when of ['before', 'during']) {
+    const change = db.together(async (q) => {
+      if (when === 'before') way.goQuiet()
+      await q.one('select 7 as n')
+      way.goQuiet()
+      return q.one('select 8 as n')
+    })
+    await assert.rejects(inTime(change), /Query read timeout/)
+    assert.equal(await inTime(ask()), 7, when)
+    assert.equal((await inTime(db.together(q => q.one('select 7 as n')))).n, 7, when)
+  }
+  assert.ok(way.open.size <= 2, 'none of those is still held')
+})
+
+test('a connection that cannot undo what it began is not used again', async (t) => {
+  const db = createDb({ url: TEST_DATABASE_URL, max: 1 })
+  t.after(() => db.close())
+  const which = async () => (await db.one('select pg_backend_pid() as pid')).pid
+  const first = await which()
+  await assert.rejects(db.together(async () => { throw new Error('changed my mind') }), /changed my mind/)
+  assert.equal(await which(), first, 'one that can is')
+  await assert.rejects(inTime(db.together(q => q.rows('select pg_terminate_backend(pg_backend_pid())'))))
+  assert.notEqual(await inTime(which()), first)
+  // Nor does the database keep what a lost one was holding for long.
+  assert.equal((await db.one('show idle_in_transaction_session_timeout')).idle_in_transaction_session_timeout, '20s')
+  assert.equal((await db.one('show statement_timeout')).statement_timeout, '10s')
 })
 
 test('a database that is not there is said to be away', async () => {

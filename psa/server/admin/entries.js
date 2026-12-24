@@ -7,6 +7,7 @@
 
 import { isSame } from './fields.js'
 import { note } from './log.js'
+import { slugFrom } from './slugs.js'
 
 const columnOf = (f) => f.column || f.id.replace(/[A-Z]/g, c => `_${c.toLowerCase()}`)
 const columns = (list) => [
@@ -20,23 +21,22 @@ export const all = async (db, list) => (await db.rows(`select ${columns(list)} f
 export const one = async (db, list, id) => made(list, await db.one(`select ${columns(list)} from ${list.table} where id = $1`, [id]))
 export const calls = (list, row) => (list.logged ? list.logged(row) : list.title(row))
 
-// What there is to choose from in its fields, as things are now, and what
-// has been typed in them before.
-export async function fieldsOf(db, list) {
+// What is asked about an entry, or about a new one: with what there is to
+// choose from as things are now, and what has been typed before.
+export async function fieldsOf(db, list, row = null, now = Date.now()) {
   const sports = list.fields.some(f => f.id === 'sportId') ? await db.rows('select id, name from sports order by position, id') : []
-  return Promise.all(list.fields.map(async f => ({
+  return Promise.all(list.fields.filter(f => !f.when || (row && f.when(row, now))).map(async f => ({
     ...f,
+    ...(typeof f.help === 'function' && { help: f.help(row) }),
     ...(f.options && { options: f.options({ sports }) }),
     ...(f.suggests && { suggests: (await db.rows(`select distinct ${columnOf(f)} as word from ${list.table} where ${columnOf(f)} <> '' order by 1 limit 80`)).map(r => r.word) }),
   })))
 }
 
-// The address of an entry, made once from its name: a link to it goes on
-// working whatever it is called later.
-const slugFrom = (text) => text.normalize('NFKD').replace(/[\u0300-\u036f'\u2019]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 60).replace(/^-+|-+$/g, '') || 'entry'
-async function freeSlug(q, table, text) {
+// An address made from what an entry is called, that no other has.
+async function freeSlug(q, table, text, own = 0) {
   const start = slugFrom(text)
-  const taken = new Set((await q.rows(`select slug from ${table} where left(slug, $2) = $1`, [start, start.length])).map(r => r.slug))
+  const taken = new Set((await q.rows(`select slug from ${table} where left(slug, $2) = $1 and id <> $3`, [start, start.length, own])).map(r => r.slug))
   let slug = start
   for (let n = 2; taken.has(slug); n++) slug = `${start}-${n}`
   return slug
@@ -49,12 +49,19 @@ export const CHANGED = 'changed'
 // form was drawn from. If someone else has saved it since, theirs is not
 // written over, and the answer is CHANGED.
 export async function save(q, list, { id = null, seen, values, who, now }) {
+  // Two people adding something of the same name at once take turns, so
+  // that each has an address of its own.
+  if (list.slug) await q.rows(`lock table ${list.table} in share row exclusive mode`)
   const before = id && made(list, await q.one(`select ${columns(list)} from ${list.table} where id = $1 for update`, [id]))
   if (id && !before) return GONE
   if (id && seen !== before.seen) return CHANGED
   const kept = Object.entries(list.keep ? list.keep(values, before, now) : values).map(([key, value]) => { const f = list.fields.find(x => x.id === key); return [f ? columnOf(f) : key, value] })
   if (id) {
-    const changed = list.fields.filter(f => !isSame(before[f.id], values[f.id])).map(f => f.label.toLowerCase())
+    const changed = list.fields.filter(f => !f.when && !isSame(before[f.id], values[f.id])).map(f => f.label.toLowerCase())
+    if (list.moves?.(before, values, now)) {
+      const slug = await freeSlug(q, list.table, values[list.slug], id)
+      if (slug !== before.slug) { kept.push(['slug', slug]); changed.push('its address') }
+    }
     if (!changed.length) return before
     await q.rows(`update ${list.table} set ${kept.map(([column], i) => `${column} = $${i + 2}`).join(', ')}, changed_at = now() where id = $1`, [id, ...kept.map(([, v]) => v)])
     const after = await one(q, list, id)

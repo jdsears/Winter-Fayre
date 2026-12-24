@@ -2,9 +2,11 @@
 //
 // A copy is kept for a few seconds, so a rush of visitors is one
 // question to the database and not hundreds, and is thrown away the
-// moment anything is changed in the admin (forget). If the database
-// cannot be reached, the last copy goes on being shown. With none to
-// show, whoever asked is told, and says so to the visitor.
+// moment anything is changed in the admin (forget), along with anything
+// that was being read at that moment: what has been taken down is never
+// shown again. If the database cannot be reached, the last copy goes on
+// being shown. With none to show, whoever asked is told, and says so to
+// the visitor.
 //
 // Only what may be seen is read: nothing hidden, no draft, and nothing
 // about a page that is itself hidden. A page cannot show by mistake what
@@ -48,6 +50,11 @@ const linesOf = (text) => text.split(/\r?\n/).map(l => l.trim()).filter(Boolean)
 const PHOTO_LINE = /^\s*\[photo (\d{1,9})\]\s*$/gim
 export const photosIn = (body) => [...body.matchAll(PHOTO_LINE)].map(m => Number(m[1]))
 
+// The page that shows the picture of a project. The home page shows those
+// that have been funded, and the first of those being raised for and of
+// those wished for. The rest are each on one other.
+const pageOf = (project, i, all) => (project.status === 'funded' || all.find(p => p.status === project.status) === project ? 'home' : project.status === 'raising' ? 'story' : 'projects')
+
 // built   the pages that have been written (server/render/index.js)
 export function createContent({ db, built, now = () => Date.now(), log = console }) {
   let kept = null
@@ -70,17 +77,20 @@ export function createContent({ db, built, now = () => Date.now(), log = console
     // when there is somewhere to go.
     const to = (key) => (isOpen(key) ? pageByKey(key).path : null)
 
-    // A photograph is a visitor's to see only while it is beside something
-    // they may see (media/index.js), so each is marked as it is given out.
+    // A photograph is a visitor's to have only while it is on a page they may
+    // see (media/index.js), so each is marked as it is given out. So is a
+    // film, which plays in fewer places than its photograph is shown in.
     const photographs = new Map(got.photographs.map(p => [p.id, p]))
     const seen = new Map()
-    const photoOf = (id, page = null) => {
+    const films = []
+    const photoOf = (id, page) => {
       const photo = photographs.get(id) || null
-      if (photo && (!page || isOpen(page))) seen.set(id, photo)
+      if (photo && isOpen(page)) seen.set(id, photo)
       return photo
     }
     const withPhoto = (page) => ({ photographId, ...rest }) => ({ ...rest, photo: photoOf(photographId, page) })
     const places = new Map(got.places.filter(p => PLACES[p.key]).map(p => [p.key, photoOf(p.photographId, PLACES[p.key].page)]))
+    for (const [key, photo] of places) if (PLACES[key].film && photo?.film && isOpen(PLACES[key].page)) films.push(photo.film)
 
     // What is about a page that is hidden goes with it.
     const stays = ({ leadsTo }) => !leadsTo || leadsTo === 'give' || isOpen(leadsTo)
@@ -91,8 +101,8 @@ export function createContent({ db, built, now = () => Date.now(), log = console
     const stories = got.stories.filter(stays).map(withPhoto('news'))
       .map(s => ({ ...s, path: s.body ? `/news/${s.slug}` : s.leadsTo === 'give' ? '/give' : to(s.leadsTo) }))
     const storyPages = isOpen('news') ? stories.filter(s => s.body) : []
-    for (const s of storyPages) for (const id of photosIn(s.body)) photoOf(id)
-    const projects = got.projects.map(withPhoto())
+    for (const s of storyPages) for (const id of photosIn(s.body)) photoOf(id, 'news')
+    const projects = got.projects.map((p, i, all) => withPhoto(pageOf(p, i, all))(p))
     const byStatus = (status) => projects.filter(p => p.status === status)
     // Something that can still be given to, by the name in its address.
     const fund = (slug) => projects.find(p => p.slug === slug && p.status !== 'funded') || null
@@ -135,16 +145,24 @@ export function createContent({ db, built, now = () => Date.now(), log = console
         return places.get(key) || null
       },
       photo: id => photographs.get(id) || null,
-      // All of those that a visitor may see.
-      get photographs() { return [...seen.values()] },
+      // All of those that a visitor may see, and the names of the films.
+      photographs: [...seen.values()],
+      films,
     }
   }
 
   return {
     async get() {
       if (kept && now() - at < KEPT_FOR_MS) return kept
-      // Everyone who asks at the same moment waits for the one answer.
-      asking ||= read().then((fresh) => { kept = fresh; at = now(); return fresh }).finally(() => { asking = null })
+      // Everyone who asks at the same moment waits for the one answer. It is
+      // kept only if nothing has been changed since it was asked for.
+      if (!asking) {
+        const mine = read().then((fresh) => {
+          if (asking === mine) { kept = fresh; at = now() }
+          return fresh
+        }).finally(() => { if (asking === mine) asking = null })
+        asking = mine
+      }
       try {
         return await asking
       } catch (err) {
@@ -155,7 +173,7 @@ export function createContent({ db, built, now = () => Date.now(), log = console
         return kept
       }
     },
-    forget() { at = -Infinity },
+    forget() { kept = null; asking = null },
     // For the admin: the site as it would be, and which pages there are
     // to show at all.
     readWith: read,

@@ -35,6 +35,8 @@ export async function stateOf(db) {
 
 export async function migrate(db, { folder = FOLDER, log = () => {} } = {}) {
   const client = await db.pool.connect()
+  // Should it drop, whatever is asked of it next says so.
+  client.on('error', () => {})
   const done = []
   try {
     await client.query('select pg_advisory_lock($1)', [TURN])
@@ -54,7 +56,7 @@ export async function migrate(db, { folder = FOLDER, log = () => {} } = {}) {
         await client.query('insert into migrations (name, fingerprint) values ($1, $2)', [name, fingerprint])
         await client.query('commit')
       } catch (err) {
-        await client.query('rollback')
+        await client.query('rollback').catch(() => {})
         throw new Error(`${name} could not be run: ${err.message}`)
       }
       done.push(name)

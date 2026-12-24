@@ -6,6 +6,7 @@
 // view   as for any page (../layout.js), and:
 //   who      who is signed in, or null
 //   token    what each change must carry (../../admin/index.js)
+//   once     the number of this page's forms (../../admin/once.js)
 
 import { html } from '../../html.js'
 import { typeset } from '../../typeset.js'
@@ -62,7 +63,7 @@ ${who && html`<footer class="desk-foot">
 </html>`}\n`)
 }
 
-export const tokenIn = (view) => html`<input type="hidden" name="token" value="${view.token}">`
+export const tokenIn = (view) => html`<input type="hidden" name="token" value="${view.token}"><input type="hidden" name="once" value="${view.once}">`
 
 // What has just been done, said once.
 export const doneBox = (words, id = 'said') => words && html`<p class="done" id="${id}" role="status" tabindex="-1">${words}</p>`

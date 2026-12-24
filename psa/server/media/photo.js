@@ -10,6 +10,10 @@ export const WIDTHS = [480, 960, 1600]
 // The largest any phone takes is about this many points. A small file can
 // hold a far larger picture than that, made to use up a server's memory.
 const MOST_POINTS = 120 * 1000 * 1000
+// How many times as wide as it is high one may be, and how many times as
+// high as it is wide. A phone's widest view is within these. A longer strip
+// would be a thread across a page, or a page by itself.
+const STRIP = { wide: 6, high: 3 }
 
 // What is wrong with a file, in words for whoever chose it.
 export class Unusable extends Error {}
@@ -53,8 +57,10 @@ export const readPhoto = (bytes) => inTurn(async () => {
   let data
   let info
   try {
-    ({ data, info } = await sharp(bytes, { failOn: 'error', limitInputPixels: MOST_POINTS })
-      // As the camera says that it was held.
+    // As the camera says that it was held.
+    const { width, height } = (await sharp(bytes, { limitInputPixels: MOST_POINTS }).metadata()).autoOrient
+    if (width > height * STRIP.wide || height > width * STRIP.high) throw new Unusable(`That picture is a long strip, ${width > height ? 'too low' : 'too narrow'} to be shown well. Please cut it to a shape more like a photograph, and choose that.`)
+    ;({ data, info } = await sharp(bytes, { failOn: 'error', limitInputPixels: MOST_POINTS })
       .autoOrient()
       .resize({ width: WIDTHS.at(-1), withoutEnlargement: true })
       .flatten({ background: '#ffffff' })
@@ -62,6 +68,7 @@ export const readPhoto = (bytes) => inTurn(async () => {
       .raw()
       .toBuffer({ resolveWithObject: true }))
   } catch (err) {
+    if (err instanceof Unusable) throw err
     if (/pixel limit/i.test(err.message)) throw new Unusable('That picture is too large. Please save a smaller copy of it, about 4,000 pixels across, and choose that.')
     throw new Unusable(kind === 'heic' ? HEIC : BROKEN)
   }

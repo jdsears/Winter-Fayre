@@ -122,40 +122,47 @@ test('what is to stay in a photograph is shown as it is chosen', () => {
   expect([...has]).toEqual(['photo'])
 })
 
-// A form, of which only what is typed in it is looked at.
-function keep({ said = false } = {}) {
-  const typed = { title: 'As it was' }
-  const form = Object.assign(new EventTarget(), { querySelector: () => (said ? {} : null) })
+// A form with a box of each kind, as a browser has them: what the page
+// had in each, and what is in it now.
+function keep({ said = false, title = 'As it was' } = {}) {
+  const boxes = {
+    token: { type: 'hidden', defaultValue: 'x', value: 'x' },
+    title: { type: 'text', defaultValue: 'As it was', value: title },
+    words: { type: 'textarea', defaultValue: 'One.\nTwo.', value: 'One.\nTwo.' },
+    kind: { type: 'select-one', options: [{ defaultSelected: false }, { defaultSelected: true }], selectedIndex: 1 },
+    sport: { type: 'select-one', options: [{ defaultSelected: false }, { defaultSelected: false }], selectedIndex: 0 },
+    shown: { type: 'checkbox', defaultChecked: true, checked: true, defaultValue: 'yes', value: 'yes' },
+    left: { type: 'radio', defaultChecked: false, checked: false, defaultValue: 'left', value: 'left' },
+    file: { type: 'file', files: [], defaultValue: '', value: '' },
+    save: { type: 'submit', value: 'save' },
+  }
+  const form = Object.assign(new EventTarget(), { querySelector: () => (said ? {} : null), elements: Object.values(boxes) })
   const page = new EventTarget()
-  const Real = globalThis.FormData
-  globalThis.FormData = class { *[Symbol.iterator]() { yield* Object.entries(typed) } }
   startKeep(form, page)
   const leaving = () => { const e = happens('beforeunload'); page.dispatchEvent(e); return !e.defaultPrevented }
-  return { typed, form, page, leaving, done: () => { globalThis.FormData = Real } }
+  return { ...boxes, form, page, leaving }
 }
 
 test('leaving asks first only when something has been typed and not saved', () => {
   const at = keep()
   expect(at.leaving()).toBe(true)
-  at.typed.title = 'Half typed'
-  expect(at.leaving()).toBe(false)
-  at.typed.title = 'As it was'
-  expect(at.leaving()).toBe(true)
+  for (const [box, what, to] of [['title', 'value', 'Half typed'], ['title', 'value', ''], ['words', 'value', 'One.'], ['kind', 'selectedIndex', 0], ['sport', 'selectedIndex', 1], ['shown', 'checked', false], ['left', 'checked', true], ['file', 'files', [{ name: 'match.jpg' }]]]) {
+    const was = at[box][what]
+    at[box][what] = to
+    expect(at.leaving(), `${box}: ${to}`).toBe(false)
+    at[box][what] = was
+    expect(at.leaving(), box).toBe(true)
+  }
   // Pressing Save is not leaving it.
-  at.typed.title = 'Ready'
+  at.title.value = 'Ready'
   at.form.dispatchEvent(happens('submit'))
   expect(at.leaving()).toBe(true)
   // Coming back to it is.
   at.page.dispatchEvent(happens('pageshow'))
   expect(at.leaving()).toBe(false)
-  // A file that has been chosen would have to be chosen again.
-  at.typed.title = 'As it was'
-  expect(at.leaving()).toBe(true)
-  at.typed.file = { name: 'match.jpg' }
-  expect(at.leaving()).toBe(false)
-  at.done()
   // One that came back with something to put right has not been saved yet.
-  const back = keep({ said: true })
-  expect(back.leaving()).toBe(false)
-  back.done()
+  expect(keep({ said: true }).leaving()).toBe(false)
+  // Nor has one that someone came back to with the Back button, where the
+  // browser has put what they typed in it before the script begins.
+  expect(keep({ title: 'Typed before' }).leaving()).toBe(false)
 })

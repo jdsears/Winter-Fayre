@@ -6,11 +6,14 @@
 // And a year of winners at once: every trophy there is, with a box for who
 // won it.
 
+import crypto from 'node:crypto'
+import { tidy } from '../forms.js'
 import { note } from './log.js'
 import { looksWhole } from './names.js'
 
 const COLUMNS = ['year', 'award', 'category', 'detail', 'winner']
 export const MOST_ROWS = 2000
+export const MOST_LETTERS = 120
 
 // A CSV file as rows of values. A value may be in speech marks, and may
 // then have commas and new lines of its own.
@@ -49,7 +52,7 @@ export function readWinners(text) {
     const key = JSON.stringify([year, w.award, w.category, w.detail])
     if (year < 1950 || year > 2100) wrong.push(`${line} has no year.`)
     else if (!w.award || !w.winner) wrong.push(`${line} has no ${w.award ? 'winner' : 'award'}.`)
-    else if (COLUMNS.some(c => w[c].length > 120)) wrong.push(`${line} has more than 120 letters in one place.`)
+    else if (COLUMNS.some(c => w[c].length > MOST_LETTERS)) wrong.push(`${line} has more than ${MOST_LETTERS} letters in one place.`)
     else if (seen.has(key)) wrong.push(`${line} is a second winner of the same award in ${year}.`)
     else winners.push({ ...w, year })
     seen.add(key)
@@ -92,17 +95,54 @@ export async function putIn(q, winners, { who, did, drop = [] }) {
 }
 
 // Every trophy there is, in the order the page has them, and who won it in
-// one year if anyone did.
+// one year if anyone did (winner), and whether that is kept off the site
+// (hidden).
+//   key   what says which it is
+//   box   and the same as part of the name of its box. A browser that goes
+//         back to a page puts what was typed in boxes of the same name, so
+//         a box is never named by where it stands in the list
+const trophy = (award, category, detail) => { const key = JSON.stringify([award, category, detail]); return { key, box: crypto.createHash('sha256').update(key).digest('hex').slice(0, 16), award, category, detail } }
 export async function trophies(db, year) {
   const rows = await db.rows('select year, award, category, detail, winner, published from awards order by position, id')
   const list = new Map()
   for (const r of rows) {
-    const key = JSON.stringify([r.award, r.category, r.detail])
-    if (!list.has(key)) list.set(key, { key, award: r.award, category: r.category, detail: r.detail, winner: '' })
-    if (r.year === year) list.get(key).winner = r.winner
+    const it = trophy(r.award, r.category, r.detail)
+    if (!list.has(it.key)) list.set(it.key, { ...it, winner: '' })
+    if (r.year === year) Object.assign(list.get(it.key), { winner: r.winner, hidden: !r.published })
   }
   // Those of one award together, however they were added.
   return [...Map.groupBy(list.values(), t => t.award).values()].flat()
+}
+
+// What was sent from the page of a year: each trophy on it, with what was
+// in its box when the page was drawn (was) and what is in it now (winner).
+export function readYear(body) {
+  const list = new Map()
+  for (const [name, value] of Object.entries(body)) {
+    if (!name.startsWith('key-')) continue
+    let parts = null
+    try { parts = JSON.parse(value) } catch {}
+    if (!Array.isArray(parts) || parts.length !== 3 || !parts[0] || !parts.every(p => typeof p === 'string' && p.length <= MOST_LETTERS)) continue
+    const it = trophy(...parts)
+    list.set(it.key, { ...it, was: tidy(body[name.replace('key', 'was')]), winner: tidy(body[name.replace('key', 'winner')]) })
+  }
+  return [...list.values()]
+}
+
+// Saves the boxes that were changed, and leaves the rest alone: the page
+// may have been open for an hour, and what the others say may be older
+// than what is there. If someone else has changed one of the same boxes
+// since, nothing is saved, and the answer is a map from each such trophy to
+// who is there now.
+export async function saveYear(q, sent, { year, who, did }) {
+  await q.rows('lock table awards in share row exclusive mode')
+  const now = new Map((await trophies(q, year)).map(t => [t.key, tidy(t.winner)]))
+  const changed = sent.filter(t => t.winner !== t.was)
+  const theirs = changed.filter(t => ![t.was, t.winner].includes(now.get(t.key) || ''))
+  if (theirs.length) return new Map(theirs.map(t => [t.key, now.get(t.key) || '']))
+  const of = ({ award, category, detail, winner }) => ({ year, award, category, detail, winner })
+  await putIn(q, changed.filter(t => t.winner).map(of), { who, did, drop: changed.filter(t => !t.winner).map(of) })
+  return null
 }
 export const yearsOf = async (db) => (await db.rows('select distinct year from awards order by year desc')).map(r => r.year)
 

@@ -2,6 +2,7 @@
 
 import { html } from '../../html.js'
 import { listed } from '../../figures.js'
+import { MOST_LETTERS } from '../../admin/awards.js'
 import { ASK_AGAIN } from '../../admin/names.js'
 import { screen, tokenIn, doneBox, saidBox } from './frame.js'
 import { arrowUp, arrowDown } from './icons.js'
@@ -12,7 +13,6 @@ const nameOf = (t) => [t.category, t.detail].filter(Boolean).join(', ') || t.awa
 
 export function renderYear(view, { year, years, list, form, done }) {
   const { errors, whole = [], said } = form
-  let n = 0
   return screen(view, {
     title: `Winners in ${year}`,
     back,
@@ -23,11 +23,11 @@ export function renderYear(view, { year, years, list, form, done }) {
     ${doneBox(done)}${saidBox(said)}
     ${[...Map.groupBy(list, t => t.award)].map(([award, trophies]) => html`<fieldset class="fund">
       <legend class="fund-name">${award}</legend>
-      ${trophies.map((t) => { const i = n++; const wrong = errors[t.key] || (whole.includes(t.key) && ASK_AGAIN); return html`<div class="field">
-        <input type="hidden" name="key-${i}" value="${t.key}">
-        <label for="winner-${i}">${nameOf(t)}</label>
-        ${wrong && html`<p class="field-wrong" id="wrong-${i}">${wrong}</p>`}
-        <input id="winner-${i}" name="winner-${i}" value="${t.winner}" maxlength="120" autocomplete="off"${wrong && html` aria-invalid="true" aria-describedby="wrong-${i}"`}>
+      ${trophies.map((t) => { const wrong = errors[t.key] || (whole.includes(t.key) && ASK_AGAIN); return html`<div class="field">
+        <input type="hidden" name="key-${t.box}" value="${t.key}"><input type="hidden" name="was-${t.box}" value="${t.was ?? t.winner}">
+        <label for="winner-${t.box}">${nameOf(t)}${t.hidden && html` <span class="field-note">(hidden from the site)</span>`}</label>
+        ${wrong && html`<p class="field-wrong" id="wrong-${t.box}">${wrong}</p>`}
+        <input id="winner-${t.box}" name="winner-${t.box}" value="${t.winner}" maxlength="${MOST_LETTERS}"${wrong && html` aria-invalid="true" aria-describedby="wrong-${t.box}"`}>
       </div>
       ` })}
     </fieldset>

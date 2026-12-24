@@ -61,7 +61,7 @@ export function createApp({ db, origin = 'http://localhost:3000', production = f
   const counts = createCounts({ db, now, log })
   const preview = createPreview({ password: previewPassword, secret, production, now })
   const forms = createForms({ mail, to: formsTo, secret, origin, behind: production, now })
-  const media = createMedia({ db, bucket, now, log })
+  const media = createMedia({ db, bucket, log })
   const rules = pageRules({ production })
   // What every page is drawn from (server/render/layout.js).
   const base = { assets, origin, locked: Boolean(preview), forms: Boolean(forms), mails: Boolean(mail), photos: media.on, posts: () => (instagram ? instagram.posts() : []), follows: Boolean(instagram), page: null, form: null }
