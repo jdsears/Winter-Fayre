@@ -50,7 +50,7 @@ export async function whatIsMissing(db, { owner, who, password, now, locked, for
   say(none('committee'), 'The committee', 'Nobody is listed yet, so the About page does not mention it', '/admin/committee')
   say(none('quotes'), 'Quotes', 'From a captain, a parent or an Old Wymondhamian', '/admin/quotes')
 
-  const bare = Object.keys(PLACES).filter(key => !got.places.some(p => p.key === key)).length
+  const bare = Object.keys(PLACES).filter(key => !PLACES[key].own && !got.places.some(p => p.key === key)).length
   say(photos && bare > 0, 'Photographs', `${many(bare, 'place on the pages has', 'places on the pages have')} none yet`, '/admin/photos')
 
   const last = got.story[0].at

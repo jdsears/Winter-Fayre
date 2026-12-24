@@ -145,7 +145,7 @@ function footer(view) {
     <div class="foot-end">
       <p class="foot-charity">${SITE.charity} · Registered charity ${SITE.number}</p>
       <p>Funds raised remain PSA funds, allocated by the PSA as now.</p>
-      <p>${content.photographs.length ? 'Apart from the photographs, the' : 'The'} pictures of the fields and equipment are illustrations.</p>
+      <p>${content.hasPhotographs ? 'Apart from the photographs, the' : 'The'} pictures of the fields and equipment are illustrations.</p>
       ${content.to('privacy') && html`<p><a href="${content.to('privacy')}"${page?.key === 'privacy' ? raw(' aria-current="page"') : ''}>Privacy</a></p>`}
     </div>
   </div>

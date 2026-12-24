@@ -15,7 +15,8 @@ import { pounds } from '../figures.js'
 import { COLLEGE_PSA_PAGE } from '../site.js'
 import { formBand } from './form.js'
 import { document, titled } from './layout.js'
-import { duskTop, bandHead } from './parts.js'
+import { duskTop, bandHead, beside } from './parts.js'
+import { picture } from './pictures.js'
 
 function terrace(view) {
   const { content, edit } = view
@@ -75,9 +76,12 @@ function mark(view) {
   const { content, edit } = view
   const says = content.part('pavilion-mark')
   const roll = content.slabs.filter(s => s.gold && s.name)
-  return html`<section class="band band-cream" aria-labelledby="mark">${edit?.row(edit.words('pavilion-mark'), edit.way('slabs', 'The slabs'))}
-  <div class="wrap halves halves-roomy">
-    ${bandHead('mark', { over: says('over'), title: says('title'), words: writer(view).paragraphs(says('words')) })}
+  return html`<section class="band band-cream" aria-labelledby="mark">${edit?.row(edit.words('pavilion-mark'), edit.photo('pavilion-now'), edit.way('slabs', 'The slabs'))}
+  <div class="wrap stack">
+    ${beside(
+      bandHead('mark', { over: says('over'), title: says('title'), words: writer(view).paragraphs(says('words')) }),
+      picture(view, content.photoAt('pavilion-now'), { cls: 'beside-photo', sizes: '(min-width: 1000px) 560px, 100vw' }),
+    )}
     ${roll.length > 0 && html`<ul class="roll">${roll.map(s => html`<li>${s.name}</li>`)}</ul>`}
   </div>
 </section>`

@@ -176,8 +176,10 @@ async function visit(where, { base, path: to, status = 200 }, options, work, ans
   page.on('console', m => { if (['error', 'warning'].includes(m.type()) && !meant.test(m.text()) && !/GL Driver Message/.test(m.text())) problem(where, `the browser complained: ${m.text()}`) })
   // Taking a picture of a whole page makes the window tiny for an instant,
   // and the browser may ask for a phone's picture and then think better of
-  // it. One that is wanted and does not come is found in look().
-  page.on('requestfailed', r => { if (r.failure()?.errorText !== 'net::ERR_ABORTED' || !/^\/(pictures|media)\//.test(new URL(r.url()).pathname)) problem(where, `did not load: ${r.url()}`) })
+  // it. One that is wanted and does not come is found in look(). And how a
+  // page would look is no longer asked for once more has been typed, or the
+  // form has been shut.
+  page.on('requestfailed', r => { if (r.failure()?.errorText !== 'net::ERR_ABORTED' || !/^\/(pictures|media)\/|\/look$/.test(new URL(r.url()).pathname)) problem(where, `did not load: ${r.url()}`) })
   page.on('request', r => { if (!r.url().startsWith(base) && !r.url().startsWith('data:')) problem(where, `asked another site: ${r.url()}`) })
   try {
     const res = await page.goto(base + to, { waitUntil: 'load' })
@@ -329,7 +331,16 @@ async function standOut(where, page, runs, fullPage = true) {
       el.style.setProperty('-webkit-text-fill-color', 'transparent', 'important')
     }
   })
-  const taken = await page.screenshot({ fullPage, type: 'png' })
+  // The page may be on its way somewhere, as the one behind a form is when
+  // it follows what has just been typed, and a picture taken as it moves is
+  // of the wrong place. If it has moved meanwhile the picture is taken again.
+  let taken
+  for (let n = 0; n < 40; n++) {
+    const from = await page.evaluate(() => scrollY)
+    taken = await page.screenshot({ fullPage, type: 'png' })
+    if (fullPage || await page.evaluate(() => scrollY) === from) break
+    await page.waitForTimeout(100)
+  }
   const picture = taken.toString('base64')
   await page.evaluate(() => {
     for (const el of document.querySelectorAll('body *')) {

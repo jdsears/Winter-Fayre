@@ -72,7 +72,8 @@ client/       site.css and main.js: the menu, the figure that counts up, heading
               beside the page) and writing.js (the box a story is written in) are the admin's own,
               and no visitor is sent them
 migrations/   the database, one numbered file at a time
-assets/       brand/ the logo and shield, pictures/ the fields and the equipment at each size they are
+assets/       brand/ the logo and shield, photographs/ the two of the pavilion that John has said may be
+              shown, pictures/ the fields and the equipment at each size they are
               shown, walk/ the model and the paintings of the walk, 3d/ the Blender scripts that make
               all of those (its README.md says how), cards/ what a link to each page brings with it
               where it is shared
@@ -221,7 +222,7 @@ The look is **golden hour on the College fields, with the finish of an honours b
 - Colours, set once: purple `#633053`, deep `#4d2341`, footer `#45213b`, raised panel `#6e3a5e`, gold `#d6b36a`, pale gold `#e8cf95`, cream `#f7f3ee`, muted text `#574454`. **Gold is for text on purple only.** On white or cream it cannot be read.
 - The logo and shield are shown as supplied, on their own purple. Do not redraw or recolour them.
 - **The pictures** (`assets/pictures/`, `server/render/pictures.js`) are illustrations made in Blender, and the foot of every page says so. None may look like, or be described as, a photograph of a real event, and nobody is in any of them. An evening view carries "An artist's impression of" in its alt text. `assets/3d/README.md` holds what must stay true of them: one scale on each base, the College's own things in their own colours, the fields laid out as they are, and no maker's name, league's mark or union's mark.
-- **The photographs John sends are to work from.** None goes on the site or into the repository unless he has said that one may, and never one with a pupil in it but through the admin.
+- **The photographs John sends are to work from.** None goes on the site or into the repository unless he has said that one may, and never one with a pupil in it but through the admin. He has said so of the two of the pavilion (24 December 2026), which nobody is in: they are `assets/photographs/`. Each stands in its place on a page (`own`, in `server/places.js`) until the PSA puts another there in the admin, and has a few words under it, because one shows brick walls and the pavilion is timber today.
 - On an evening sky stand only the line over the heading and the heading itself. On a phone everything else is below the picture. `npm run check` measures words against what is really behind them.
 - Gold leaf (`.leaf`) is for figures, and for a heading's last words. It takes no `text-shadow`: a browser draws that over the gold and dulls it.
 - **The card a shared link brings** (`server/render/cards.js`) is the page's name over one of the site's own pictures. If a page is renamed, `node tools/cards.mjs` draws it again, and a test fails until it has been. No figure goes on one, nothing an editor types, and no photograph: the places a link is posted keep a copy that nobody here can take back. A page that starts hidden has the home page's.

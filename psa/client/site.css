@@ -378,6 +378,7 @@ h3 { font-family: var(--display); font-weight: 700; font-size: 24px; line-height
 .feature .photo { margin-top: 14px; -webkit-mask-image: linear-gradient(transparent, var(--deep) 24%); mask-image: linear-gradient(transparent, var(--deep) 24%) }
 /* A head with a photograph beside it. */
 .beside { display: grid; gap: 28px }
+.own-photo { display: grid; gap: 10px; margin: 0 }
 .portrait { width: min(240px, 100%); border-bottom: 4px solid var(--gold); border-radius: 4px }
 /* The committee, once any of them has one. */
 .faces { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(calc(50% - 8px), 220px), 1fr)); gap: 28px 16px }

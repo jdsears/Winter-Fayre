@@ -12,7 +12,8 @@ import { events, news, paving, pound, speech, trophy } from './icons.js'
 // whatever stands beside it does that.
 export const smallShot = (photo, cls = 'shot-small', says = '') => html`<span class="${cls}">${photo && html`<img src="/media/${photo.name}-${photo.widths[0]}.webp" width="${photo.width}" height="${photo.height}" alt="${says}" loading="lazy" decoding="async">`}</span>`
 
-function smallDrawing({ assets }, name) {
+// And one of the site's own pictures, by the name of its file.
+export function smallDrawing({ assets }, name) {
   const [file] = assets.pictures.get(name) || []
   return file ? html`<span class="shot-small"><img src="${file.src}" width="${file.width}" height="${file.height}" alt="" loading="lazy" decoding="async"></span>` : null
 }
