@@ -24,15 +24,16 @@
 // typed in them, and the slabs; the same words with no script;
 // nothing moving where movement is not wanted, and everything on show once
 // it has moved; one page fading into the next; nothing jumping as the page
-// loads; how much a phone has to fetch; and the walk round the fields in
-// 3D, all the way, with the cards coming back if it stops working.
+// loads; how much a phone has to fetch; and the two pictures in 3D, the
+// walk round the fields and the pavilion's terrace, with the page as it
+// was if one stops working.
 //
 // It starts the site itself, on a corner of the database in
 // TEST_DATABASE_URL, and takes the corner away afterwards. Run it after
 // a build (npm run check does both). Pictures go to CHECK_SCREENSHOTS
 // (./screenshots, which git ignores). CHECK_ONLY names a few parts to run
 // while something is being put right (pages, first, menu, forms, used,
-// script, moving, loading, fading, walk, lock): a push needs them all. It uses
+// script, moving, loading, fading, walk, terrace, lock): a push needs them all. It uses
 // the Playwright installed on the machine, which is not one of the site's
 // dependencies.
 
@@ -47,7 +48,9 @@ import { migrate } from '../server/migrate.js'
 import { FORMS } from '../server/forms.js'
 import { PAGES } from '../server/pages.js'
 import { RENDER } from '../server/render/index.js'
+import { layOut, viewOf } from '../client/terrace/plan.js'
 import { fillWithInvented, STORY } from '../tests/support/invented.js'
+import { seen } from '../tests/support/seen.js'
 
 const { chromium } = createRequire(import.meta.url)('playwright')
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -59,8 +62,9 @@ const PASSWORD = 'an invented password'
 // the pictures on and near the first screen may add to it.
 const MOST_BYTES = 250 * 1024
 const MOST_PICTURES = 400 * 1024
-// And what the walk round the fields may be, models and all.
+// And what a picture in 3D may be, model and all.
 const MOST_WALK = 1.5 * 1024 * 1024
+const MOST_TERRACE = 1024 * 1024
 const AT_ONCE = Number(process.env.CHECK_AT_ONCE) || 4
 
 const problems = []
@@ -110,7 +114,7 @@ const atFirst = ['story', 'awards', 'projects', 'news', 'alumni', 'about', 'even
 // Told to draw 3D by itself, slowly, where the machine has nothing to do it
 // with. A browser of someone's own would say that it would be slow, and
 // the page would leave it. willing() has it answer one way or the other:
-// no, but for the walk itself.
+// no, but where the 3D is what is being looked at.
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
 const willing = (page, yes) => page.addInitScript((goes) => {
   const get = HTMLCanvasElement.prototype.getContext
@@ -606,11 +610,12 @@ async function fading(reducedMotion) {
   })
 }
 
-// The walk round the fields on the home page, in 3D, from stop to stop.
-async function walkRound({ width, height, stops }) {
-  const where = `the walk at ${width} by ${height}`
-  const home = pages.find(p => p.path === '/')
-  await visit(where, { ...home, path: '/about' }, { viewport: { width, height }, reducedMotion: 'no-preference', hasTouch: width < 700 }, async (page) => {
+// A page with a picture in 3D, in a browser that would draw one. begun is
+// the class of a page it has been put on, and most is what it may weigh.
+// light() is called when all of it has been seen, and says what it came to.
+async function in3d(where, { name, begun, most }, { width, height }, work) {
+  const at = pages.find(p => p.name === name)
+  await visit(where, { ...at, path: '/about' }, { viewport: { width, height }, reducedMotion: 'no-preference', hasTouch: width < 700 }, async (page) => {
     await willing(page, true)
     await page.addInitScript(() => {
       window.jumped = 0
@@ -618,14 +623,27 @@ async function walkRound({ width, height, stops }) {
     })
     const wire = await page.context().newCDPSession(page)
     await wire.send('Network.enable')
-    const isWalk = new Set()
+    const is3d = new Set()
     let bytes = 0
-    wire.on('Network.requestWillBeSent', e => { if (/^\/assets\/(?!site-|barlow|lora)/.test(new URL(e.request.url).pathname)) isWalk.add(e.requestId) })
-    wire.on('Network.loadingFinished', e => { if (isWalk.has(e.requestId)) bytes += e.encodedDataLength })
-    await page.goto(home.base + '/', { waitUntil: 'networkidle' })
-    await page.waitForSelector('.walking')
-    if (isWalk.size) problem(where, 'is fetched before anyone has begun to scroll')
+    wire.on('Network.requestWillBeSent', e => { if (/^\/assets\/(?!site-|barlow|lora)/.test(new URL(e.request.url).pathname)) is3d.add(e.requestId) })
+    wire.on('Network.loadingFinished', e => { if (is3d.has(e.requestId)) bytes += e.encodedDataLength })
+    await page.goto(at.base + at.path, { waitUntil: 'networkidle' })
+    await page.waitForSelector(begun)
+    if (is3d.size) problem(where, 'is fetched before anyone has begun to scroll')
+    await work(page, async () => {
+      if (bytes > most) problem(where, `${Math.round(bytes / 1024)} KB, over ${most / 1024}`)
+      const jumped = await page.evaluate(() => window.jumped)
+      if (jumped > 0.02) problem(where, `things jump about (${jumped.toFixed(3)})`)
+      console.log(`  ${where}: ${Math.round(bytes / 1024)} KB, layout movement ${jumped.toFixed(3)}`)
+    })
+  })
+}
+const stopDrawing = (page) => page.evaluate(() => document.querySelector('.stage-canvas').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext())
 
+// The walk round the fields on the home page, in 3D, from stop to stop.
+async function walkRound({ width, height, stops }) {
+  const where = `the walk at ${width} by ${height}`
+  await in3d(where, { name: 'home', begun: '.walking', most: MOST_WALK }, { width, height }, async (page, light) => {
     const read = () => page.evaluate(() => {
       const root = document.querySelector('.walking'), stage = root.querySelector('[data-stage]').getBoundingClientRect()
       const line = new DOMMatrix(getComputedStyle(root.querySelector('.walk-line')).transform).a
@@ -644,7 +662,7 @@ async function walkRound({ width, height, stops }) {
         window.scrollTo({ top: scrollY + (stop.top + stop.bottom) / 2 - line, behavior: 'instant' })
       }, name)
       await goTo()
-      await page.waitForFunction(() => document.querySelector('.walk-stage.on'), null, { timeout: 60000 })
+      await page.waitForFunction(() => document.querySelector('.walking .stage.on'), null, { timeout: 60000 })
       await page.waitForTimeout(700)
       await goTo()
       await page.waitForFunction(([to, of]) => Math.abs(new DOMMatrix(getComputedStyle(document.querySelector('.walk-line')).transform).a * of - to) < 0.03, [i, names.length - 1], { timeout: 60000 })
@@ -665,10 +683,7 @@ async function walkRound({ width, height, stops }) {
       await standOut(`${where}, ${name}`, page, here, false)
     }
     if (seen.size !== stops.length || Math.min(...seen) < 60000) problem(where, `shows the same thing, or nothing (${[...seen].join(', ')})`)
-    if (bytes > MOST_WALK) problem(where, `${Math.round(bytes / 1024)} KB, over ${MOST_WALK / 1024}`)
-    const jumped = await page.evaluate(() => window.jumped)
-    if (jumped > 0.02) problem(where, `things jump about (${jumped.toFixed(3)})`)
-    console.log(`  ${where}: ${Math.round(bytes / 1024)} KB, layout movement ${jumped.toFixed(3)}`)
+    await light()
 
     // The 3D is taken away. The cards come back, with the visitor still
     // at the one they were reading.
@@ -676,7 +691,7 @@ async function walkRound({ width, height, stops }) {
     await page.evaluate(() => document.querySelector('[data-stop=goals]').scrollIntoView({ block: 'center', behavior: 'instant' }))
     await page.waitForTimeout(1000)
     const before = await place()
-    await page.evaluate(() => document.querySelector('.walk-canvas').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext())
+    await stopDrawing(page)
     await page.waitForSelector('.walking', { state: 'detached' })
     const after = await place()
     if (Math.abs(after - before) > height * 0.5) problem(where, `when it stops, the words being read move ${Math.round(after - before)} pixels`)
@@ -684,18 +699,103 @@ async function walkRound({ width, height, stops }) {
   })
 }
 
-// Where it is not wanted or will not run, it is never begun, and nothing
+// The pavilion's terrace in 3D, over the grid of buttons. A slab picked in
+// either is the one picked in the other.
+async function terraceOver({ width, height }) {
+  const where = `the terrace in 3D at ${width} by ${height}`
+  await in3d(where, { name: 'pavilion', begun: '.terracing', most: MOST_TERRACE }, { width, height }, async (page, light) => {
+    const read = () => page.evaluate(() => {
+      const box = (q) => { const { top, left, width: w, height: h, bottom } = document.querySelector(q).getBoundingClientRect(); return { top, left, width: w, height: h, bottom } }
+      const words = (q) => document.querySelector(q).textContent
+      const grid = [...document.querySelectorAll('[data-slab]')]
+      return {
+        band: box('[data-terrace]'), stage: box('[data-stage]'), grid: box('.paving'), y: scrollY, wide: document.documentElement.scrollWidth,
+        slabs: grid.map(s => ({ row: Number(s.dataset.row), column: Number(s.dataset.column), name: s.dataset.slab })),
+        pressed: grid.filter(s => s.getAttribute('aria-pressed') === 'true').map(s => s.dataset.slab).join(), said: words('[data-slab-name]'), at: words('.terrace-at'), shown: Number(getComputedStyle(document.querySelector('.terrace-at')).opacity),
+      }
+    })
+    const show = async (name) => {
+      const { stage } = await read()
+      const clip = { x: stage.left, y: Math.max(0, stage.top), width: stage.width, height: stage.height }
+      const picture = await page.screenshot({ clip })
+      await page.screenshot({ path: path.join(SHOTS, `terrace-${name}-${width}.png`) })
+      return picture.length
+    }
+    // Its words first, just under the picture.
+    await page.evaluate(() => window.scrollTo({ top: scrollY + document.querySelector('[data-terrace]').getBoundingClientRect().top + 1, behavior: 'instant' }))
+    await page.waitForFunction(() => document.querySelector('.terracing .stage.on'), null, { timeout: 60000 })
+    sendsNothing(where, page)
+    await page.waitForTimeout(1500)
+    const { found, runs } = await page.evaluate(look, '.terrace')
+    for (const f of found) problem(where, f)
+    let now = await read()
+    if (now.wide > width) problem(where, 'scrolls sideways')
+    if (Math.abs(now.stage.top) > 1 || Math.abs(now.stage.width - width) > 1) problem(where, `the terrace is not across the top of the screen (${JSON.stringify(now.stage)})`)
+    if (now.stage.height > height / 2 + 1 || height - now.stage.height < 320) problem(where, `the terrace takes ${Math.round(now.stage.height)} of ${height}`)
+    const here = runs.map(r => ({ ...r, boxes: r.boxes.map(b => ({ ...b, top: b.top - now.y, bottom: b.bottom - now.y })).filter(b => b.top > now.stage.bottom && b.bottom < height) })).filter(r => r.boxes.length)
+    if (here.length < 3) problem(where, 'its words are not under it')
+    await standOut(where, page, here, false)
+    const empty = await show('empty')
+
+    // Then the grid. One is picked there, and is said over the picture too.
+    await page.evaluate(() => window.scrollTo({ top: scrollY + document.querySelector('.paving').getBoundingClientRect().top - document.querySelector('[data-stage]').getBoundingClientRect().height - 24, behavior: 'instant' }))
+    await page.locator('[data-slab="Row 1, slab 2"]').click()
+    await page.waitForTimeout(3200)
+    now = await read()
+    if ([now.pressed, now.said, now.at].some(w => w !== 'Row 1, slab 2') || now.shown < 0.99) problem(where, `picked in the grid: "${now.pressed}", "${now.said}", and over the picture "${now.at}"`)
+    if (await show('picked') === empty) problem(where, 'the picture has not changed for the slab that was picked')
+    // The same one again is put back.
+    await page.locator('[data-slab="Row 1, slab 2"]').click()
+    await page.waitForTimeout(3200)
+    now = await read()
+    if (now.pressed || now.at || now.shown > 0.01) problem(where, `put back: "${now.pressed}", and over the picture "${now.at}"`)
+
+    // Then two in the picture itself, where the plan says that they are.
+    for (const name of ['Row 5, slab 3', 'Row 2, slab 4']) {
+      const plan = layOut(now.slabs)
+      const i = now.slabs.findIndex(s => s.name === name)
+      const picked = now.slabs.findIndex(s => s.name === now.pressed)
+      const s = seen(viewOf(plan, now.stage.width / now.stage.height, { slab: picked, down: (height * 0.4 - now.band.top) / now.band.height }), now.stage.width / now.stage.height, { ...plan.at[i], z: 0.05 })
+      const on = [now.stage.left + (1 + s.across) / 2 * now.stage.width, now.stage.top + (1 - s.up) / 2 * now.stage.height]
+      await (width < 700 ? page.touchscreen.tap(...on) : page.mouse.click(...on))
+      await page.waitForTimeout(3200)
+      now = await read()
+      // One that is bought is gold already, and says whose it is.
+      const bought = name === 'Row 2, slab 4'
+      if (now.said !== name || now.pressed !== (bought ? '' : name) || now.at !== (bought ? `${name}: The Quince family` : name)) problem(where, `${name}, pressed in the picture: "${now.pressed}", "${now.said}", and over the picture "${now.at}"`)
+      await show(bought ? 'bought' : 'pressed')
+    }
+    await light()
+
+    // The 3D is taken away. The grid is as it was, with the visitor still at it.
+    const before = now.grid.top
+    await stopDrawing(page)
+    await page.waitForSelector('.terracing', { state: 'detached' })
+    await page.waitForTimeout(200)
+    const after = await page.evaluate(() => document.querySelector('.paving').getBoundingClientRect().top)
+    if (Math.abs(after - before) > 2) problem(where, `when it stops, the grid moves ${Math.round(after - before)} pixels`)
+    await page.locator('[data-slab="Row 6, slab 9"]').click()
+    if (await page.locator('[data-slab-name]').textContent() !== 'Row 6, slab 9' || await page.locator('.terrace-at, .stage-canvas').count()) problem(where, 'when it stops, the grid is not as it was')
+  })
+}
+
+// Where 3D is not wanted or will not run, it is never begun, and nothing
 // is fetched for it.
-async function noWalk({ why, width = 390, height = 844, to = '/', draws = true, ...options }) {
-  const where = `no walk, ${why}`
-  await visit(where, { ...pages.find(p => p.path === '/'), path: '/about' }, { viewport: { width, height }, reducedMotion: 'no-preference', ...options }, async (page) => {
+const WITHOUT = {
+  walk: { path: '/', part: '[data-walk]', begun: '.walking', instead: '.case[data-stop=goals] .picture' },
+  terrace: { path: '/pave-the-pavilion', part: '[data-terrace]', begun: '.terracing', instead: '.slab >> nth=0' },
+}
+async function no3d({ of, why, width = 390, height = 844, to = '', draws = true, ...options }) {
+  const where = `no ${of}, ${why}`
+  const { path: at, part, begun, instead } = WITHOUT[of]
+  await visit(where, { base: open, path: '/about' }, { viewport: { width, height }, reducedMotion: 'no-preference', ...options }, async (page) => {
     await willing(page, draws)
-    page.on('request', r => { if (/\/assets\/(scene|things)/.test(r.url())) problem(where, `fetched ${r.url()}`) })
-    await page.goto(open + to, { waitUntil: 'networkidle' })
-    await page.evaluate(() => document.querySelector('[data-walk]').scrollIntoView({ behavior: 'instant' }))
+    page.on('request', r => { if (/\/assets\/(scene|things|ground)/.test(r.url())) problem(where, `fetched ${r.url()}`) })
+    await page.goto(open + at + to, { waitUntil: 'networkidle' })
+    await page.evaluate(q => document.querySelector(q).scrollIntoView({ behavior: 'instant' }), part)
     await page.waitForTimeout(1800)
-    if (await page.locator('.walking').count()) problem(where, 'it began')
-    if (!await page.locator('.case[data-stop=goals] .picture').isVisible()) problem(where, 'the cards are not there')
+    if (await page.locator(begun).count() || await page.locator('.stage-canvas').count()) problem(where, 'it began')
+    if (!await page.locator(instead).isVisible()) problem(where, 'what is there without it is not there')
   })
 }
 
@@ -735,8 +835,12 @@ const parts = {
     { why: 'where less movement is wanted', reducedMotion: 'reduce' },
     { why: 'where 3D would be slow', draws: false },
     { why: 'on a phone on its side', width: 740, height: 360 },
-    { why: 'for someone sent further down the page', to: '/#ways' },
-  ].map(way => () => noWalk(way))),
+    { why: 'for someone sent further down the page', to: '#ways' },
+  ].map(way => () => no3d({ of: 'walk', ...way }))),
+  terrace: [[390, 844], [360, 640], [1440, 900]].map(([width, height]) => () => terraceOver({ width, height })).concat([
+    { why: 'where less movement is wanted', reducedMotion: 'reduce' },
+    { why: 'where 3D would be slow', draws: false },
+  ].map(way => () => no3d({ of: 'terrace', ...way }))),
   lock: [lock],
 }
 const only = (process.env.CHECK_ONLY || '').split(',').filter(Boolean)
@@ -744,10 +848,10 @@ for (const part of only) if (!parts[part]) { console.error(`There is no part cal
 const jobs = Object.entries(parts).flatMap(([part, list]) => (!only.length || only.includes(part) ? list : []))
 const began = Date.now()
 try {
-  // The walk is drawn by the processor here, which leaves little for
-  // anything beside it, so it comes last and by itself.
-  const isWalk = (job) => parts.walk.includes(job)
-  for (const queue of [jobs.filter(j => !isWalk(j)), jobs.filter(isWalk)]) {
+  // 3D is drawn by the processor here, which leaves little for anything
+  // beside it, so it comes last and by itself.
+  const is3d = (job) => parts.walk.includes(job) || parts.terrace.includes(job)
+  for (const queue of [jobs.filter(j => !is3d(j)), jobs.filter(is3d)]) {
     await Promise.all(Array.from({ length: AT_ONCE }, async () => {
       for (let job = queue.shift(); job; job = queue.shift()) {
         try { await job(); done += 1 } catch (err) { problem('a check could not finish', err.stack.split('\n').slice(0, 3).join(' ')) }

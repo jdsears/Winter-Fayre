@@ -47,15 +47,17 @@ server/       index.js starts it, app.js has the routes, pages.js the list of pa
               small.js the files and how they are sent, render/ the pages (parts.js has what they share,
               form.js draws a form)
 client/       site.css and main.js: the menu, the figure that counts up, headings and cards that rise;
-              give.js the calculators, slabs.js the terrace; walk/ the walk round the fields in 3D
-              on the home page; fonts/ with their licences
+              give.js the calculators, slabs.js the terrace's buttons; stage.js what a picture in 3D
+              is drawn on, walk/ the walk round the fields on the home page (evening.js and ground.js
+              are its light and its turf), terrace/ the pavilion's terrace; fonts/ with their licences
 migrations/   the database, one numbered file at a time
 assets/       brand/ the logo and shield, pictures/ the fields and the equipment at each size they are
               shown, walk/ the model and the paintings of the walk, 3d/ the Blender scripts that make
               all of those (its README.md says how)
 tests/        node:test against a real Postgres, and a word search of the whole repository;
               support/invented.js fills every list with invented entries, for the tests and the check;
-              support/forms.js has a stand-in for the email: no test or check ever sends one
+              support/forms.js has a stand-in for the email: no test or check ever sends one;
+              support/seen.js works out where in a 3D picture a thing should be
 tools/        check.mjs (npm run check), migrate.js, names.mjs (see above)
 ```
 
@@ -168,9 +170,9 @@ The look is **golden hour on the College fields, with the finish of an honours b
 - WCAG 2.2 AA: visible focus, a skip link, labelled fields, one main heading a page, tables with proper headers.
 - Animate only `transform` and `opacity`. Never take over scrolling. No sound anywhere.
 - **The home page's 3D story** is a walk round the College fields (`client/walk/`), and began as the arcade's (`client/story/`). Its words are the cards of what the PSA has funded: the page has them once, whole and with no script, and where 3D can be drawn the script makes each one a stop on the walk, with the fields pinned above the words on a phone and beside them on a wide screen. The words are the story and are never covered, nothing on the screen moves when it begins, and drawing eases off on a slow phone. If it stops working the cards come back, with the visitor still at the same one. The setting is a summer evening on the College fields in purple dusk and gold light: no snow, Christmas trees, snowmen, presents, stars or fayre boards. Captions and amounts come from the database.
-- **It is not begun** with reduced motion or data saving, in a browser that would draw 3D slowly, on a screen under 480 high, or for someone sent to a place further down the page. Nothing of it is fetched until someone has begun to scroll and it is near.
+- **Neither it nor the terrace is begun** with reduced motion or data saving, in a browser that would draw 3D slowly, on a screen under 480 high, or for someone sent to a place further down the page. Nothing of either is fetched until someone has begun to scroll and it is near.
 - **A project stands on the fields** if its picture is one of `STANDS` (`server/render/pictures.js`) and has a place in `client/walk/plan.js`. One an admin adds is a stop with words only. What is being raised for now is shown in gold light, as something not there yet: never show it as though it had been bought.
-- **The pavilion terrace** takes its slabs from the database. The grid of buttons beside it is the real control, and the 3D follows it. It follows John's photographs of the pavilion (`assets/3d/things.py`), and is described as an artist's impression.
+- **The pavilion terrace** (`client/terrace/`) takes its slabs from the database. The grid of buttons under it is the real control: the 3D follows it, and a tap on a slab in the picture only presses that slab's button. A slab is stone until it is paid for, or picked by the visitor to see how it would look. The pavilion follows John's photographs (`assets/3d/things.py`), and is described as an artist's impression.
 - **Blender models** are scripts in `assets/3d/`, committed with the GLB they export: real sizes in metres, no maker's names. Blender itself is never part of the build.
 - Budgets: first load on a phone under 250 KB before 3D and pictures, with three.js not in it, and under 400 KB of pictures before anyone scrolls. Models under 1.5 MB on the home page and 1 MB on the pavilion page, fetched as the section nears the screen. 30 frames a second on a mid-range phone, pixel ratio 2 at most, no drawing out of view. Lighthouse on mobile: 90 for performance and 95 for accessibility on the home page.
 - With reduced motion, no WebGL, no script or data saving on: a still picture from the same scene, the final figures, and the film's poster with a play button.

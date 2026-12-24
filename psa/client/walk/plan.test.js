@@ -26,7 +26,7 @@ test('at each stop the thing is in the middle of the picture, on any shape of sc
 })
 
 test('it stops where it should, and a stop with no place shows the whole field', () => {
-  for (const aspect of ASPECTS) STOPS.forEach((stop, i) => expect(far(viewAt(i, STOPS, aspect).pos, viewOf(stop, aspect).pos)).toBeLessThan(1e-9))
+  for (const aspect of ASPECTS) for (const part of ['pos', 'look']) STOPS.forEach((stop, i) => expect(far(viewAt(i, STOPS, aspect)[part], viewOf(stop, aspect)[part])).toBeLessThan(1e-9))
   expect(viewOf('something an admin added')).toEqual(viewOf('give'))
   expect(viewAt(0, ['hello'])).toEqual(viewOf('hello'))
   expect(viewAt(0, [])).toEqual(viewOf('hello'))
@@ -48,6 +48,9 @@ test('the way between is smooth, over the grass, and never through the pavilion 
         // nothing has been painted.
         const way = Math.atan2(v.look.y - v.pos.y, v.look.x - v.pos.x) * 180 / Math.PI
         expect(Math.abs(way - 75)).toBeLessThan(62)
+        // And the horizon is in the picture, below its top eighth.
+        const up = Math.atan2(v.look.z - v.pos.z, Math.hypot(v.look.x - v.pos.x, v.look.y - v.pos.y))
+        expect(Math.tan(-up) / Math.tan(v.fov * Math.PI / 360), `${stops} at ${t}`).toBeLessThan(0.75)
         last = v
       }
     }

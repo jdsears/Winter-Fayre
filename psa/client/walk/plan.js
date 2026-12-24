@@ -76,10 +76,19 @@ export function viewOf(stop, aspect = 1.1) {
   }
 }
 
+// Which way a camera is turned: round, up, and how far off is what it is
+// looking at.
+const aimOf = ({ pos, look }) => {
+  const x = look.x - pos.x, y = look.y - pos.y, z = look.z - pos.z
+  return { way: Math.atan2(y, x), up: Math.atan2(z, Math.hypot(x, y)), off: Math.hypot(x, y, z) }
+}
+
 // The camera for a place along the way: t runs from 0 at the first stop
 // to one less than there are stops at the last. Between two it eases out
 // of one and into the next, so that it rests at each, and it rises on the
-// way as a camera on a crane would: higher, the further it has to go.
+// way as a camera on a crane would: higher, the further it has to go. It
+// turns as a head does, from one thing to the next with the horizon always
+// in the picture, and looks down a little from up there.
 export function viewAt(t, stops, aspect = 1.1) {
   const last = stops.length - 1
   if (last < 1) return viewOf(stops[0] || 'hello', aspect)
@@ -90,8 +99,12 @@ export function viewAt(t, stops, aspect = 1.1) {
   const b = viewOf(stops[i + 1], aspect)
   const pos = mix3(a.pos, b.pos, k)
   const far = Math.hypot(a.pos.x - b.pos.x, a.pos.y - b.pos.y)
-  pos.z += Math.sin(k * Math.PI) * clamp(far * 0.085 - Math.abs(a.pos.z - b.pos.z) * 0.3, 0.5, 7)
-  return { pos, look: mix3(a.look, b.look, k), fov: lerp(a.fov, b.fov, k) }
+  const rise = Math.sin(k * Math.PI) * clamp(far * 0.085 - Math.abs(a.pos.z - b.pos.z) * 0.3, 0.5, 7)
+  pos.z += rise
+  const from = aimOf(a), to = aimOf(b)
+  const way = lerp(from.way, to.way, k), up = lerp(from.up, to.up, k) - rise * rad(1.2), off = lerp(from.off, to.off, k)
+  const look = { x: pos.x + Math.cos(way) * Math.cos(up) * off, y: pos.y + Math.sin(way) * Math.cos(up) * off, z: pos.z + Math.sin(up) * off }
+  return { pos, look, fov: lerp(a.fov, b.fov, k) }
 }
 
 // How far along a scroll is. focus is where on the screen the words are

@@ -210,6 +210,8 @@ h3 { font-family: var(--display); font-weight: 700; font-size: 24px; line-height
 .hero-more .lede { max-width: 22em }
 .hero-more { grid-area: 3 / 1; gap: 18px; padding-block: 28px 40px }
 .hero-text { max-width: 580px }
+/* The whole of the first screen, however large it is. */
+.hero-tall { min-height: 100vh; min-height: 100svh }
 .page-words { display: grid; gap: 20px; justify-items: start; max-width: 760px }
 
 /* The sports, in a strip under it. */
@@ -299,16 +301,23 @@ h3 { font-family: var(--display); font-weight: 700; font-size: 24px; line-height
 .case .place { color: var(--pale) }
 .place { font: 700 14px/1.4 var(--display); letter-spacing: .14em; text-transform: uppercase }
 
-/* The walk round the fields, where 3D can be drawn (client/walk): the
- * same cards, as stops along it, with the fields pinned over them on a
- * phone and beside them on a wide screen. At least 320 pixels are always
- * left for the words, and the picture never lies over them. */
-.walk-stage, .walk-only { display: none }
-.walking { padding-block: 0; border-block: 1px solid var(--gold-edge) }
-.walking .walk-stage { display: block; position: sticky; top: 0; z-index: 2; height: min(50vh, 100vh - 320px); height: min(50svh, 100svh - 320px); background: linear-gradient(var(--night), var(--purple) 46%, var(--lamp) 60%, var(--night) 61%) }
-.walk-stage::after { content: ''; position: absolute; top: 100%; right: 0; left: 0; height: 32px; background: linear-gradient(var(--night), transparent) }
-.walk-canvas { display: block; width: 100%; height: 100%; opacity: 0; transition: opacity .9s ease }
-.on .walk-canvas { opacity: 1 }
+/* A picture in 3D, where one can be drawn (client/stage.js), pinned over
+ * the words it goes with. At least 320 pixels are always left for the
+ * words, and the picture never lies over them. */
+.stage, .walk-only { display: none }
+.stage { position: sticky; top: 0; z-index: 2; height: min(50vh, 100vh - 320px); height: min(50svh, 100svh - 320px); background: linear-gradient(var(--night), var(--purple) 46%, var(--lamp) 60%, var(--night) 61%) }
+.stage::after { content: ''; position: absolute; top: 100%; right: 0; left: 0; height: 32px; background: linear-gradient(var(--night), transparent) }
+.stage-canvas { display: block; width: 100%; height: 100%; opacity: 0; transition: opacity .9s ease }
+.on .stage-canvas { opacity: 1 }
+.walking .stage, .terracing .stage { display: block }
+.walking, .terracing { border-block: 1px solid var(--gold-edge) }
+/* What the keyboard goes to is not left behind the picture. */
+:is(.walking, .terracing) :is(a, button) { scroll-margin-top: calc(50vh + 44px) }
+
+/* The walk round the fields (client/walk): the same cards, as stops along
+ * it, with the fields over them on a phone and beside them on a wide
+ * screen. */
+.walking { padding-block: 0 }
 .walk-line { position: absolute; z-index: 2; bottom: 0; left: 0; width: 100%; height: 3px; background: linear-gradient(90deg, var(--gold), var(--leaf)); transform: scaleX(0); transform-origin: 0 50% }
 .walking .split, .walking .cases { display: block }
 .walking .split-side, .walking .case { display: grid; grid-template-rows: none; row-gap: 14px; align-content: center; min-height: 56vh; padding-block: 44px; border: 0; border-radius: 0; background: none; overflow: visible }
@@ -527,8 +536,15 @@ h3 { font-family: var(--display); font-weight: 700; font-size: 24px; line-height
 .ticked li::before { content: ''; position: absolute; left: 4px; top: 3px; width: 7px; height: 13px; border: solid var(--leaf-dark); border-width: 0 2.5px 2.5px 0; transform: rotate(42deg) }
 
 /* The terrace in front of the pavilion. Five across on a phone, so that
- * each is large enough to press, and ten where there is room. */
+ * each is large enough to press, and ten where there is room. Where 3D can
+ * be drawn it is over the grid as well (client/terrace), and says which
+ * slab has been picked. */
 .terrace { display: grid; gap: 36px 56px }
+.terracing { padding-top: 0 }
+.terracing .bar, .terracing .bar::-webkit-progress-bar { background: var(--deep) }
+.terracing .terrace { padding-top: 44px }
+.terrace-at { position: absolute; bottom: 14px; left: max(20px, (100% - 1200px) / 2); max-width: calc(100% - 40px); padding: 9px 18px; border: 1px solid var(--gold-edge); border-radius: 4px; background: var(--over); color: var(--leaf); font: 800 clamp(19px, 2vw, 26px)/1.15 var(--display); pointer-events: none; opacity: 0; transform: translateY(8px); transition: opacity .35s ease, transform .35s ease }
+.picked .terrace-at { opacity: 1; transform: none }
 .terrace-words { display: grid; gap: 18px; align-content: center; justify-items: start }
 .terrace-words .bar { max-width: 420px }
 .slab-said { display: grid; gap: 2px; align-content: center; width: 100%; min-height: 92px; padding: 14px 20px; border-left: 4px solid var(--gold); border-radius: 4px; background: var(--panel) }
@@ -655,6 +671,7 @@ h3 { font-family: var(--display); font-weight: 700; font-size: 24px; line-height
   .hero-words { grid-area: 2 / 1; padding-top: 128px }
   .hero-words h1 { max-width: 7em; font-size: clamp(72px, 7.6vw, 118px) }
   .hero-narrow h1 { max-width: 5em }
+  .hero-tall { min-height: max(clamp(620px, 56vw, 880px), min(100vh, 1600px)); min-height: max(clamp(620px, 56vw, 880px), min(100svh, 1600px)) }
   .hero-more .hero-text { max-width: min(580px, 42vw) }
   .hero-more { padding-block: 22px clamp(40px, 5vw, 72px) }
   .lock { align-items: center }
@@ -663,8 +680,8 @@ h3 { font-family: var(--display); font-weight: 700; font-size: 24px; line-height
    * the side the words are on. */
   .walking { display: grid }
   .walking > * { grid-area: 1 / 1 }
-  .walking .walk-stage { justify-self: end; align-self: start; width: 68%; height: 100vh; height: 100svh }
-  .walk-stage::after { top: 0; right: auto; left: -1px; width: 36%; height: 100%; background: linear-gradient(90deg, var(--night) 28%, transparent) }
+  .walking .stage { justify-self: end; align-self: start; width: 68%; height: 100vh; height: 100svh }
+  .walking .stage::after { top: 0; right: auto; left: -1px; width: 36%; height: 100%; background: linear-gradient(90deg, var(--night) 28%, transparent) }
   .walk-line { left: 36%; width: 64% }
   .walking .wrap { position: relative; z-index: 3 }
   .walking .split-side, .walking .case { width: min(440px, 33vw); min-height: 84vh }
@@ -765,7 +782,7 @@ h3 { font-family: var(--display); font-weight: 700; font-size: 24px; line-height
 /* On paper, which is white, and where a browser leaves out what is behind
  * the words. */
 @media print {
-  .top-nav, .menu, .foot-act, .foot-links, .hero-picture, .strip, .skip, .walking .walk-stage { display: none }
+  .top-nav, .menu, .foot-act, .foot-links, .hero-picture, .strip, .skip, :is(.walking, .terracing) .stage { display: none }
   .site, .site * { background: none !important; color: var(--deep) !important; -webkit-text-fill-color: currentcolor !important }
   .rise-wait { opacity: 1; transform: none }
   .band { padding-block: 24px }

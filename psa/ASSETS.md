@@ -39,10 +39,10 @@ Every picture, film, 3D model and font in `psa/`, where it came from and why it 
 | `assets/pictures/pavilion-near-480.webp`, `assets/pictures/pavilion-near-720.webp`, `assets/pictures/pavilion-near-960.webp`, `assets/pictures/pavilion-wide-960.webp`, `assets/pictures/pavilion-wide-1600.webp`, `assets/pictures/pavilion-wide-2400.webp` | The cricket pavilion in the last of the light: Old Wymondhamians, tall for a phone and wide | As above, and an artist's impression | As above | 23 December 2026 |
 | `assets/pictures/terrace-near-480.webp`, `assets/pictures/terrace-near-720.webp`, `assets/pictures/terrace-near-960.webp`, `assets/pictures/terrace-wide-960.webp`, `assets/pictures/terrace-wide-1600.webp`, `assets/pictures/terrace-wide-2400.webp` | The cricket pavilion from straight in front, with a terrace of bare slabs before it: Pave the Pavilion, tall for a phone and wide. The terrace has not been laid, and is imagined | As above, and an artist's impression | As above | 23 December 2026 |
 | `assets/walk/things.glb` | The goals, tables, posts, sprinkler, cover, stumps and balls as one 3D model, for the walk round the fields on the home page | Made for this site in Blender, by `assets/3d/web.py` | The site's own | 24 December 2026 |
-| `assets/walk/sky.webp`, `assets/walk/belt.webp` | The evening sky and the woods round the horizon, for the walk | Made for this site in Blender, by `assets/3d/far.py` | The site's own | 24 December 2026 |
-| `assets/walk/great.webp`, `assets/walk/beech.webp` | Two great trees, for the walk | As above | As above | 24 December 2026 |
-| `assets/walk/pavilion.webp` | The front of the cricket pavilion, for the walk. An artist's impression | As above | As above | 24 December 2026 |
-| `assets/walk/paving.webp` | The paving in front of it, for the walk | As above | As above | 24 December 2026 |
+| `assets/walk/sky.webp`, `assets/walk/belt.webp` | The evening sky and the woods round the horizon, for the walk and the terrace in 3D | Made for this site in Blender, by `assets/3d/far.py` | The site's own | 24 December 2026 |
+| `assets/walk/great.webp`, `assets/walk/beech.webp` | Two great trees, for the walk and the terrace | As above | As above | 24 December 2026 |
+| `assets/walk/pavilion.webp` | The front of the cricket pavilion, for the walk and the terrace. An artist's impression | As above | As above | 24 December 2026 |
+| `assets/walk/paving.webp` | The paving in front of it, for the walk and the terrace | As above | As above | 24 December 2026 |
 
 The pictures of the fields and the equipment are illustrations, and the foot of every page says so. They were worked from photographs of the College's own things and of a ball and a stick of each kind. Those photographs are not in this repository or on the site. No maker's, league's or union's mark is on anything in them; the shield on the balls is the PSA's own.
 
