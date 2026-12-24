@@ -187,7 +187,7 @@ Dealt with as each page was built.
 - **Tax wording appears on two pages that go live,** Give Monthly and Double Your Support: relief for higher rate taxpayers, and companies deducting donations. It has had no more checking than the hidden tax page, so those two lines wait for the same check. (Left out. The plain Gift Aid facts are there.)
 - **An answer on Double Your Support promises that a gift will be recorded against a chosen sport.** How named gifts are recorded is still to be settled by the PSA's treasurer, so the answer waits for that. (Left out.)
 - **Two sentences send people to a code on the appeal poster,** on Give Monthly and News. The poster asks for something already bought, so they are left out. (Done.)
-- **The number of teams is 70** (John, 24 December 2026), and no longer 69. It is what the lists of them on Honours and awards come to, now that the College's Director of Sport has said that athletics has four teams and that hockey has no under 13 B. A test holds the two together as the site begins. After that, whoever changes a sport's teams in the admin changes "How many competitive teams", under The key figures, as well. The Director of Sport's welcome says 69 in words of its own, which are signed and used word for word, so it is left as it is until John says that it may change.
+- **The number of teams is 70** (John, 24 December 2026), and no longer 69. It is what the lists of them on Honours and awards come to, now that the College's Director of Sport has said that athletics has four teams and that hockey has no under 13 B. A test holds the two together as the site begins. After that, whoever changes a sport's teams in the admin changes "How many competitive teams", under The key figures, as well. The Director of Sport's welcome, which has a number of its own, says 70 too, at John's word: nothing else in it has been changed.
 
 ## The fields and the pavilion, from John's photographs
 
@@ -239,7 +239,6 @@ For John, with whoever is named:
 | --- | --- |
 | A test enquiry from every form, seen in the PSA's inbox and not in its spam folder | The PSA |
 | What the table tennis tables and the post protectors cost. The arcade and this site say different sums, and one of the two is to be put right | The treasurer |
-| Whether the Director of Sport's welcome, which says 69 teams, may say 70 as the rest of the site does | John, with the Director of Sport |
 | Photographs, a portrait for beside the welcome, film of a match, the captains' words, and the original of the values banner | The Director of Sport, who is finding a portrait and having the pitch, the court and the tie photographed |
 | Whether the partner rugby club may be named | The Director of Sport, who will settle it early in January 2027 |
 | That the College agrees to three years of pupils' awards being on a public website. Its photo consent is about photographs, and this is names | The Director of Sport, who is asking |

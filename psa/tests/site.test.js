@@ -299,10 +299,11 @@ test('quotes come with who said them, and the space closes up without any', asyn
 })
 
 test("the Director of Sport's welcome is the agreed one, word for word", async () => {
-  // A fingerprint of it, taken from the agreed design. If the words are
-  // to change, the Director of Sport changes them, in the admin.
+  // A fingerprint of it, taken from the agreed design, with 70 teams in
+  // it and not 69, as John asked on 24 December 2026. If the words are to
+  // change again, the Director of Sport changes them, in the admin.
   const words = ['welcome.words', 'welcome.end', 'welcome.saying', 'welcome.name', 'welcome.role'].map(k => TEXTS[k].words).join('\n')
-  assert.equal(createHash('sha256').update(words).digest('hex'), 'd8ec2b4233c857790e97007bbcab9c2000cb87ae26e2a324bda8334d49891562')
+  assert.equal(createHash('sha256').update(words).digest('hex'), 'a15824c9908f0f7065cf0816eb4d48ede78b8b6afbe37e01fe3fd5c9c8ea46ee')
   const page = wordsOf(await site.page('/our-sporting-story'))
   for (const line of words.split('\n')) assert.ok(page.includes(line), line.slice(0, 40))
 })
