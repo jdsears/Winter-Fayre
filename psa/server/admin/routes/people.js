@@ -21,7 +21,7 @@ export function peopleRoutes(router, desk) {
     const all = await people.all()
     const entry = idOf(req.query.entry)
     const there = all.some(p => p.id === entry)
-    const done = { saved: 'Saved.', removed: 'Taken off the list, and signed out.', invited: 'Added. An email with a link to sign in is on its way to them.', unsent: 'Added, but the email could not be sent. They can ask for a link themselves, from the page to sign in.' }[req.query.done]
+    const done = entry && !there ? 'They have been taken off the list since.' : { saved: 'Saved.', removed: 'Taken off the list, and signed out.', invited: 'Added. An email with a link to sign in is on its way to them.', unsent: 'Added, but the email could not be sent. They can ask for a link themselves, from the page to sign in.' }[req.query.done]
     await desk.show(req, res, renderPeople(desk.view(req), { people: all, done, entry: there ? entry : null }))
   })
 

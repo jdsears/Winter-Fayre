@@ -205,8 +205,19 @@ test('a story, a quote, someone on the committee and a project can each have one
   // A project is an owner's.
   const at = `${await entry('projects')}/photo`
   const id = await editor.add()
-  const was = await holds(site.db)
+  let was = await holds(site.db)
   for (const to of [at, `${at}/look`, `${at}/off`]) assert.equal((await editor.put(to, id)).status, 403, to)
+  // Nor is an editor told what one is called before it is on the site.
+  await owner.put(at, id, { focus: 'middle' })
+  const { name } = await site.db.one("select name from projects where slug = 'table-tennis-tables'")
+  const beside = async (who) => { for (const to of [`/admin/photos/${id}`, `/admin/photos/${id}/delete`]) for (const [words, is] of [[name, who !== 'draft'], ['Something that only an owner can see yet', who === 'draft']]) assert.equal(wordsOf(await editor.page(to)).includes(words), is, `${to}: ${words}`) }
+  await beside('shown')
+  await site.db.rows("update projects set published = false where slug = 'table-tennis-tables'")
+  await beside('draft')
+  for (const to of [`/admin/photos/${id}`, `/admin/photos/${id}/delete`]) assert.ok(wordsOf(await owner.page(to)).includes(name), to)
+  await owner.press(`${at}/off`)
+  await site.db.rows("update projects set published = true where slug = 'table-tennis-tables'")
+  was = await holds(site.db)
   assert.equal((await editor.get(at)).status, 403)
   assert.equal((await editor.send(`${at}/new`, { words: SHOWS })).status, 403)
   assert.deepEqual(await holds(site.db), was)

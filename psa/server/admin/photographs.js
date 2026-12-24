@@ -66,14 +66,17 @@ export async function findSpot(db, { key, list, id, place }) {
 }
 
 // What each photograph is beside: a map from its number to
-// [{ name, to }], leading to where it can be changed.
-export async function whereUsed(db) {
+// [{ name, to }], leading to where it can be changed. An editor is not
+// led to what is an owner's, nor told what it is called before it is on
+// the site.
+export async function whereUsed(db, { owner }) {
   const used = new Map()
   const add = (id, spot) => used.set(id, [...(used.get(id) || []), spot])
   for (const [key, list] of LISTS) {
     if (!list.photo) continue
     for (const row of await all(db, list)) {
-      if (row.photoId) add(row.photoId, { name: list.title(row), to: `/admin/${key}/${row.id}/photo`, owners: list.owners })
+      const theirs = list.owners && !owner
+      if (row.photoId) add(row.photoId, { name: theirs && !row.published ? 'Something that only an owner can see yet' : list.title(row), to: theirs ? null : `/admin/${key}/${row.id}/photo` })
       for (const id of photosIn(row.body || '')) add(id, { name: `${list.title(row)}, between its paragraphs`, to: `/admin/${key}/${row.id}` })
     }
   }

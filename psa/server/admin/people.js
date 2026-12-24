@@ -103,7 +103,8 @@ const owners = async (q) => {
 // since, an older page must not give back what was taken away.
 export async function changePerson(q, id, { name, role }, seen) {
   const now = await owners(q)
-  const is = await q.one('select changed_at::text as seen from admins where id = $1', [id])
+  const is = await q.one('select id, name, role, changed_at::text as seen from admins where id = $1', [id])
+  if (is && is.name === name && is.role === role) return is
   if (is && is.seen !== seen) return CHANGED
   if (role !== 'owner' && now.length === 1 && now[0] === id) return NO_OWNER
   return q.one('update admins set name = $2, role = $3, changed_at = now() where id = $1 returning id', [id, name, role])

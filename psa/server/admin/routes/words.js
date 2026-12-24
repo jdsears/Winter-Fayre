@@ -21,7 +21,7 @@ export function wordRoutes(router, desk) {
   router.get('/words', async (req, res) => {
     const now = await written()
     const passage = Object.hasOwn(TEXTS, req.query.entry || '') && TEXTS[req.query.entry]
-    const done = passage && { saved: await desk.saved(passage.page, 'Saved. It is on the site now.'), back: 'It has the words it began with again.' }[req.query.done]
+    const done = passage && { saved: await desk.saved(passage.page, 'Saved. It is on the site now.'), back: !now.has(req.query.entry) && 'It has the words it began with again.' }[req.query.done]
     await desk.show(req, res, renderWords(desk.view(req), { passages: Object.entries(TEXTS).map(([key, t]) => ({ key, ...t, value: now.get(key)?.value ?? t.words, changed: now.has(key) })), done, entry: req.query.entry }))
   })
 
@@ -40,8 +40,8 @@ export function wordRoutes(router, desk) {
   async function put(q, { key, text }, value, { seen, who }) {
     await q.rows('lock table texts in share row exclusive mode')
     const now = await q.one('select value, changed_at::text as seen from texts where key = $1', [key])
-    if ((now?.seen || '') !== seen) return false
     if (value === (now?.value ?? text.words)) return true
+    if ((now?.seen || '') !== seen) return false
     if (value === text.words) await q.rows('delete from texts where key = $1', [key])
     else await q.rows('insert into texts (key, value) values ($1, $2) on conflict (key) do update set value = $2, changed_at = now()', [key, value])
     await note(q, who, `${value === text.words ? 'put back' : 'changed'} ${text.label[0].toLowerCase()}${text.label.slice(1)}`, { owners: true })

@@ -3,7 +3,8 @@
 //
 // view   what every page is drawn from:
 //   content   the site as the database has it (server/content.js)
-//   assets    the built script and styles, and the brand's pictures
+//   assets    the built script and styles, the brand's pictures, and the
+//             card for each page
 //   origin    the site's full address
 //   locked    whether it is still behind the preview password
 //   page      the page being drawn (server/pages.js), or null
@@ -17,6 +18,7 @@ import { typeset } from '../typeset.js'
 import { GROUPS } from '../pages.js'
 import { SITE, PURPLE, INSTAGRAM } from '../site.js'
 import { menuIcon, instagramIcon } from './art.js'
+import { CARD_SIZE, cardFor, told } from './cards.js'
 
 export const instagramLink = (cls, size) => html`<a class="${cls}" href="${INSTAGRAM.url}" rel="noopener">${instagramIcon(size)}<span class="handle">${INSTAGRAM.name}</span></a>`
 
@@ -29,8 +31,10 @@ export const eyebrow = (words) => html`<p class="eyebrow eyebrow-line">${words}<
 
 function head({ view, title, description, desk }) {
   const { assets, origin, page } = view
-  const { built, brand } = assets
+  const { built, brand, cards } = assets
   const address = `${origin}${page ? page.path : '/'}`
+  // A story is a page of the news, and has an address and no more.
+  const kind = page && (page.key || 'news')
   // Someone listening to the page hears its title first, so that is where
   // they learn what became of a form they sent.
   const became = view.looking ? 'Not saved yet: ' : view.form?.said ? (view.form.said === 'sent' ? 'Sent: ' : 'Not sent: ') : ''
@@ -45,10 +49,10 @@ ${page ? html`<link rel="canonical" href="${address}">
 <meta property="og:title" content="${title}">
 <meta property="og:description" content="${description}">
 <meta property="og:url" content="${address}">
-<meta property="og:image" content="${origin}${brand.share.src}">
-<meta property="og:image:width" content="${brand.share.width}">
-<meta property="og:image:height" content="${brand.share.height}">
-<meta property="og:image:alt" content="The logo of the ${SITE.charity}">
+<meta property="og:image" content="${origin}${cards.at[cardFor(kind)]}">
+<meta property="og:image:width" content="${CARD_SIZE.width}">
+<meta property="og:image:height" content="${CARD_SIZE.height}">
+<meta property="og:image:alt" content="${told(kind)}">
 <meta property="og:locale" content="en_GB">
 <meta name="twitter:card" content="summary_large_image">` : ''}
 <meta name="theme-color" content="${PURPLE}">

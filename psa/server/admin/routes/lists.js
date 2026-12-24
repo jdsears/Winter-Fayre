@@ -21,8 +21,11 @@ export const STALE = 'This has not been saved yet, because the page had been ope
 export const THEIRS = 'Someone else has changed this while you had it open, so yours has not been saved. It is still below. If you save it now, it takes the place of theirs.'
 
 // What is said of something just done, by the name it has in the address.
+// An address may be opened again later, so what it is about is looked at
+// each time, and nothing is said that is no longer so.
 //   state   why it is not on the site, if it is not
 //   some    whether anything else in the list is not
+const ABOUT_ONE = { added: () => true, saved: () => true, photo: row => row.photoId, photoOff: row => !row.photoId }
 const DONE = {
   added: state => (state ? `Added. It is not on the site: ${state}.` : 'Added. It is on the site now.'),
   saved: state => (state ? `Saved. It is not on the site: ${state}.` : 'Saved. It is on the site now.'),
@@ -61,9 +64,12 @@ export function listRoutes(router, desk) {
     const { isOpen } = await desk.content.get()
     const why = r => whyNot(list, r, { now: now(), isOpen })
     const closed = hiddenWith(list, { isOpen })
-    const told = Object.hasOwn(DONE, req.query.done || '') ? DONE[req.query.done]((row && lower(why(row))) || (closed && `the page ${closed.label} is hidden`), rows.some(why)) : null
+    const done = String(req.query.done || '')
+    const about = Object.hasOwn(ABOUT_ONE, done) && ABOUT_ONE[done]
+    const told = about && entry && !row ? 'That has been deleted since, so it is not on the site.'
+      : Object.hasOwn(DONE, done) && (!about || (row && about(row))) ? DONE[done]((row && lower(why(row))) || (closed && `the page ${closed.label} is hidden`), rows.some(why)) : null
     // Something new can have a photograph once it is there to be beside.
-    const said = req.query.done === 'added' && row && list.photo && desk.media.on ? html`${told} <a href="/admin/${key}/${row.id}/photo">Add a photograph to it</a>` : told
+    const said = done === 'added' && row && list.photo && desk.media.on ? html`${told} <a href="/admin/${key}/${row.id}/photo">Add a photograph to it</a>` : told
     await desk.show(req, res, renderList(desk.view(req), { key, list, parts: await partsOf(db, list, rows), why, closed, said, entry: row ? entry : null }))
   })
 

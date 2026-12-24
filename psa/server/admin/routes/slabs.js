@@ -80,9 +80,10 @@ export function slabRoutes(router, desk) {
 
   async function put(q, req, values, seen) {
     const now = await at(req.params, q, ' for update of s')
-    if (!now || now.seen !== seen) return false
+    if (!now) return false
     const changed = ['name', 'levelId', 'paid'].filter(k => !isSame(now[k], values[k]))
     if (!changed.length) return true
+    if (now.seen !== seen) return false
     await q.rows('update slabs set shown_name = $2, level_id = $3, paid = $4, changed_at = now() where id = $1', [now.id, values.name, values.levelId || null, values.paid])
     const did = [changed.includes('name') && 'its name', changed.includes('levelId') && 'its kind', changed.includes('paid') && (values.paid ? 'paid for' : 'not paid for')].filter(Boolean).join(', ')
     await note(q, req.who, `changed row ${now.row}, slab ${now.column} of the terrace: ${did}`, { owners: true })

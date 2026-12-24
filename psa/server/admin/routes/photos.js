@@ -43,6 +43,9 @@ export function photoRoutes(router, desk) {
   const { db, now, media } = desk
   const libraryBack = ['/admin/photos', 'Photographs']
 
+  // What each is beside, as whoever is asking may know it.
+  const usedBy = (req) => whereUsed(db, { owner: req.who.role === 'owner' })
+
   // Nothing can be added before there is somewhere to keep it.
   const nowhere = (req, res) => desk.say(req, res, 503, { title: 'There is nowhere to keep them yet', words: 'Photographs can be added once an owner has set up the storage for them in Railway.', back: ['/admin', 'Admin'] })
 
@@ -76,9 +79,9 @@ export function photoRoutes(router, desk) {
   const empty = { typed: { words: '', agreed: false }, errors: {} }
 
   router.get('/photos', async (req, res) => {
-    const [photos, places, used] = await Promise.all([everyPhoto(db), everyPlace(db), whereUsed(db)])
+    const [photos, places, used] = await Promise.all([everyPhoto(db), everyPlace(db), usedBy(req)])
     const place = places.find(p => p.key === req.query.entry)
-    const put = place && { photo: await desk.saved(place.page(), 'It is on the site now.'), photoOff: 'It has been taken off.' }[req.query.done]
+    const put = place && { photo: place.photoId && await desk.saved(place.page(), 'It is on the site now.'), photoOff: !place.photoId && 'It has been taken off.' }[req.query.done]
     const said = { deleted: 'Deleted. It is gone from the site, and its files are gone too.', going: 'Deleted. It is gone from the site. The storage did not answer, so its files will be deleted from there as soon as it does.' }[req.query.done]
     await desk.show(req, res, renderLibrary(desk.view(req), { photos, places, used, said: said || null, put: put ? { key: place.key, words: put } : null, on: media.on }))
   })
@@ -91,10 +94,11 @@ export function photoRoutes(router, desk) {
   // name in its words. That is asked about here, where it can be put right,
   // and not before: a browser would want the file chosen all over again.
   async function show(req, res, photo, { form = null, said = null, status = 200 } = {}) {
-    const added = ['It is here now, and is not on the site until it is put somewhere.', naming(photo).words].filter(Boolean).join(' ')
-    const done = { added, saved: 'Saved.', film: 'The film is with it now.', filmOff: 'The film has been deleted.' }[req.query.done]
+    const used = (await usedBy(req)).get(photo.id) || []
+    const added = [used.length ? 'It is here now.' : 'It is here now, and is not on the site until it is put somewhere.', naming(photo).words].filter(Boolean).join(' ')
+    const done = { added, saved: 'Saved.', film: photo.film && 'The film is with it now.', filmOff: !photo.film && 'The film has been deleted.' }[req.query.done]
     await desk.show(req, res, renderPhoto(desk.view(req), {
-      photo, said, done, words: WORDS, used: (await whereUsed(db)).get(photo.id) || [], places: await everyPlace(db), owner: req.who.role === 'owner',
+      photo, said, done, words: WORDS, used, places: await everyPlace(db),
       form: form || { typed: showAll([WORDS], photo), errors: {}, seen: photo.seen },
     }), status)
   }
@@ -112,16 +116,16 @@ export function photoRoutes(router, desk) {
     if (Object.keys(errors).length) return show(req, res, photo, { form, status: 422 })
     if (!req.body.sure) form.cautions = naming(values, photo)
     if (form.cautions?.words) return show(req, res, photo, { form, status: 422 })
-    const kept = await desk.change(async (q) => {
+    const kept = values.words === photo.words || await desk.change(async (q) => {
       const row = await q.one('update photographs set words = $2, changed_at = now() where id = $1 and changed_at::text = $3 returning id', [photo.id, values.words, form.seen])
-      if (row && values.words !== photo.words) await note(q, req.who, 'changed what is said of a photograph')
+      if (row) await note(q, req.who, 'changed what is said of a photograph')
       return row
     })
     if (!kept) return show(req, res, photo, { form: { ...form, seen: photo.seen }, said: THEIRS, status: 409 })
     return desk.go(res, `/admin/photos/${photo.id}?done=saved#said`)
   }))
 
-  router.get('/photos/:id/delete', withPhoto(async (req, res, photo) => desk.show(req, res, renderDeletePhoto(desk.view(req), { photo, used: (await whereUsed(db)).get(photo.id) || [] }))))
+  router.get('/photos/:id/delete', withPhoto(async (req, res, photo) => desk.show(req, res, renderDeletePhoto(desk.view(req), { photo, used: (await usedBy(req)).get(photo.id) || [] }))))
   router.post('/photos/:id/delete', desk.button(withPhoto(async (req, res, photo) => {
     const was = await deletePhoto(desk, { id: photo.id, who: req.who })
     return desk.go(res, `/admin/photos?done=${!was || was.gone ? 'deleted' : 'going'}#said`)
@@ -166,7 +170,7 @@ export function photoRoutes(router, desk) {
       if (!desk.ours(req)) return again(STALE, 403)
       if (req.body.do === 'edit') return again(null, 200)
       if (Object.keys(errors).length) return again(null, 422)
-      if (String(req.body.seen || '') !== String(spot.photoId || '')) return again('Someone else has put a different photograph there while you had this open. If you save yours now, it takes the place of theirs.', 409)
+      if (String(req.body.seen || '') !== String(spot.photoId || '') && spot.photoId !== photo.id) return again('Someone else has put a different photograph there while you had this open. If you save yours now, it takes the place of theirs.', 409)
       const work = async (q) => {
         if (values.focus) await q.rows('update photographs set focus = $2, changed_at = now() where id = $1 and focus <> $2', [photo.id, values.focus])
         await spot.put(q, photo.id)

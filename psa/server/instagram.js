@@ -14,6 +14,7 @@ import crypto from 'node:crypto'
 import sharp from 'sharp'
 import { dayOf, fullDay } from './days.js'
 import { kindOf } from './media/photo.js'
+import { mayName } from './naming.js'
 import { INSTAGRAM } from './site.js'
 
 const HOUR = 60 * 60 * 1000
@@ -43,30 +44,15 @@ function isAt(address, host) {
 
 // ---- what a post says
 
-// Words that begin with a capital in a caption about a match, and are not
-// a person's name or part of one. (May, Will and West are, so they are
-// left out.)
-export const KNOWN = new Set(`a an and are as at be but by for from has have he her his in is it its me my not of on or our out she so that the their them they this to too up us was we well were what when who with you your
-all back both boys brilliant captain captains college come congratulations country day days district done fantastic final finals first fixture fixtures follow form full girls half home house huge last league lots luck lost lower massive match matches mixed more national new next norfolk norwich old open over pe photos played player players prep proud psa regional report result results round school schools score second semi sixth some squad student students suffolk super team teams term thank thanks third today tomorrow tournament trophy under upper vs weekend winners winning won wymondham year
-athletics badminton basketball cricket cup equestrian football futsal golf gymnastics hockey netball rounders rowing rugby running sport sporting sports swimming tennis trampolining volleyball
-monday tuesday wednesday thursday friday saturday sunday january february july september october november december christmas ii iii iv xi xv vii`.split(/\s+/))
-const could = (word = '') => /^[^\p{L}]*\p{Lu}[\p{L}'\u2019-]+/u.test(word) && !/\d/.test(word) && !KNOWN.has(word.toLowerCase().replace(/['\u2019]s\b/, '').replace(/[^\p{L}-]/gu, ''))
-// Whether a caption may have somebody's whole name in it: two words next
-// to each other that begin with capitals, neither of them known here. It
-// is careful rather than right. Pupils are never named in full on this
-// site, whatever is written elsewhere.
-export function mayName(text) {
-  const words = text.split(/\s+/)
-  return words.some((word, i) => could(word) && /\p{L}$/u.test(word) && could(words[i + 1]))
-}
-
 const MOST_LETTERS = 120
 const PICTURES = /[\p{Extended_Pictographic}\p{Regional_Indicator}\u{1f3fb}-\u{1f3ff}\u200d\ufe0f\u20e3]/gu
 const plain = (text) => text.slice(0, 5000).replace(/[#@][\p{L}\p{N}_.]+/gu, ' ').replace(PICTURES, ' ').replace(/\s+/g, ' ').replace(/ ([.,!?])/g, '$1').trim()
 const short = (text) => (text.length > MOST_LETTERS ? `${text.slice(0, MOST_LETTERS).replace(/\s+\S*$/, '').replace(/[\s.,;:!?-]+$/, '')}\u2026` : text)
 // What a post is said to be, for anyone who cannot see it: what the PE
 // Department has said that it shows, or its caption, as far as either goes
-// in a breath, or else the day it was posted.
+// in a breath, or else the day it was posted. One that may name somebody
+// in full is passed over: pupils never are on this site, whatever is
+// written elsewhere.
 export function wordsOf({ said, film, day }) {
   const text = said.filter(words => typeof words === 'string').map(plain).find(words => /\p{L}{2}/u.test(words) && !mayName(words))
   if (!text) return `${film ? 'A film' : 'A post'} from ${day ? fullDay(day) : 'the PE Department'}`

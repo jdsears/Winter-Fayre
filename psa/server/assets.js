@@ -1,6 +1,7 @@
 // The files a page needs: the built script and styles (Vite's, in dist/),
-// the PSA's logo and shield (assets/brand/) and the site's own pictures
-// (assets/pictures/). Each is served by a name with a piece of its own
+// the PSA's logo and shield (assets/brand/), the site's own pictures
+// (assets/pictures/) and the cards that links to it bring with them
+// (assets/cards/). Each is served by a name with a piece of its own
 // fingerprint in it, so a browser may keep it for a year and a change is
 // always a new name. They are small, so all of them are held in memory.
 
@@ -8,6 +9,7 @@ import crypto from 'node:crypto'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { CARDS } from './render/cards.js'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -61,7 +63,6 @@ const BRAND = {
   logo960: { file: 'logo-960.webp', width: 960, height: 798 },
   icon: { file: 'icon.png', width: 96, height: 96 },
   touch: { file: 'touch-icon.png', width: 180, height: 180 },
-  share: { file: 'share.jpg', width: 1200, height: 630 },
 }
 
 // A file as it is kept, and the name it is asked for by.
@@ -81,6 +82,18 @@ export function readBrand(folder = path.join(ROOT, 'assets', 'brand')) {
     brand[key] = { src: `/brand/${name}`, width, height, ...made }
   }
   return { files, ...brand }
+}
+
+// The card for each page that has one, by the page's name.
+export function readCards(folder = path.join(ROOT, 'assets', 'cards')) {
+  const files = new Map()
+  const at = {}
+  for (const key of Object.keys(CARDS)) {
+    const { name, made } = kept(folder, `${key}.jpg`)
+    files.set(name, made)
+    at[key] = `/cards/${name}`
+  }
+  return { files, at }
 }
 
 // How large a WebP picture is, as the file itself says.

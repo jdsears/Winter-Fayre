@@ -1181,12 +1181,17 @@ async function deskUsed({ width, script = true }) {
     await press('Save')
     await told(/Added/)
 
-    // A file of winners, seen before it is added.
+    // A file of winners, seen before it is added. One of them looks like a
+    // whole name, and nothing is added until someone has said that it may be.
     await page.goto(`${base}/admin/awards/import`, { waitUntil: 'load' })
-    await page.getByLabel('The file').setInputFiles({ name: 'winners.csv', mimeType: 'text/csv', buffer: Buffer.from(`year,award,category,detail,winner\r\n2027,Team of the Year,A cup for tea,,"Scones, First XI"\r\n2027,Players of the Year,A cup for coffee,,${INVENTED[1]}\r\n`) })
+    await page.getByLabel('The file').setInputFiles({ name: 'winners.csv', mimeType: 'text/csv', buffer: Buffer.from(`year,award,category,detail,winner\r\n2027,Team of the Year,A cup for tea,,"Scones, First XI"\r\n2027,Players of the Year,A cup for coffee,,${INVENTED[1]}\r\n2027,Players of the Year,A cup for water,,Ottoline Penhaligon\r\n`) })
     await press('See what is in it')
-    await expect('does not say what is in the file', says(/2 to add/))
+    await expect('does not say what is in the file', says(/3 to add/))
     await shot('file')
+    await press('Add them to the site')
+    await told(/Nothing has been added yet/)
+    await shot('file-asked')
+    await page.getByText('That is right as it is', { exact: true }).click()
     await press('Add them to the site')
     await told(/The winners from the file are on the site now/)
 

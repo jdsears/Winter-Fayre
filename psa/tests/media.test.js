@@ -260,17 +260,26 @@ test('one that never answers is waited for only so long, and longer for a film',
   // As fetch does it: what it is told to stop by is given to it, and not
   // to what it is asked for.
   const fetch = (req, { signal } = {}) => new Promise((resolve, reject) => { asked.push(performance.now()); signal?.addEventListener('abort', () => reject(signal.reason)) })
-  const bucket = createBucket(KEYS, { fetch, pause: 1, patience: { short: 30, long: 90 } })
-  const given = async (work) => {
+  const given = async (patience, work) => {
     asked.length = 0
     const from = performance.now()
-    const out = await Promise.race([work().then(() => 'answered', err => err.code), new Promise(resolve => { setTimeout(resolve, 2000, 'still waiting') })])
+    const bucket = createBucket(KEYS, { fetch, pause: 1, patience })
+    let late
+    const tooLate = new Promise((resolve) => { late = setTimeout(resolve, 20_000, 'still waiting') })
+    const out = await Promise.race([work(bucket).then(() => 'answered', err => err.code), tooLate])
+    clearTimeout(late)
     return [out, asked.length, performance.now() - from]
   }
-  for (const [work, least, most] of [[() => bucket.get('a-480.webp'), 85, 260], [() => bucket.remove('a.mp4'), 85, 260], [() => bucket.open('a.mp4'), 265, 900], [() => bucket.put('a.mp4', Buffer.alloc(6e6), 'video/mp4'), 265, 900]]) {
-    const [out, times, ms] = await given(work)
+  // Each is given up on long before the other's time would be up, or not
+  // until well after it, so that a busy machine makes no difference.
+  const HOUR = 60 * 60 * 1000
+  for (const [patience, least, works] of [
+    [{ short: 30, long: HOUR }, 85, [b => b.get('a-480.webp'), b => b.remove('a.mp4')]],
+    [{ short: 1, long: 90 }, 265, [b => b.open('a.mp4'), b => b.put('a.mp4', Buffer.alloc(6e6), 'video/mp4')]],
+  ]) for (const work of works) {
+    const [out, times, ms] = await given(patience, work)
     assert.deepEqual([out, times], ['STORAGE_SLOW', 3])
-    assert.ok(ms >= least && ms < most, `${Math.round(ms)} ms`)
+    assert.ok(ms >= least, `${Math.round(ms)} ms`)
   }
 })
 

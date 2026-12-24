@@ -7,6 +7,7 @@ import { COLLEGE_PSA_PAGE } from '../site.js'
 import { formBand } from './form.js'
 import { document, giveLink, titled } from './layout.js'
 import { pageTop } from './parts.js'
+import { picture } from './pictures.js'
 
 const TYPES = [
   ['Individual', 'For parents, staff and friends who want to give a little more each year.', ['Termly impact updates', 'Your name on the supporters list']],
@@ -26,6 +27,7 @@ export function renderMember(view) {
       over: 'Become a member',
       title: 'You are already one of us',
       words: html`<p class="soft hero-text">Every Wymondham College parent, carer and member of staff is automatically a free member of the PSA. A supporter subscription is a simple way to add regular, reliable funding for sport, and it is open to Old Wymondhamians, former parents and friends of the College too.</p>`,
+      beside: picture(view, 'sports', { cls: 'top-picture', sizes: '(min-width: 900px) 480px, 100vw', now: true }),
     })}
 <section class="band band-cream" aria-labelledby="subscriptions">
   <div class="wrap stack">

@@ -7,6 +7,16 @@
 // where they were going, and not what Resend says about it either, which
 // may repeat an address.
 
+// Resend's free plan takes a hundred emails in a day, and then no more
+// until the next. So that a flood of messages, or of strangers asking for
+// links, cannot leave nobody able to sign in, each has a share of the day
+// and the rest is kept for whoever looks after the site. If the PSA comes
+// to pay for more, these can be larger.
+//   forms       messages from the public forms (forms.js)
+//   strangers   links asked for from a browser that nobody has signed in
+//               with before (admin/index.js)
+export const A_DAY = { forms: 70, strangers: 20 }
+
 const SEND = 'https://api.resend.com/emails'
 const WAIT_MS = 7000
 

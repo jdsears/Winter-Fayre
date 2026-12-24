@@ -77,18 +77,19 @@ export const renderImport = (view, { wrong = [] } = {}) => screen(view, {
   </form>`,
 })
 
-export function renderFound(view, { winners, text, weighed }) {
+export function renderFound(view, { winners, text, weighed, said = null }) {
   const { added, changed, same, whole, years } = weighed
   const nothing = !added && !changed
   const say = (n, words) => n > 0 && html`<li><strong>${n.toLocaleString('en-GB')}</strong> ${words}</li>`
   return screen(view, {
     title: 'What is in the file',
     back: ['/admin/awards/import', 'Choose another file'],
-    body: html`<p>Winners for ${listed(years.map(String))}.</p>
+    body: html`${saidBox(said)}<p>Winners for ${listed(years.map(String))}.</p>
 <ul class="dots">${say(added, 'to add')}${say(changed, 'on the site already with another winner, which will take the one from the file')}${say(same, 'on the site already and the same')}</ul>
-${whole.length > 0 && html`<div class="form-said" role="status"><p>${whole.length === 1 ? 'One of these looks like a whole surname.' : 'Some of these look like whole surnames.'} Pupils are shown by their first name and initial only. You can put them right in the file, or here once they are added.</p>
+${whole.length > 0 && html`<div class="form-said" role="status"><p>${whole.length === 1 ? 'One of these looks like a whole surname.' : 'Some of these look like whole surnames.'} Pupils are shown by their first name and initial only. Unless that is right as it is, please change it in the file and choose the file again.</p>
 <ul class="dots">${whole.map(w => html`<li>${w}</li>`)}</ul></div>`}
-${nothing ? html`<p><a class="btn btn-purple" href="/admin/awards">There is nothing to add</a></p>` : html`<form method="post" action="/admin/awards/import/add">${tokenIn(view)}<input type="hidden" name="text" value="${text}">
+${nothing ? html`<p><a class="btn btn-purple" href="/admin/awards">There is nothing to add</a></p>` : html`<form method="post" action="/admin/awards/import/add#said">${tokenIn(view)}<input type="hidden" name="text" value="${text}">
+  ${whole.length > 0 && sure('That is right as it is')}
   <p class="buttons desk-buttons"><button class="btn btn-purple" type="submit">Add them to the site</button> <a class="btn btn-outline" href="/admin/awards">Leave it</a></p>
 </form>`}
 ${years.toReversed().map(year => html`<details class="found"><summary>${year}</summary>

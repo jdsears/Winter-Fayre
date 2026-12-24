@@ -41,8 +41,10 @@ test('opening the link does not use it up, and pressing Sign in does', async (t)
   const first = await site.post('/admin/enter', { link })
   assert.equal(first.status, 303)
   assert.equal(first.headers.get('location'), '/admin')
-  const cookie = first.headers.get('set-cookie')
+  const [cookie, known, ...others] = first.headers.getSetCookie()
   assert.match(cookie, /^psa_admin=[a-z2-9]{32}; Path=\/; Max-Age=604800; HttpOnly; SameSite=Lax$/)
+  assert.match(known, /^psa_known=[\w-]{43}\.[\w-]{43}; Path=\/; Max-Age=15552000; HttpOnly; SameSite=Lax$/)
+  assert.deepEqual(others, [])
   const again = await site.post('/admin/enter', { link })
   assert.equal(again.status, 422)
   assert.equal(again.headers.get('set-cookie'), null)
@@ -72,7 +74,8 @@ test('the privacy page says what is kept about the people who sign in', async (t
   const site = await startAdmin({ t })
   const words = wordsOf(await site.page('/privacy'))
   assert.match(words, /each one's name, email address and when they last signed in/)
-  assert.match(words, /a cookie on their phone or computer, which lasts for seven days, or until they sign out/)
+  assert.match(words, /two cookies on their phone or computer\. One keeps them signed in, for seven days or until they sign out\. The other lasts for six months, .* It does not say who they are\./)
+  assert.match(words, /which email addresses were asked for, and from which internet addresses, for a day at most\. That is never written down\./)
   assert.match(words, /who changed what, and when, is kept for twelve months/)
   // What it says is kept is what there is.
   const columns = (await site.db.rows("select column_name as name from information_schema.columns where table_schema = current_schema() and table_name = 'admins' order by ordinal_position")).map(c => c.name)
@@ -133,8 +136,9 @@ test('there are only so many tries', async (t) => {
   assert.equal(new Set(answers).size, 1)
   await new Promise(resolve => { setTimeout(resolve, 60) })
   assert.equal(site.box.tried.length, 5)
-  // Ten tries of any kind in ten minutes from one connection.
-  for (let i = 0; i < 4; i++) assert.equal((await site.post('/admin/enter', { link: newKey() })).status, 422)
+  // Thirty tries of any kind in ten minutes from one connection, so that a
+  // committee can all sign in at a meeting.
+  for (let i = 0; i < 24; i++) assert.equal((await site.post('/admin/enter', { link: newKey() })).status, 422)
   assert.equal((await site.post('/admin/enter', { link: newKey() })).status, 429)
   assert.equal((await site.post('/admin/sign-in', { email: OWNER.email })).status, 429)
   clock += 10 * MINUTE
@@ -163,7 +167,10 @@ test('on Railway the cookie is for HTTPS and this address alone', async (t) => {
   const letter = await site.letterTo(OWNER.email)
   assert.match(linkIn(letter), /^https:\/\/sport\.example\.org\/admin\/enter#/)
   const res = await site.post('/admin/enter', { link: linkIn(letter) })
-  assert.match(res.headers.get('set-cookie'), /^__Host-psa_admin=[a-z2-9]{32}; Path=\/; Max-Age=604800; HttpOnly; SameSite=Lax; Secure$/)
+  const [cookie, known, ...others] = res.headers.getSetCookie()
+  assert.match(cookie, /^__Host-psa_admin=[a-z2-9]{32}; Path=\/; Max-Age=604800; HttpOnly; SameSite=Lax; Secure$/)
+  assert.match(known, /^__Host-psa_known=[\w-]{43}\.[\w-]{43}; Path=\/; Max-Age=15552000; HttpOnly; SameSite=Lax; Secure$/)
+  assert.deepEqual(others, [])
 })
 
 test('with no email it says so, and with one that fails it says the same as ever', async (t) => {

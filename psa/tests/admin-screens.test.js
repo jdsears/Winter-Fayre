@@ -8,9 +8,11 @@ import { startAdmin, holds, withFile, OWNER, EDITOR } from './support/admin.js'
 import { boxesOf } from './support/forms.js'
 import { fillWithInvented, INVENTED, AWARDS, YEARS } from './support/invented.js'
 import { wordsOf } from './support/site.js'
+import { busyFor } from './support/work.js'
 import { TEXTS } from '../server/texts.js'
 import { readCsv, readWinners } from '../server/admin/awards.js'
-import { looksWhole, wholeNamesIn } from '../server/admin/names.js'
+import { looksWhole } from '../server/admin/names.js'
+import { mayName, wholeNamesIn } from '../server/naming.js'
 import { LISTS } from '../server/admin/lists.js'
 import { LINK_LASTS_MS, SESSION_LASTS_MS } from '../server/admin/people.js'
 import { awardsOf } from '../server/awards.js'
@@ -203,6 +205,7 @@ test('an invitation that cannot be sent says so', async (t) => {
 })
 
 const csv = (rows) => ['year,award,category,detail,winner', ...rows.map(r => r.map(v => (/[",\n]/.test(v) ? `"${String(v).replaceAll('"', '""')}"` : v)).join(','))].join('\r\n')
+const ADDING = '<form method="post" action="/admin/awards/import/add'
 const ALL = AWARDS.flatMap(([award, category, detail, winners]) => winners.map((w, i) => w && [YEARS[i], award, category, detail, w]).filter(Boolean))
 
 test('winners are loaded from a file, once what is in it has been seen', async (t) => {
@@ -217,7 +220,7 @@ test('winners are loaded from a file, once what is in it has been seen', async (
   assert.equal(seen.status, 200)
   assert.match(wordsOf(seen.page), new RegExp(`Winners for 2023, 2024, 2025 and 2026\\. ${ALL.length} to add`))
   assert.equal((await site.db.rows('select * from awards')).length, 0)
-  const added = await editor.post('/admin/awards/import/add', boxesOf(seen.page, '<form method="post" action="/admin/awards/import/add"'))
+  const added = await editor.post('/admin/awards/import/add', boxesOf(seen.page, ADDING))
   assert.equal(added.headers.get('location'), '/admin/awards?done=loaded#said')
   assert.equal((await site.db.rows('select * from awards')).length, ALL.length)
   assert.match(wordsOf(await site.page('/honours-and-awards')), /The Long-Invented Trophy/)
@@ -227,7 +230,7 @@ test('winners are loaded from a file, once what is in it has been seen', async (
   assert.match(wordsOf((await send(csv(ALL))).page), new RegExp(`${ALL.length} on the site already and the same There is nothing to add`))
   const fixed = await send(csv([[...ALL[0].slice(0, 4), CLEMENTINE], [2027, 'Players of the Year', 'A new cup, "the Quince"', '', BERTIE]]))
   assert.match(wordsOf(fixed.page), /1 to add 1 on the site already with another winner/)
-  await editor.post('/admin/awards/import/add', boxesOf(fixed.page, '<form method="post" action="/admin/awards/import/add"'))
+  await editor.post('/admin/awards/import/add', boxesOf(fixed.page, ADDING))
   assert.equal((await site.db.rows('select * from awards')).length, ALL.length + 1)
   assert.equal((await site.db.one("select winner from awards where category = 'A new cup, \"the Quince\"'")).winner, BERTIE)
 
@@ -254,13 +257,43 @@ test('winners are loaded from a file, once what is in it has been seen', async (
   assert.ok(broken.status >= 400 && broken.status < 500)
 })
 
-test('a file whose names look whole says which, and markup in one is only words', async (t) => {
+test('a file whose names look whole says which, adds none of it until that is said to be right, and markup in one is only words', async (t) => {
   const site = await startAdmin({ t })
   const editor = await site.signIn(EDITOR)
-  const res = await editor.get('/admin/awards/import', { method: 'POST', headers: { 'sec-fetch-site': 'same-origin' }, body: withFile({ token: await editor.token() }, 'a.csv', csv([[2026, '<b>An award</b>', '"><script>x</script>', '', 'Ottoline Penhaligon'], [2026, 'An award', 'b', '', ADA]])) })
-  const page = await res.text()
+  const send = async (rows) => (await editor.get('/admin/awards/import', { method: 'POST', headers: { 'sec-fetch-site': 'same-origin' }, body: withFile({ token: await editor.token() }, 'a.csv', csv(rows)) })).text()
+  const count = async () => (await site.db.rows('select 1 from awards')).length
+  const rows = [[2026, '<b>An award</b>', '"><script>x</script>', '', 'Ottoline Penhaligon'], [2026, 'An award', 'b', '', ADA]]
+  const page = await send(rows)
   assert.match(wordsOf(page), /One of these looks like a whole surname\. .* Ottoline Penhaligon/)
   assert.doesNotMatch(page, /<b>An award|<script>x/)
+  // Pressed without looking, it is asked again, and nothing is added.
+  const asked = await editor.post('/admin/awards/import/add', boxesOf(page, ADDING))
+  assert.equal(asked.status, 422)
+  const again = await asked.text()
+  assert.match(wordsOf(again), /Nothing has been added yet\. If what is marked below is right as it is, please tick the box to say so\..* Ottoline Penhaligon/)
+  assert.doesNotMatch(again, /<b>An award|<script>x/)
+  assert.equal(await count(), 0)
+  assert.equal((await editor.post('/admin/awards/import/add', { ...boxesOf(again, ADDING), sure: 'yes' })).status, 303)
+  assert.equal(await count(), 2)
+  // One that is there already is not asked about again, nor is anything
+  // where no name looks whole.
+  const more = await send([...rows, [2026, 'An award', 'c', '', BERTIE]])
+  assert.doesNotMatch(wordsOf(more), /whole surname/)
+  assert.doesNotMatch(more, /name="sure"/)
+  assert.equal((await editor.post('/admin/awards/import/add', boxesOf(more, ADDING))).status, 303)
+  assert.equal(await count(), 3)
+})
+
+test('no file of winners keeps everyone else waiting while it is read', () => {
+  const busy = busyFor(() => {
+    for (const blank of [' ', '\u00a0', '\t']) assert.equal(readCsv(`${blank.repeat(60000)}a${'"'.repeat(60000)}`)[0][0].length, 60001)
+  })
+  assert.ok(busy < 2000, `${busy} ms`)
+})
+
+test('what nobody can see in a file of winners is left out of it', () => {
+  const { winners } = readWinners(`year,award,category,detail,winner\n2026,An\u0000 award,\u202eA cup,  the\u200b first ,\u2066${ADA}\u2069`)
+  assert.deepEqual(winners, [{ year: 2026, award: 'An award', category: 'A cup', detail: 'the first', winner: ADA }])
 })
 
 test('a year of winners is filled in at once', async (t) => {
@@ -306,6 +339,18 @@ test('a year of winners is filled in at once', async (t) => {
   for (const key of ['nothing', '[]', '["","x",""]', '["x","y"]', '[1,2,3]', JSON.stringify(['x'.repeat(121), '', ''])]) await editor.post(at, { 'token': await editor.token(), 'key-0': key, 'was-0': '', 'winner-0': ADA })
   assert.deepEqual(await holds(site.db), were)
   for (const year of ['1949', '2101', 'x']) assert.equal((await editor.get(`/admin/awards/year/${year}`)).status, 404)
+})
+
+test('a year has as many trophies as there are, and all of them can be saved', async (t) => {
+  const site = await startAdmin({ t })
+  await site.db.rows("insert into awards (year, award, category, winner) select 2026, 'An award', 'Cup ' || n, $1 from generate_series(1, 600) n", [ADA])
+  const editor = await site.signIn(EDITOR)
+  const at = '/admin/awards/year/2027'
+  const boxes = boxesOf(await editor.page(at))
+  const last = Object.keys(boxes).filter(k => k.startsWith('winner-')).at(-1)
+  const saved = await editor.fill(at, { [last]: BERTIE })
+  assert.deepEqual([saved.status, saved.to], [303, `${at}?done=saved#said`])
+  assert.deepEqual((await site.db.rows('select winner from awards where year = 2027')).map(r => r.winner), [BERTIE])
 })
 
 test('a trophy, or a whole award, is moved with all its years', async (t) => {
@@ -408,8 +453,8 @@ test('a CSV file is read as spreadsheets write them', () => {
 test('a whole surname is told from a first name and initial', () => {
   // This one is put together here so that no test looks for a pupil in it.
   const twoPart = ['Mary-Jane', "O'Q."].join(' ')
-  for (const fine of [...INVENTED, twoPart, 'Ada Q', 'Ada', 'Ada Q. and Bertie Z.', 'Ada, Bertie and Dorian', 'Ada & Bertie', 'Ada Q. (Captain)', 'U16 Netball', "Year 7 Girls' Football", 'Girls 1st VII', '1st XI', 'Rugby team', 'Fry House', 'Netball: Ada, Bertie & Dorian (U16)', 'The U14 Hockey Squad', '']) assert.equal(looksWhole(fine), false, fine)
-  for (const whole of ['Ottoline Penhaligon', 'Ada Q. and Ottoline Penhaligon', 'Ottoline Pen', 'Mary-Jane Penhaligon-Quill', 'Ottoline van Quill', 'Penhaligon, Ottoline', 'ottoline penhaligon', 'OTTOLINE PENHALIGON', 'Rugby: Ottoline Penhaligon', 'Ottoline Penhaligon (Captain)', 'Ada Q., Ottoline Penhaligon', 'Ottoline Penhaligon - U16', 'Ada Q.\nOttoline Penhaligon']) assert.equal(looksWhole(whole), true, whole)
+  for (const fine of [...INVENTED, twoPart, 'Ada Q', 'Ada', 'Ada Q. and Bertie Z.', 'Ada, Bertie and Dorian', 'Ada & Bertie', 'Ada Q. (Captain)', 'U16 Netball', "Year 7 Girls' Football", 'Girls 1st VII', '1st XI', 'Rugby team', 'Fry House', 'Netball: Ada, Bertie & Dorian (U16)', 'The U14 Hockey Squad', 'Boys Golf', 'Best Player', 'Cross Country', 'Ada Q. (Golf)', '']) assert.equal(looksWhole(fine), false, fine)
+  for (const whole of ['Ottoline Penhaligon', 'Ada Q. and Ottoline Penhaligon', 'Ottoline Pen', 'Mary-Jane Penhaligon-Quill', 'Ottoline van Quill', 'Penhaligon, Ottoline', 'ottoline penhaligon', 'OTTOLINE PENHALIGON', 'Rugby: Ottoline Penhaligon', 'Ottoline Penhaligon (Captain)', 'Ada Q., Ottoline Penhaligon', 'Ottoline Penhaligon - U16', 'Ada Q.\nOttoline Penhaligon', 'O.Penhaligon', 'O Penhaligon', 'Ada Best', 'Ada Cross', 'Ada Morley', 'Netball: Ada Shield']) assert.equal(looksWhole(whole), true, whole)
 })
 
 test("somebody's whole name is found in what is written, and the names of places and things are not taken for one", () => {
@@ -422,8 +467,23 @@ test("somebody's whole name is found in what is written, and the names of places
     ['Mrs Penhaligon and Dr Ottoline Quill opened it.', []],
     ['Winter Fayre raises more. Bury St Edmunds away, then the Sports Hall.', []],
     ['Ada. Bertie, Clementine! Dorian', []],
+    // As a match report has them.
+    ['Tries: O Penhaligon, B. Quill and A.Quince.', ['O Penhaligon', 'B Quill', 'A Quince']],
+    ['A Penhaligon scored twice, and so did Ada J Quince', ['A Penhaligon', 'Ada J Quince']],
+    ['J. K. Penhaligon was there', ['J K Penhaligon']],
+    // Some surnames are words that are used here every day.
+    ['Ada Day won, and April Quince came second', ['Ada Day', 'April Quince']],
+    ['A Level PE on Remembrance Day, and Sports Day in June', []],
+    ['A new home for the U14 B Team. What A Win for Pool A Winners', []],
+    // Written as it should be, whatever begins the next sentence.
+    ['The cup went to Ada Q. Bertie Z. came second', []],
+    ['The cup went to Ada Q. Cheering followed', []],
     ['', []], [null, []],
   ]) assert.deepEqual(wholeNamesIn(text), names, text)
+  // And whatever is typed, it does not take long.
+  const junk = [...['-', 'A.', '. ', 'Aa ', 'A ', "A'", 'Ada, ', ' ', '\u00a0', 'Q'].map(bit => bit.repeat(200000 / bit.length)), `${'.'.repeat(200000)}A`]
+  const busy = busyFor(() => { for (const long of junk) for (const text of [long, `${long}b`]) for (const look of [wholeNamesIn, mayName, looksWhole]) look(text) })
+  assert.ok(busy < 5000, `${busy} ms`)
 })
 
 test('a name in a story, an event or a quote is asked about, and nothing the site starts with is', async (t) => {

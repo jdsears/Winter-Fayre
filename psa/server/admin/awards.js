@@ -17,18 +17,25 @@ export const MOST_LETTERS = 120
 
 // A CSV file as rows of values. A value may be in speech marks, and may
 // then have commas and new lines of its own.
+//
+// Each letter is looked at once, and the value so far never again, so
+// that no file takes longer to read than its length says it should: while
+// one is read, everyone else waits.
 export function readCsv(text) {
   const rows = [[]]
   let value = ''
+  let blank = true
   let quoted = false
-  const end = () => { rows.at(-1).push(value.trim()); value = '' }
+  const start = () => { value = ''; blank = true }
+  const add = (c) => { value += c; blank &&= !c.trim() }
+  const end = () => { rows.at(-1).push(value.trim()); start() }
   for (let i = 0; i < text.length; i++) {
     const c = text[i]
     if (quoted) {
-      if (c === '"' && text[i + 1] === '"') { value += '"'; i++ } else if (c === '"') quoted = false
-      else value += c
-    } else if (c === '"' && !value.trim()) { quoted = true; value = '' } else if (c === ',') end()
-    else if (c === '\n') { end(); rows.push([]) } else if (c !== '\r') value += c
+      if (c === '"' && text[i + 1] === '"') { add('"'); i++ } else if (c === '"') quoted = false
+      else add(c)
+    } else if (c === '"' && blank) { quoted = true; start() } else if (c === ',') end()
+    else if (c === '\n') { end(); rows.push([]) } else if (c !== '\r') add(c)
   }
   end()
   return rows.filter(r => r.some(Boolean))
@@ -47,7 +54,7 @@ export function readWinners(text) {
   const seen = new Set()
   rows.forEach((row, i) => {
     const line = `Row ${i + 2}`
-    const w = Object.fromEntries(COLUMNS.map(c => [c, (row[at[c]] || '').normalize('NFC').replace(/\s+/g, ' ')]))
+    const w = Object.fromEntries(COLUMNS.map(c => [c, tidy(row[at[c]])]))
     const year = /^\d{4}$/.test(w.year) ? Number(w.year) : 0
     const key = JSON.stringify([year, w.award, w.category, w.detail])
     if (year < 1950 || year > 2100) wrong.push(`${line} has no year.`)
@@ -64,13 +71,16 @@ const keyOf = (w) => JSON.stringify([w.year, w.award, w.category, w.detail])
 const there = async (q) => new Map((await q.rows('select id, year, award, category, detail, winner from awards')).map(r => [keyOf(r), r]))
 
 // What adding them would do: how many are new, how many would change, how
-// many are there already, and which look like whole surnames.
+// many are there already, and which of those that are not look like whole
+// surnames.
 export async function weigh(db, winners) {
   const now = await there(db)
-  const out = { added: 0, changed: 0, same: 0, whole: winners.filter(w => looksWhole(w.winner)).map(w => w.winner), years: [...new Set(winners.map(w => w.year))].sort() }
+  const out = { added: 0, changed: 0, same: 0, whole: [], years: [...new Set(winners.map(w => w.year))].sort() }
   for (const w of winners) {
     const old = now.get(keyOf(w))
-    out[!old ? 'added' : old.winner !== w.winner ? 'changed' : 'same'] += 1
+    const is = !old ? 'added' : old.winner !== w.winner ? 'changed' : 'same'
+    out[is] += 1
+    if (is !== 'same' && looksWhole(w.winner)) out.whole.push(w.winner)
   }
   return out
 }

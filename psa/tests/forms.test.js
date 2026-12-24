@@ -7,9 +7,10 @@ import assert from 'node:assert/strict'
 import { FORMS, TRAP, emailOf, formOf, readForm } from '../server/forms.js'
 import { createMail } from '../server/mail.js'
 import { PAGES } from '../server/pages.js'
-import { createLimit } from '../server/security.js'
+import { createLimit, lineOf } from '../server/security.js'
 import { startSite, wordsOf } from './support/site.js'
 import { TYPED, boxesOf, sendForm, standInMail } from './support/forms.js'
+import { busyFor } from './support/work.js'
 
 const TO = ['psa@example.org']
 const MINUTE = 60 * 1000
@@ -252,9 +253,8 @@ test('an address to reply to is one address', () => {
   for (const good of ['a@example.org', ' first.last+psa@mail.example.co.uk ', "o'neil@example.org", 'A_B-1@EXAMPLE.ORG', '1@a-b.example', `${'a'.repeat(60)}@example.org`]) assert.equal(read(good), undefined, good)
   for (const bad of ['a', '@example.org', 'a@example', 'a@b.c', 'a@example..org', 'a..b@example.org', '.a@example.org', 'a.@example.org', 'a@-b.org', 'a@example.org.', 'a b@example.org', 'a@example.org b@example.org', 'a@example.org,b@example.org', 'a@example.org;b@example.org', 'Ada <a@example.org>', 'a@b@example.org', 'a@192.0.2.1', '"a b"@example.org', 'mailto:a@example.org', 'a@exam\nple.org', 'é@example.org']) assert.ok(read(bad), bad)
   // However long and awkward, it is answered at once.
-  const began = performance.now()
-  for (const long of [`${'a.'.repeat(30_000)}@`, `a@${'a-'.repeat(30_000)}`, `a@${'a.'.repeat(120)}`]) assert.ok(read(long))
-  assert.ok(performance.now() - began < 200)
+  const busy = busyFor(() => { for (const long of [`${'a.'.repeat(30_000)}@`, `a@${'a-'.repeat(30_000)}`, `a@${'a.'.repeat(120)}`]) assert.ok(read(long)) })
+  assert.ok(busy < 1000, `${busy} ms`)
 })
 
 test('an email\'s subject is one line, whatever was typed as a name', () => {
@@ -349,10 +349,12 @@ test('pressing twice sends one email, and both presses are thanked', async () =>
 
 test('there is a limit to how many are sent, for one connection and for everyone', async (t) => {
   const own = await startSite({ t, production: true, mail: box.mail, formsTo: TO, now })
-  const boxes = { ...boxesOf(await own.page('/about')), ...TYPED['/about'] }
-  clock += 5000
+  let boxes
+  const open = async () => { boxes = { ...boxesOf(await own.page('/about')), ...TYPED['/about'] }; clock += 5000 }
+  await open()
   let count = 0
-  const send = (n) => sendForm(own, '/about', { ...boxes, message: `Message ${++count}` }, from(n))
+  // From one home after another, each with more addresses than it can use.
+  const send = (n) => { count += 1; return sendForm(own, '/about', { ...boxes, message: `Message ${count}` }, { 'x-real-ip': `2001:db8:0:${n}::${count}` }) }
   box.sent.length = 0
   for (let i = 0; i < 20; i++) assert.equal((await send(1)).status, 200)
   const over = await send(1)
@@ -364,21 +366,50 @@ test('there is a limit to how many are sent, for one connection and for everyone
   // Someone else's still goes, and this one's does ten minutes later.
   assert.equal((await send(2)).status, 200)
   clock += 10 * MINUTE
-  assert.equal((await sendForm(own, '/about', boxesOf(over.page), from(1))).status, 200)
+  boxes = { ...boxesOf(over.page), message: undefined }
+  assert.equal((await send(1)).status, 200)
 
-  // Sixty from one connection in a day, of which twenty one have gone. One
+  // Forty from one connection in a day, of which twenty one have gone. One
   // that was turned away is not among them.
-  for (let i = 0; i < 39; i++) { if (i % 19 === 0) clock += 60 * MINUTE; assert.equal((await send(1)).status, 200, `${i}`) }
+  clock += 10 * MINUTE
+  for (let i = 0; i < 19; i++) assert.equal((await send(1)).status, 200, `${i}`)
   clock += 60 * MINUTE
   assert.equal((await send(1)).status, 429)
   assert.equal((await send(2)).status, 200)
 
-  // A hundred from everyone in an hour.
-  clock += 61 * MINUTE
-  for (let i = 0; i < 100; i++) assert.equal((await send(10 + Math.floor(i / 10))).status, 200, `${i}`)
-  assert.equal((await send(99)).status, 429)
-  clock += 61 * MINUTE
-  assert.equal((await send(98)).status, 200)
+  // Seventy from everyone in a day, of which forty two have gone. The
+  // rest of what may be sent in one is for whoever looks after the site.
+  for (let i = 0; i < 28; i++) assert.equal((await send(10 + (i % 3))).status, 200, `${i}`)
+  assert.equal(own.logged.filter(l => /The forms have sent 70 messages in a day/.test(l)).length, 0)
+  for (let i = 0; i < 3; i++) assert.equal((await send(20 + i)).status, 429)
+  assert.equal(own.logged.filter(l => /The forms have sent 70 messages in a day/.test(l)).length, 1, 'which is said once, and not of whom')
+  assert.equal(box.sent.length, 70)
+  clock += 24 * 60 * MINUTE
+  await open()
+  assert.equal((await send(20)).status, 200)
+})
+
+test('a line has many addresses, and is one line by any of them', () => {
+  for (const [address, line] of [
+    ['192.0.2.7', '192.0.2.7'], ['::ffff:192.0.2.7', '192.0.2.7'], ['::ffff:c000:207', '192.0.2.7'], ['0:0:0:0:0:FFFF:C000:0207', '192.0.2.7'], ['64:ff9b::192.0.2.7', '192.0.2.7'],
+    ['2001:db8:1:1::1', '2001:db8:1:1'], ['2001:0DB8:0001:0001:ffff:1:2:3', '2001:db8:1:1'], ['2001:db8:1:1:1:1:1:1', '2001:db8:1:1'], ['2001:db8:1:2::1', '2001:db8:1:2'], ['2001:db8::1', '2001:db8:0:0'],
+    ['fe80::1%eth0', 'fe80:0:0:0'], ['::1', '0:0:0:0'], ['unknown', 'unknown'],
+  ]) assert.equal(lineOf(address), line, address)
+})
+
+test('a limit is so many in any stretch of its length, whenever that is taken to begin', () => {
+  let at = 0
+  let full = 0
+  const limit = createLimit({ tries: 3, within: 1000, now: () => at, full: () => { full += 1 } })
+  const takes = (...times) => times.map((time) => { at = time; return limit.take('a') })
+  assert.deepEqual(takes(0, 990, 995), [true, true, true])
+  // The first has gone by a thousand. The other two have not.
+  assert.deepEqual(takes(999, 1000, 1001, 1989, 1990, 1994, 1995), [false, true, false, false, true, false, true])
+  assert.equal(full, 1, 'said once in each while')
+  assert.deepEqual(takes(2000, 2001, 5000), [true, false, true])
+  assert.equal(full, 2)
+  limit.clear('a')
+  assert.deepEqual(takes(5001, 5002, 5003, 5004), [true, true, true, false])
 })
 
 test('an address is held in memory for as long as the limit needs it, and then forgotten', (t) => {
