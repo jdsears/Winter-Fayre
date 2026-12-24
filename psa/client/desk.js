@@ -1,4 +1,32 @@
-// What the admin's script does, a function to each (admin.js starts them).
+// What the admin's script does, a function to each (admin.js starts them,
+// and panel.js, for a form that is opened beside a page).
+
+import { startWriting } from './writing.js'
+
+// Whatever a screen has in it that is started, wherever it has been put.
+//   root   what it is in
+//   page   the window, or what stands for it
+export function startParts(root, page) {
+  const each = (selector, start) => { for (const el of root.querySelectorAll(selector)) start(el) }
+  each('[data-secret]', startSecret)
+  each('[data-find]', el => startFind(el, { doc: root, page }))
+  each('[data-days]', startDays)
+  each('[data-send]', el => startSend(el, page))
+  each('[data-cut]', startCut)
+  each('[data-today]', startTotals)
+  each('.desk-form textarea:not([data-writing])', el => startGrow(el, page))
+  each('.desk-form [data-line]', startLine)
+  each('[data-writing]', el => startWriting(el, startBrought))
+}
+// The same for what has been brought into a page that is open already. The
+// browser says nothing of coming back to that, so this gives a way to make
+// it ready to be sent again.
+export function startBrought(root) {
+  const page = root.ownerDocument.defaultView
+  const ready = []
+  startParts(root, { createImageBitmap: file => page.createImageBitmap(file), CSS: page.CSS, addEventListener: (_, then) => ready.push(then) })
+  return () => { for (const again of ready) again() }
+}
 
 // The key at the end of a link that was sent by email.
 export const keyIn = (hash) => /^#([a-km-np-z2-9]{32})$/.exec(hash)?.[1] || null
@@ -67,12 +95,13 @@ export function startMenu(side, { doc, page, wide }) {
 
 // Finding something in a long list: what has all the words that have been
 // typed, in any order, and with or without its accents. The name of the
-// part it is in, such as a year, is one of its words.
+// part it is in, such as a year, is one of its words, and it may bring
+// others that are not on the screen.
 const plain = (text) => text.normalize('NFD').replace(/\p{M}/gu, '').replace(/[\u2018\u2019]/g, "'").toLowerCase()
 export function startFind(label, { doc, page }) {
   const input = label.querySelector('input')
   const none = doc.querySelector('[data-found]')
-  const parts = [...doc.querySelectorAll('.desk-list')].map(part => ({ part, rows: [...part.querySelectorAll('.entry')].map(row => ({ row, says: plain(`${part.ariaLabel || ''} ${row.textContent}`) })) }))
+  const parts = [...doc.querySelectorAll('.desk-list')].map(part => ({ part, rows: [...part.querySelectorAll('.entry')].map(row => ({ row, says: plain(`${part.ariaLabel || ''} ${row.textContent} ${row.dataset.says || ''}`) })) }))
   const look = () => {
     const words = plain(input.value).split(/\s+/).filter(Boolean)
     let some = false
@@ -108,7 +137,7 @@ export function startDays(figure) {
 // the page itself has in it, and not what was there when this began: when
 // someone comes back with the Back button, the browser has put what they
 // had typed in it by then.
-function isChanged(box) {
+export function isChanged(box) {
   if (box.type === 'checkbox' || box.type === 'radio') return box.checked !== box.defaultChecked
   if (box.type === 'file') return box.files.length > 0
   if (box.options) return box.selectedIndex !== Math.max(0, [...box.options].findIndex(o => o.defaultSelected))
@@ -181,6 +210,24 @@ export function startCut(form) {
   form.addEventListener('change', ({ target }) => {
     if (target.name === 'focus') for (const [part, cls] of Object.entries(CUTS)) shot.classList.toggle(cls, target.value === part)
   })
+}
+
+// A box as tall as what is in it, in a browser that cannot be asked for
+// that by its style.
+export function startGrow(box, page) {
+  if (page.CSS?.supports('field-sizing', 'content')) return
+  const grow = () => {
+    box.style.height = 'auto'
+    // Nothing that is folded away has a height yet.
+    box.style.height = box.scrollHeight ? `${box.scrollHeight + box.offsetHeight - box.clientHeight}px` : ''
+  }
+  for (const when of ['input', 'focus']) box.addEventListener(when, grow)
+  grow()
+}
+
+// A line stays one line, however many it takes to show it.
+export function startLine(box) {
+  box.addEventListener('beforeinput', (e) => { if (['insertLineBreak', 'insertParagraph'].includes(e.inputType)) e.preventDefault() })
 }
 
 // A total that has just been typed is true today, until its day is

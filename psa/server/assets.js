@@ -84,16 +84,19 @@ export function readBrand(folder = path.join(ROOT, 'assets', 'brand')) {
   return { files, ...brand }
 }
 
-// The card for each page that has one, by the page's name.
+// The card for each page that has one, by the page's name, and the small
+// copy of it.
 export function readCards(folder = path.join(ROOT, 'assets', 'cards')) {
   const files = new Map()
-  const at = {}
+  const [at, small] = [{}, {}]
   for (const key of Object.keys(CARDS)) {
-    const { name, made } = kept(folder, `${key}.jpg`)
-    files.set(name, made)
-    at[key] = `/cards/${name}`
+    for (const [into, file] of [[at, `${key}.jpg`], [small, `small/${key}.webp`]]) {
+      const { name, made } = kept(folder, file)
+      files.set(name, made)
+      into[key] = `/cards/${name}`
+    }
   }
-  return { files, at }
+  return { files, at, small }
 }
 
 // How large a WebP picture is, as the file itself says.

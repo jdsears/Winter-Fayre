@@ -10,10 +10,14 @@ export const arrowUp = icon('<path d="M12 19V5M5 12l7-7 7 7"/>', { size: 20, wid
 export const arrowDown = icon('<path d="M12 5v14M5 12l7 7 7-7"/>', { size: 20, width: 2.4 })
 export const plus = icon('<path d="M12 5v14M5 12h14"/>', { size: 20, width: 2.6 })
 export const cross = icon('<path d="M6 6l12 12M18 6L6 18"/>', { width: 2.4 })
+export const pencil = icon('<path d="M4.5 19.5l1-4.2L15.8 5a2 2 0 0 1 2.9 0l.3.3a2 2 0 0 1 0 2.9L8.7 18.5zM14 6.9l3.1 3.1"/>', { size: 20 })
+export const heading = icon('<path d="M6 5v14M18 5v14M6 12h12"/>', { size: 20, width: 2.6 })
+export const chain = icon('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>', { size: 20, width: 2.2 })
 export const lens = icon('<circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/>', { size: 20, width: 2.4 })
 
 // What there is in the menu.
 export const home = icon('<path d="M3.5 11.2L12 4l8.5 7.2M5.8 9.6V20h12.4V9.6M10 20v-5.4h4V20"/>')
+export const pages = icon('<rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="M3.5 9.4h17M6.6 7.2h.01M9 7.2h.01M7 12.6h5.4M7 15.8h3.2M15.4 12.6h1.8v3.2h-1.8z"/>')
 export const news = icon('<path d="M4 5h13v14.5H6.2A2.2 2.2 0 0 1 4 17.3zM17 9.5h3v7.8a2.2 2.2 0 0 1-2.2 2.2M7.4 9h6.2M7.4 12.4h6.2M7.4 15.8h3.8"/>')
 export const events = icon('<rect x="4" y="5.5" width="16" height="15" rx="2.5"/><path d="M4 10.5h16M8.2 3.5v4M15.8 3.5v4"/>')
 export const photo = icon('<rect x="3.5" y="5" width="17" height="14" rx="2.5"/><circle cx="8.8" cy="10" r="1.6"/><path d="M4 17.4l5-4.6 3.4 3 3.2-2.8 4.8 4.2"/>')

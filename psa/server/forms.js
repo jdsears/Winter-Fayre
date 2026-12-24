@@ -5,7 +5,9 @@
 // thanked only once the email has been taken. If it has not, they are
 // told, and everything they typed is still in front of them.
 //
-// A page has one form at most, so a form is known by its page's key.
+// A page has one form at most, so a form is known by its page's key. What
+// stands beside it, and what a visitor is told once it has gone, are the
+// PSA's to change (texts.js).
 //
 // A visitor is never asked to prove anything. What is turned away:
 //   a form sent from another site;
@@ -25,6 +27,8 @@ const DAY = 24 * 60 * MINUTE
 const TOO_QUICK = 3000
 
 const NAME = { id: 'name', label: 'Name', fills: 'name', most: 100, ask: 'Please give your name.' }
+// The names of what a page lists (texts.js), to choose among.
+const namesOf = (rows) => [...new Set(rows.map(([name]) => name))]
 const EMAIL = { id: 'email', kind: 'email', label: 'Email', fills: 'email', most: 254, ask: 'Please give your email address, so that the PSA can reply.' }
 
 // Each form:
@@ -34,7 +38,6 @@ const EMAIL = { id: 'email', kind: 'email', label: 'Email', fills: 'email', most
 //   heads     the field that the email's subject ends with, if it is not
 //             the sender's name
 //   button    what its button says
-//   thanks    what a visitor is told once it has gone
 //   use       what is done with it, if it is more than replying
 // Each field:
 //   kind      line (the usual), email, words (several lines), choice (one
@@ -51,10 +54,9 @@ export const FORMS = {
     fields: [
       NAME,
       EMAIL,
-      { id: 'help', kind: 'ticks', label: 'I could help with', options: ['Saturday refreshments', 'Sports Day', 'PSA events and the shop', 'Photography and stories', 'Introductions to businesses and sponsors'] },
+      { id: 'help', kind: 'ticks', label: 'I could help with', options: ({ text }) => namesOf(text('events-form.roles')) },
     ],
     button: 'Count me in',
-    thanks: 'Your offer is on its way to the PSA, and a committee member will be in touch.',
   },
   member: {
     name: 'Supporter subscriptions',
@@ -62,11 +64,10 @@ export const FORMS = {
     fields: [
       { ...NAME, label: 'Full name' },
       EMAIL,
-      { id: 'subscription', kind: 'choice', label: 'The subscription for me', options: ['Individual', 'Family', 'Alumni', 'Supporter'] },
+      { id: 'subscription', kind: 'choice', label: 'The subscription for me', options: ({ text }) => namesOf(text('member-types.types')) },
       { id: 'connection', kind: 'choice', label: 'My connection to the College', options: ['Current parent or carer', 'Staff', 'Old Wymondhamian', 'Former parent', 'Local business or friend'] },
     ],
     button: 'Register my interest',
-    thanks: 'Your message is on its way to the PSA, which will write to you when subscriptions open.',
     use: 'We use this only to write to you about subscriptions.',
   },
   business: {
@@ -86,7 +87,6 @@ export const FORMS = {
     ],
     heads: 'business',
     button: 'Send',
-    thanks: 'Your message is on its way to the PSA, and someone will reply about your listing.',
     use: 'We use this only to reply to you, and for your listing on this site.',
   },
   pavilion: {
@@ -98,7 +98,6 @@ export const FORMS = {
       { id: 'slab', kind: 'choice', label: 'My slab would be for', options: ['My family', 'A player, past or present', 'A team or a House', 'Old Wymondhamians', 'A business', 'I have not decided'] },
     ],
     button: 'Tell me when it opens',
-    thanks: 'Your message is on its way to the PSA, which will write to you when there are slabs to buy.',
     use: 'We use this only to write to you about Pave the Pavilion.',
   },
   alumni: {
@@ -111,7 +110,6 @@ export const FORMS = {
       { id: 'wish', kind: 'choice', label: 'I would like to', options: ['Receive alumni news', 'Tell you about a sporting alumnus', 'Share a memory or photograph', 'Mentor a student', 'Become an ambassador', 'Talk about sponsorship or a named fund'] },
     ],
     button: 'Keep me in touch',
-    thanks: 'Your message is on its way to the PSA, and someone will reply.',
     use: 'We use this only to reply to you, and to send alumni news if you ask for it.',
   },
   about: {
@@ -123,12 +121,12 @@ export const FORMS = {
       { id: 'message', kind: 'words', label: 'Message', most: 5000, ask: 'Please write your message.' },
     ],
     button: 'Send message',
-    thanks: 'Your message is on its way to the PSA, and a committee member will reply.',
   },
 }
 
-// A page's form, with whatever there is to choose from as the site is now.
-export const formOf = (page, content) => ({ ...FORMS[page], fields: FORMS[page].fields.map(f => (typeof f.options === 'function' ? { ...f, options: f.options(content) } : f)) })
+// A page's form, with whatever there is to choose from as the site is now,
+// and what is said once it has gone.
+export const formOf = (page, content) => ({ ...FORMS[page], thanks: content.text(`${page}-form.thanks`), fields: FORMS[page].fields.map(f => (typeof f.options === 'function' ? { ...f, options: f.options(content) } : f)) })
 
 // The box that only a machine would find.
 export const TRAP = 'leave_empty'

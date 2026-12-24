@@ -31,15 +31,16 @@ Node 22, Express, pages drawn on the server, Vite for the page script, three.js 
 - `server/pages.js` is the one list of pages. A page can be reached, and is linked to, only when it is both written (`server/render/index.js`) and published (its switch in the database). Never write a link to a page without asking `content.to(key)`: a hidden page must leave the menu, the footer, the sitemap and every link at once.
 - Pages are written with the `html` tag (`server/html.js`), which escapes whatever is put into them. `raw()` is for the site's own fixed drawings and nothing else.
 - The database changes only by a new numbered file in `migrations/`. One that has been run is never edited: a test and `npm run migrate` both refuse it. What the site starts with is in `server/starting.js`, added once and never put back.
-- A passage an admin may change is in `server/texts.js` and is asked for by its name. A total that can be worked out from the entries is never typed into one.
+- **What the PSA says on its pages is in `server/texts.js`,** in parts, one for each part of a page. A page asks for them by name (`content.part`), so an owner can change any of them, and a new sentence goes there and not in the page. What is fixed, and why, is said at the head of that file: such as how tax works, that funds remain PSA funds, and what a button says. A total that can be worked out from the entries is never typed into one.
 - What an editor types is drawn by `server/words.js` and never as markup. Write straight apostrophes and speech marks in the code: `server/typeset.js` sets the printed ones.
 - Colours are set once, at the top of `client/site.css`. A test refuses a colour written anywhere else.
 
 ```
-shared/       giving.js: the sums of the calculators, read by the server and the page script alike
+shared/       what the server and the page script both read: giving.js the sums of the calculators,
+              prose.js how a story is kept, links.js the addresses that people type
 server/       index.js starts it, app.js has the routes, pages.js the list of pages, content.js reads the
-              database (a few seconds' copy, and the last good one if it goes away), texts.js the passages
-              an admin may change, words.js and typeset.js what an editor typed made into a page,
+              database (a few seconds' copy, and the last good one if it goes away), texts.js the words
+              of every page, words.js and typeset.js what an editor typed made into a page,
               figures.js the money, days.js the dates, awards.js the winners in tables, forms.js what the
               forms ask and what becomes of what is sent, mail.js the site's email, migrate.js,
               seed.js and starting.js the database and what it starts with, preview.js the lock,
@@ -52,20 +53,24 @@ server/       index.js starts it, app.js has the routes, pages.js the list of pa
               admin/ the admin: index.js its way in and its gate, people.js who may sign in, lists.js
               every list it looks after, entries.js how an entry is saved, fields.js the boxes and what
               is typed in them, passwords.js what is kept of a password and which are too easy,
-              log.js, letters.js, looking.js a change seen before it is saved, standing.js how
-              each thing stands, for the first screen, missing.js what the site is waiting for,
+              log.js, letters.js, looking.js a change seen before it is saved, editing.js a page
+              with its pencils, from.js the page that someone is changing it from, said.js what is
+              said once something is done, standing.js how each thing stands, for the first
+              screen, missing.js what the site is waiting for,
               photographs.js what each one is beside, awards.js the winners and their file,
               upload.js a file that is sent, names.js what looks like a whole name, slugs.js a
               story's address, once.js a form taken once, carry.js what was typed by someone who
               had been signed out, routes/ its screens' addresses; and render/admin/ the screens
               themselves: frame.js has what they share, menu.js the menu, marks.js what each row
-              of a list starts with, icons.js the drawings
+              of a list starts with, pencils.js what is beside whatever can be changed on a page,
+              bar.js the bar at the foot of the site's pages, icons.js the drawings
 client/       site.css and main.js: the menu, the figure that counts up, headings and cards that rise;
               give.js the calculators, slabs.js the terrace's buttons, film.js the film on the home
               page; stage.js what a picture in 3D is drawn on, walk/ the walk round the fields on the
               home page (evening.js and ground.js are its light and its turf), terrace/ the pavilion's
-              terrace; fonts/ with their licences; admin.css, admin.js and desk.js are the admin's
-              own, and no visitor is sent them
+              terrace; fonts/ with their licences; admin.css, admin.js, desk.js, panel.js (the form
+              beside the page) and writing.js (the box a story is written in) are the admin's own,
+              and no visitor is sent them
 migrations/   the database, one numbered file at a time
 assets/       brand/ the logo and shield, pictures/ the fields and the equipment at each size they are
               shown, walk/ the model and the paintings of the walk, 3d/ the Blender scripts that make
@@ -168,7 +173,10 @@ How it is made, and what a change to it must keep:
 - **A screen is `screen()`** (`server/render/admin/frame.js`): the menu, one heading, the way back, and for a form its bar with Save on it (`saveBar`, and `saves`). It goes in the menu (`MENU`, `menu.js`) and in the check (`deskScreens`). There is one look, in `client/admin.css`: use the cards, rows, marks and tiles that are there before making another.
 - **It says how things stand.** A row, a form's bar and a tile each say whether something is on the site and what keeps it off, in words, with the gold light only for what is on show.
 - **The bars at the foot of a screen,** the menu's few on a phone and Save on a form, stay in sight while the page moves under them. They take less than a quarter of the screen, and whatever is come to with a keyboard stands clear of them. The check measures both.
-- **A list is one entry in `LISTS`** (`server/admin/lists.js`) and a table in `migrations/`. Its screens, its saving, its log and its tests are all made from that. Passages and key figures come from `server/texts.js` in the same way.
+- **A list is one entry in `LISTS`** (`server/admin/lists.js`) and a table in `migrations/`. Its screens, its pencils, its saving, its log and its tests are all made from that. Words and key figures come from `server/texts.js` in the same way.
+- **The site is changed on its own pages.** `/admin/site/<page>` (`editing.js`) is the page as visitors have it, drawn by the same code, with a pencil beside whatever can be changed. A page draws its pencils only while it is being edited (`view.edit`), so for visitors nothing is drawn or worked out, and a test holds the two to the same words. A new part of a page, or a new list on one, has its pencil. Each has a mark once on its page, says in its address which page it is on (`from`), and leads back to that mark when it is done. `from` is a page's name and never an address, so nobody can be led elsewhere by it.
+- **Pressing a pencil opens the same form as anywhere else,** on a screen of its own, or beside the page where there is a script (`client/panel.js`). The panel holds no form of its own and knows nothing of what is in it: it fetches the screen, sends the form where the form says, and puts what comes back in its place. As someone types it asks how the page would look (`live`) and changes only what is different. So nothing has to be made twice, and what is right without the script is right with it.
+- **A story is kept as plain words with a few signs:** `## ` for a heading, `[words](address)`, `[photo 12]`. One file reads it for the page and for the box with buttons (`shared/prose.js`), and a test proves that neither can change what the other has written. The box (`client/writing.js`) only ever writes into the plain one under it, which is what is sent, and what is pasted is read for its words, headings and safe links and nothing else. A new kind of thing in a story goes in that file first.
 - **What is an owner's is behind one gate** (`OWNERS_ONLY` and `mayGoOn`, `server/admin/index.js`), by the first part of its address, before any route is reached. That part is read as the routes read it, however it was spelled: `/admin/%6cevels` is `/admin/levels`. A new screen for owners goes in it.
 - **Every change** asks `desk.ours(req)` first, or is a `desk.button`, and is made by `desk.change` with its line in the log beside it, so that neither is ever there without the other. Visitors see it at once.
 - **A form is taken once.** Its page gives it a number (`once`, in `tokenIn`), and a second press is led to where the first was (`once.js`). That holds only until something is changed: then it is a new press, from an older page, and does what its button says. What adds something, or moves it along by one, is never done twice, so its address ends in `/new`, `/add` or `/move`. A form with a file in it is read by `desk.upload`, which asks again who sent it when all of it is here: that can be minutes later, and they may have been taken off the list.
@@ -179,7 +187,7 @@ How it is made, and what a change to it must keep:
 - **A story's address** is made from its headline and does not change once the story has been out, so that a link to it goes on working. A name taken out of the headline would still be in it, so there is a tick to give it a new one (`slugs.js`).
 - **Looking first is the site's own page,** drawn from the change made and then undone (`supposing`), and never a copy of how a page looks.
 - **A photograph is the consent behind it.** None is added without the tick, a visitor is given one only while it is on a page they can open (`photographs` in `server/content.js`) and a film only while it plays there (`films`), and deleting one is never an owner's alone. Its files are written down as loose before they are put in the storage and before they are let go of (`loose_files`), so that whatever goes wrong in between they are found and deleted. A new place for one is an entry in `server/places.js`, or `photo` on a list, and the page must read well without it.
-- It works with no script. The script opens the menu over the page, finds something in a long list, shows a password as it is typed, asks before someone leaves with something typed and not saved, and fills in the link that was sent.
+- It works with no script. The script opens the menu over the page and a pencil's form beside it, gives a story's box its buttons, finds something in a long list, shows a password as it is typed, asks before someone leaves with something typed and not saved, and fills in the link that was sent.
 - **The guide** (`server/render/admin/guide.js`, at `/admin/guide`) tells a volunteer how to use all of this on one sheet of paper. If a screen, a button or what someone may do changes, it changes in the same piece of work.
 
 ## Forms and email

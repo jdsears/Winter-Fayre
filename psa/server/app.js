@@ -13,7 +13,8 @@
 //   /give, /give/<fund>  counts the tap and sends the visitor to JustGiving
 //   the pages            each that is built and published (server/pages.js),
 //                        and what is sent from the form on it, if it has one.
-//                        Someone signed in to the admin sees a hidden one too
+//                        Someone signed in to the admin sees a hidden one too,
+//                        and has a bar at the foot of each, to edit it
 //   /news/<story>        a story with words of its own, while News is open
 //   anything else        not found
 
@@ -31,7 +32,8 @@ import { FORMS, createForms } from './forms.js'
 import { createMedia } from './media/index.js'
 import { createAdmin } from './admin/index.js'
 import { RENDER } from './render/index.js'
-import { hiddenBar } from './render/admin/bar.js'
+import { knownBar } from './render/admin/bar.js'
+import { PARTS } from './texts.js'
 import { renderNewsStory } from './render/news.js'
 import { renderNotFound, renderAway, renderUnread, renderLock } from './render/plain.js'
 
@@ -175,12 +177,14 @@ export function createApp({ db, origin = 'http://localhost:3000', production = f
   // What a browser fetches before anyone has asked it to is not a tap, and
   // no more are counted in a minute than a hall full of people would make.
   // Who made them is not looked at, even for that.
+  // Nor is anyone's who is signed in, since they will press it to see that
+  // it works. Where they are going does not wait for that to be known.
   const taps = createLimit({ tries: 200, within: 60 * 1000, now })
   const isTap = (req) => req.method === 'GET' && !/prefetch|prerender/i.test(`${req.get('sec-purpose')} ${req.get('purpose')} ${req.get('x-moz')}`) && !isMachine(req.get('user-agent'))
   function toJustGiving(req, res, name) {
-    if (name && isTap(req) && taps.take('everyone')) counts.add(name)
     res.set('Cache-Control', 'no-store').set('Referrer-Policy', 'no-referrer').set('X-Robots-Tag', KEEP_OUT)
     res.redirect(302, JUSTGIVING)
+    if (name && isTap(req) && taps.take('everyone')) known(req).then((who) => { if (!who) counts.add(name) })
   }
   app.get('/give', (req, res) => toJustGiving(req, res, 'give'))
   app.get('/give/:fund', async (req, res, next) => {
@@ -191,6 +195,12 @@ export function createApp({ db, origin = 'http://localhost:3000', production = f
     toJustGiving(req, res, fund && `give:${fund.slug}`)
   })
 
+  // Who is asking, if they are signed in to the admin. A visitor's browser
+  // has nothing to say so, and then nothing is asked of the database. With
+  // that away, they have the page as a visitor does.
+  const known = (req) => admin.whoIs(req).catch(() => null)
+  const canBeEdited = new Set([...Object.values(PARTS).map(p => p.page)])
+
   // A page may have a form on it, which is sent to the page's own address.
   // The answer is the page again, with what there is to say about it.
   const asForm = express.urlencoded({ extended: false, limit: '64kb', parameterLimit: 40 })
@@ -199,9 +209,11 @@ export function createApp({ db, origin = 'http://localhost:3000', production = f
     app.get(page.path, async (req, res, next) => {
       const site = await content.get()
       const hidden = !site.isOpen(page.key)
-      if (hidden && !(content.isWritten(page.key) && await admin.whoIs(req))) return next()
-      const shown = RENDER.get(page.key)({ ...base, content: site, page, form: hasForm && !hidden ? forms.fresh(page.key, site) : null, bar: hidden && hiddenBar })
-      await send(req, res, shown, hidden ? { keepOut: true, kept: false } : {})
+      if (hidden && !content.isWritten(page.key)) return next()
+      const who = await (hidden ? admin.whoIs(req) : known(req))
+      if (hidden && !who) return next()
+      const shown = RENDER.get(page.key)({ ...base, content: site, page, form: hasForm && !hidden ? forms.fresh(page.key, site) : null, bar: who && knownBar({ to: canBeEdited.has(page.key) && `/admin/site/${page.key}`, hidden }) })
+      await send(req, res, shown, who ? { keepOut: hidden, kept: false } : {})
     })
     if (!hasForm) continue
     app.post(page.path, asForm, async (req, res, next) => {
@@ -217,7 +229,8 @@ export function createApp({ db, origin = 'http://localhost:3000', production = f
     const site = await content.get()
     const story = site.storyPages.find(s => s.slug === req.params.story)
     if (!story) return next()
-    await send(req, res, renderNewsStory({ ...base, content: site, page: story }, story))
+    const who = await known(req)
+    await send(req, res, renderNewsStory({ ...base, content: site, page: story, bar: who && knownBar({ to: `/admin/site/news/${story.slug}`, hidden: false }) }, story), who ? { kept: false } : {})
   })
 
   app.use(async (req, res) => {

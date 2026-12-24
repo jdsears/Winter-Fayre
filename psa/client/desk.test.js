@@ -2,7 +2,7 @@
 // that each piece of it touches. npm run check tries it in a real browser.
 
 import { test, expect } from 'vitest'
-import { keyIn, startCut, startDays, startEnter, startFind, startKeep, startMenu, startOnce, startSecret, startSend, startTotals } from './desk.js'
+import { keyIn, startCut, startDays, startEnter, startFind, startKeep, startLine, startMenu, startOnce, startSecret, startSend, startTotals } from './desk.js'
 
 const KEY = 'abcdefghijkmnpqrstuvwxyz23456789'
 
@@ -96,9 +96,9 @@ test('the menu opens over the page and closes again, and sends nobody anywhere',
 })
 
 test('something is found in a long list by any of its words, and a part with none is put away', () => {
-  const row = (textContent) => ({ textContent, hidden: false })
+  const row = (textContent, says) => ({ textContent, dataset: { says }, hidden: false })
   const part = (ariaLabel, ...rows) => ({ ariaLabel, hidden: false, rows, querySelectorAll: () => rows })
-  const [funded, wished] = [part('Funded already', row('Football goals \u00a310,000 On the site'), row("The girls\u2019 caf\u00e9 On the site")), part('Wished for', row('A netball scoreboard Hidden'))]
+  const [funded, wished] = [part('Funded already', row('Football goals \u00a310,000 On the site', 'Nets and wheels'), row("The girls\u2019 caf\u00e9 On the site")), part('Wished for', row('A netball scoreboard Hidden'))]
   const none = { hidden: true }
   const input = Object.assign(new EventTarget(), { value: '' })
   const [label, page] = [{ hidden: true, querySelector: () => input }, new EventTarget()]
@@ -110,6 +110,8 @@ test('something is found in a long list by any of its words, and a part with non
     return [[...funded.rows, ...wished.rows].map(r => !r.hidden), [funded, wished].map(p => !p.hidden), !none.hidden]
   }
   expect(find('GOALS foot')).toEqual([[true, false, false], [true, false], false])
+  // By what it is about as well, though that is not on the screen.
+  expect(find('wheels')).toEqual([[true, false, false], [true, false], false])
   expect(find("girls' cafe")).toEqual([[false, true, false], [true, false], false])
   expect(find('hidden')).toEqual([[false, false, true], [false, true], false])
   expect(find('funded goals')).toEqual([[true, false, false], [true, false], false])
@@ -238,6 +240,13 @@ function keep({ said = false, title = 'As it was' } = {}) {
   const leaving = () => { const e = happens('beforeunload'); page.dispatchEvent(e); return !e.defaultPrevented }
   return { ...boxes, form, page, leaving }
 }
+
+test('a line stays one line, whichever way a new one is asked for', () => {
+  const box = new EventTarget()
+  startLine(box)
+  const lets = (inputType) => { const e = Object.assign(happens('beforeinput'), { inputType }); box.dispatchEvent(e); return !e.defaultPrevented }
+  expect(['insertText', 'insertLineBreak', 'insertParagraph', 'insertFromPaste', 'deleteContentBackward'].filter(lets)).toEqual(['insertText', 'insertFromPaste', 'deleteContentBackward'])
+})
 
 test('leaving asks first only when something has been typed and not saved', () => {
   const at = keep()

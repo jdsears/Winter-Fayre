@@ -1,4 +1,8 @@
 // The pieces that more than one page is made of.
+//
+// While a page is being edited (../admin/editing.js) the view has pencils
+// to put beside what may be changed on it (edit). For a visitor it has
+// none, and nothing here or on any page says a word of them.
 
 import { html } from '../html.js'
 import { priceOf, progressOf, inSentence } from '../figures.js'
@@ -14,7 +18,8 @@ import { dusk, picture, picturesOf } from './pictures.js'
 //   shows   which view of the fields, and what it is of
 //   first   a line in gold to start the words with, if there is one
 //   more    what comes after it, if anything
-export const duskTop = (view, { shows: [name, alt], over, title, first = null, more = null, narrow = false, tall = false }) => html`<section class="hero${narrow && ' hero-narrow'}${tall && ' hero-tall'}">
+//   pencils what may be changed in it, while it is being edited
+export const duskTop = (view, { shows: [name, alt], over, title, first = null, more = null, narrow = false, tall = false, pencils = null }) => html`<section class="hero${narrow && ' hero-narrow'}${tall && ' hero-tall'}">
   ${dusk(view, name, { cls: 'hero-picture', alt: `An artist's impression of ${alt}` })}
   <div class="wrap hero-words">
     ${eyebrow(over)}
@@ -22,7 +27,7 @@ export const duskTop = (view, { shows: [name, alt], over, title, first = null, m
   </div>
   <div class="wrap hero-more">
     ${first && html`<p class="lede">${first}</p>`}
-    ${more}
+    ${more}${pencils}
   </div>
 </section>`
 
@@ -30,12 +35,12 @@ export const duskTop = (view, { shows: [name, alt], over, title, first = null, m
 // is about.
 //   beside   what stands next to that where there is room, if anything
 //   below    what runs across under them both, if anything
-export const pageTop = ({ over, title, words, beside = null, below = null }) => html`<section class="band band-purple">
+export const pageTop = ({ over, title, words, beside = null, below = null, pencils = null }) => html`<section class="band band-purple">
   <div class="wrap page-top${beside ? ' page-top-two' : ''}">
     <div class="page-words">
       ${eyebrow(over)}
       <h1>${title}</h1>
-      ${words}
+      ${words}${pencils}
     </div>
     ${beside}
     ${below && html`<div class="page-below">${below}</div>`}
@@ -68,8 +73,9 @@ export const largeSum = (sum, cls, inside = sum) => html`<div class="sum-in"><p 
 //   sizes   how wide that is shown
 //   foot    what stands at its foot, if anything
 //   stop    where it stands on the fields, for the walk round them
-export const caseOf = (view, { top, shows = null, sizes = CASE, place = null, name, words, foot = null, stop = null }) => html`
-      <li class="case${foot ? ' case-footed' : ''} rise"${stop && html` data-stop="${stop}"`}>
+//   pencil  the way to change it, while its page is being edited
+export const caseOf = (view, { top, shows = null, sizes = CASE, place = null, name, words, foot = null, stop = null, pencil = null }) => html`
+      <li class="case${foot ? ' case-footed' : ''} rise"${stop && html` data-stop="${stop}"`}>${pencil}
         <div class="case-top">${top}</div>
         <div class="case-shows">${shows && picture(view, shows, { sizes })}</div>
         <div class="case-words">
@@ -88,13 +94,14 @@ export const inCase = (view, project, more = {}) => caseOf(view, {
   place: project.place,
   name: project.name,
   words: project.summary,
+  pencil: view.edit?.entry('projects', project),
   ...more,
 })
 
 // A wide slab with words to one side and what they are about to the
 // other, or under them on a phone.
 //   shows   the names of its pictures
-export const slab = (view, { shows = [], words, cls = '' }) => html`<div class="feature${cls && ` ${cls}`}">
+export const slab = (view, { shows = [], words, cls = '', pencil = null }) => html`<div class="feature${cls && ` ${cls}`}">${pencil}
         <div class="feature-words">${words}</div>
         ${shows.length > 0 && html`<div class="feature-shows${shows.length > 1 ? ' feature-two' : ''}">${shows.map(name => picture(view, name, { sizes: SLAB }))}</div>`}
       </div>`
@@ -136,14 +143,16 @@ export const whereFundsAre = (content) => (content.to('story') && content.raisin
 
 // The PE Department on Instagram, with its latest posts while there are
 // any to show (../instagram.js). Each leads to the post itself.
-export function instagramBand(view, id, title, words) {
+//   part   its words (../texts.js)
+export function instagramBand(view, id, part) {
   const posts = view.posts()
-  return html`<section class="band band-purple band-slim" aria-labelledby="${id}">
+  const says = view.content.part(part)
+  return html`<section class="band band-purple band-slim" aria-labelledby="${id}">${view.edit?.row(view.edit.words(part))}
   <div class="wrap">
     <div class="title-row title-row-middle">
       <div class="fixtures-words">
-        <h2 class="rise" id="${id}">${title}</h2>
-        <p class="soft">${words}</p>
+        <h2 class="rise" id="${id}">${says('title')}</h2>
+        <p class="soft">${says('words')}</p>
       </div>
       ${instagramLink('btn btn-line btn-plain', 20)}
     </div>

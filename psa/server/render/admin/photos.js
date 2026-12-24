@@ -6,7 +6,7 @@ import { html } from '../../html.js'
 import { dayOf, fullDay } from '../../days.js'
 import { FILM_PLACE } from '../../places.js'
 import { picture } from '../pictures.js'
-import { screen, tokenIn, doneBox, saidBox, saveBar, way, ways } from './frame.js'
+import { backTo, on, screen, tokenIn, doneBox, saidBox, saveBar, way, ways } from './frame.js'
 import { box, sure } from './boxes.js'
 import { smallShot } from './marks.js'
 import { plus } from './icons.js'
@@ -22,9 +22,10 @@ const large = (view, photo, shape = 'whole') => picture(view, photo, { cls: CUTS
 
 // Several, each a way on to somewhere.
 //   to      gives where
-//   words   and what is said under it, besides its number
-const shots = (photos, { to, words }) => html`<ul class="shots">${photos.map(p => html`
-    <li><a class="shot" href="${to(p)}">${smallShot(p, 'shot-top')}<span class="shot-words"><strong>Number ${p.id}.</strong> ${words(p)}</span></a></li>`)}
+//   words   what is said under it, besides its number
+//   says    and what is in it, if that does not say
+const shots = (photos, { to, words, says = () => '' }) => html`<ul class="shots">${photos.map(p => html`
+    <li><a class="shot" href="${to(p)}">${smallShot(p, 'shot-top', says(p))}<span class="shot-words"><strong>Number ${p.id}.</strong> ${words(p)}</span></a></li>`)}
   </ul>`
 
 // What is wrong with a box that a file goes in, or that is to be ticked.
@@ -56,17 +57,17 @@ const addForm = (view, { action, form, ask: [words, agreed], save = 'Add it' }) 
 //   places   where one can stand, and which is there (../../admin/photographs.js)
 //   used     what each is beside
 //   said     what has just been done, and put, the place it was done to
-//   on       whether there is anywhere to keep them
-export function renderLibrary(view, { photos, places, used, said, put, on }) {
+//   keeps    whether there is anywhere to keep them
+export function renderLibrary(view, { photos, places, used, said, put, keeps }) {
   const of = new Map(photos.map(p => [p.id, p]))
   const beside = (p) => { const [first, ...rest] = used.get(p.id) || []; return first ? `${short(first.name)}${rest.length ? `, and ${rest.length} more` : ''}` : 'Not used yet' }
   return screen(view, {
     title: 'Photographs',
     back: ['/admin', 'Home'],
     about: html`<p>${RULE} If someone asks for one to be taken down, delete it here. It leaves the site at once.</p>`,
-    does: on && html`<a class="btn btn-purple" href="/admin/photos/new">${plus}Add a photograph</a>`,
+    does: keeps && html`<a class="btn btn-purple" href="/admin/photos/new">${plus}Add a photograph</a>`,
     body: html`${doneBox(said)}
-${!on && html`<p class="desk-note">There is nowhere to keep photographs yet. They can be added once an owner has set up the storage for them in Railway.</p>`}
+${!keeps && html`<p class="desk-note">There is nowhere to keep photographs yet. They can be added once an owner has set up the storage for them in Railway.</p>`}
 <section class="desk-part-of" aria-labelledby="places">
   <h2 class="desk-under" id="places">Places on the pages</h2>
   <ul class="entries">${places.map(s => way({ to: s.at, name: s.name, shows: smallShot(of.get(s.photoId)), words: s.photoId ? null : s.without, state: s.photoId ? null : 'None yet', id: `p-${s.key}`, done: put?.key === s.key && put.words }))}
@@ -75,7 +76,7 @@ ${!on && html`<p class="desk-note">There is nowhere to keep photographs yet. The
 </section>
 <section class="desk-part-of" aria-labelledby="all">
   <h2 class="desk-under" id="all">All of them</h2>
-  ${photos.length ? shots(photos, { to: p => `/admin/photos/${p.id}`, words: beside }) : html`<p class="desk-empty">There are none yet.</p>`}
+  ${photos.length ? html`<div data-every-photo>${shots(photos, { to: p => `/admin/photos/${p.id}`, words: beside, says: p => p.words })}</div>` : html`<p class="desk-empty">There are none yet.</p>`}
 </section>`,
   })
 }
@@ -105,7 +106,7 @@ ${large(view, photo)}
   ${used.length ? ways(used.map(u => (u.to ? way({ to: u.to, name: u.name }) : html`
     <li class="entry entry-plain"><span class="entry-words"><span class="entry-name">${u.name}</span></span></li>`))) : html`<p class="desk-empty">Nowhere yet, so no visitor can see it.</p>`}
   ${free.length > 0 && html`<details class="earlier"${!used.length && html` open`}><summary>Put it on a page</summary>${ways(free.map(p => way({ to: `${p.at}?photo=${photo.id}`, name: p.name, state: p.photoId ? 'Has one now' : null })))}</details>`}
-  <p class="muted small">For a news story, a quote, someone on the committee or a project, open it and choose this one there. To put it between two paragraphs of a news story, write [photo ${photo.id}] on a line of its own.</p>
+  <p class="muted small">For a news story, a quote, someone on the committee or a project, open it and choose this one there. It can go between two paragraphs of a news story too: open the story, and press Photograph over the box it is written in.</p>
 </section>
 <form class="form desk-form" method="post" action="/admin/photos/${photo.id}#said" data-keep>
     ${tokenIn(view)}<input type="hidden" name="seen" value="${form.seen}">
@@ -160,27 +161,28 @@ export const renderDeletePhoto = (view, { photo, used }) => screen(view, {
 // that is here already.
 //   spot   what it is for (../../admin/photographs.js)
 //   cuts   whether its place takes something off the edges of one
-export function renderChoose(view, { spot, photos, form, ask, on, cuts }) {
+//   keeps  whether there is anywhere to keep them
+export function renderChoose(view, { spot, photos, form, ask, keeps, cuts }) {
   const there = photos.find(p => p.id === spot.photoId)
   const others = photos.filter(p => p !== there)
   return screen(view, {
     title: there ? 'Its photograph' : 'Add a photograph',
     tab: `A photograph: ${spot.name}`,
-    back: spot.back,
+    back: backTo(view, spot.back),
     about: html`<p><strong>${spot.name}</strong></p><p>${spot.help}</p>`,
     body: html`${there && html`<section class="desk-part-of" aria-labelledby="there">
   <h2 class="desk-under" id="there">There now</h2>
   ${large(view, there, spot.shape)}
-  <form method="post" action="${spot.at}/off">${tokenIn(view)}<p class="buttons"><a class="btn btn-outline btn-small" href="/admin/photos/${there.id}">Photograph ${there.id}</a> ${cuts(there) && html`<a class="btn btn-outline btn-small" href="${spot.at}?photo=${there.id}">Change how it is cut</a> `}<button class="btn btn-outline btn-small" type="submit">Take it off</button></p></form>
+  <form method="post" action="${spot.at}/off">${tokenIn(view)}<p class="buttons"><a class="btn btn-outline btn-small" href="/admin/photos/${there.id}">Photograph ${there.id}</a> ${cuts(there) && html`<a class="btn btn-outline btn-small" href="${on(view, `${spot.at}?photo=${there.id}`)}">Change how it is cut</a> `}<button class="btn btn-outline btn-small" type="submit">Take it off</button></p></form>
 </section>`}
-${on ? html`<section class="desk-part-of" aria-labelledby="new">
+${keeps ? html`<section class="desk-part-of" aria-labelledby="new">
   <h2 class="desk-under" id="new">${there ? 'A new one in its place' : 'A new one'}</h2>
   <p>${RULE} You can look at it on the page before anyone else does.</p>
   ${addForm(view, { action: `${spot.at}/new`, form, ask })}
 </section>` : html`<p class="desk-note">There is nowhere to keep photographs yet. They can be added once an owner has set up the storage for them in Railway.</p>`}
 ${others.length > 0 && html`<section class="desk-part-of" aria-labelledby="here">
   <h2 class="desk-under" id="here">Or one that is here already</h2>
-  ${shots(others, { to: p => `${spot.at}?photo=${p.id}`, words: p => short(p.words) })}
+  ${shots(others, { to: p => on(view, `${spot.at}?photo=${p.id}`), words: p => short(p.words) })}
 </section>`}`,
   })
 }
@@ -192,10 +194,10 @@ ${others.length > 0 && html`<section class="desk-part-of" aria-labelledby="here"
 export const renderPut = (view, { spot, photo, asks, naming, form, said }) => screen(view, {
   title: 'Put it on the site?',
   tab: `A photograph: ${spot.name}`,
-  back: [spot.at, 'Choose another'],
+  back: [on(view, spot.at), 'Choose another'],
   about: html`<p><strong>${spot.name}</strong></p>`,
   saves: true,
-  body: html`<form class="form desk-form" method="post" action="${spot.at}#said" data-cut>
+  body: html`<form class="form desk-form" method="post" action="${spot.at}#said" data-cut data-looks>
     ${tokenIn(view)}<input type="hidden" name="seen" value="${form.seen}"><input type="hidden" name="photo" value="${photo.id}">
     ${saidBox(said)}
     <div class="form-card">${large(view, { ...photo, focus: form.typed.focus || photo.focus }, spot.shape)}

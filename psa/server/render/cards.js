@@ -36,6 +36,8 @@ export const CARDS = {
   about: { words: ['About', 'the PSA'], view: 'fields', of: EVENING },
 }
 export const CARD_SIZE = { width: 1200, height: 630 }
+// And a small copy of each, for the admin's picture of the page.
+export const SMALL_CARD = { width: 480, height: 252 }
 
 export const wordsOn = (card) => card.words.join(' ')
 export const cardFor = (key) => (Object.hasOwn(CARDS, key) ? key : 'home')

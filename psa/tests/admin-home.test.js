@@ -82,9 +82,9 @@ test('how often Donate was pressed is counted by the day, and is for owners', as
 test('the menu leads to everything that someone has, says where they are, and leaves out the rest', async (t) => {
   const site = await startAdmin({ t, now })
   const [owner, editor] = [await site.signIn(OWNER), await site.signIn(EDITOR)]
-  const every = ['', '/photos', '/guide', '/password', ...[...LISTS.keys()].map(key => `/${key}`)]
+  const every = ['', '/site', '/photos', '/guide', '/password', ...[...LISTS.keys()].map(key => `/${key}`)]
   const [mine, theirs] = await Promise.all([owner, editor].map(async who => new Set(leadsTo(menuOf(await who.page('/admin'))))))
-  assert.deepEqual([...mine].sort(), [...every, '/totals', '/slabs', '/pages', '/words', '/people', '/log'].map(to => `/admin${to}`).sort())
+  assert.deepEqual([...mine].sort(), [...every, '/totals', '/slabs', '/words', '/people', '/log'].map(to => `/admin${to}`).sort())
   assert.deepEqual([...theirs].sort(), every.filter(to => !OWNERS_ONLY.has(to.slice(1))).map(to => `/admin${to}`).sort())
   for (const [who, all] of [[owner, mine], [editor, theirs]]) {
     for (const to of all) {

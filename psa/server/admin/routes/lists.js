@@ -8,32 +8,18 @@
 //   /admin/<list>/order, /admin/<list>/move
 
 import { LISTS, hiddenWith, whyNot } from '../lists.js'
+import { withFrom } from '../from.js'
+import { saidOfEntry } from '../said.js'
 import { all, one, calls, fieldsOf, move, remove, save, supposing, CHANGED, GONE } from '../entries.js'
 import { readAll, showAll } from '../fields.js'
 import { idOf } from '../index.js'
 import { asItWouldBe } from '../looking.js'
 import { everyPhoto, onePhoto } from '../photographs.js'
-import { html } from '../../html.js'
 import { renderList, renderOrder, renderEntry, renderDelete } from '../../render/admin/lists.js'
 import { carried } from '../../render/admin/boxes.js'
 
 export const STALE = 'This has not been saved yet, because the page had been open since before you signed in. Nothing you typed is lost: please press Save once more.'
 export const THEIRS = 'Someone else has changed this while you had it open, so yours has not been saved. It is still below. If you save it now, it takes the place of theirs.'
-
-// What is said of something just done, by the name it has in the address.
-// An address may be opened again later, so what it is about is looked at
-// each time, and nothing is said that is no longer so.
-//   state   why it is not on the site, if it is not
-//   some    whether anything else in the list is not
-const ABOUT_ONE = { added: () => true, saved: () => true, photo: row => row.photoId, photoOff: row => !row.photoId }
-const DONE = {
-  added: state => (state ? `Added. It is not on the site: ${state}.` : 'Added. It is on the site now.'),
-  saved: state => (state ? `Saved. It is not on the site: ${state}.` : 'Saved. It is on the site now.'),
-  deleted: () => 'Deleted. It is gone from the site and from here.',
-  photo: state => (state ? `Its photograph is with it now. It is not on the site: ${state}.` : 'Its photograph is on the site now.'),
-  photoOff: () => 'Its photograph has been taken off.',
-  loaded: (state, some) => (state ? `The winners from the file are here. They are not on the site: ${state}.` : `The winners from the file are on the site now${some ? ', but for any marked below as hidden' : ''}.`),
-}
 
 // A list in the parts it is shown in.
 export async function partsOf(db, list, rows) {
@@ -54,6 +40,14 @@ export function listRoutes(router, desk) {
     return whyNot(list, row, { now: now(), isOpen }) || (hiddenWith(list, { isOpen }) ? 'Its page is hidden' : '')
   }
 
+  // What there is to say of what was done to a list or to an entry of it,
+  // for its own screen and for a page of the site that it is on (site.js).
+  desk.saidOf.list = async (req, done, entry, key, rows = null) => {
+    const list = LISTS.get(key)
+    const { isOpen } = await desk.content.get()
+    return saidOfEntry({ key, list }, { rows: rows || await all(db, list), entry, done, isOpen, now: now(), media: desk.media.on, from: desk.view(req).from })
+  }
+
   // The list in the address, if there is one. Whether it is for owners has
   // been seen to already (../index.js).
   router.param('list', (req, res, next, key) => {
@@ -71,12 +65,7 @@ export function listRoutes(router, desk) {
     const { isOpen } = await desk.content.get()
     const why = r => whyNot(list, r, { now: now(), isOpen })
     const closed = hiddenWith(list, { isOpen })
-    const done = String(req.query.done || '')
-    const about = Object.hasOwn(ABOUT_ONE, done) && ABOUT_ONE[done]
-    const told = about && entry && !row ? 'That has been deleted since, so it is not on the site.'
-      : Object.hasOwn(DONE, done) && (!about || (row && about(row))) ? DONE[done]((row && lower(why(row))) || (closed && `the page ${closed.label} is hidden`), rows.some(why)) : null
-    // Something new can have a photograph once it is there to be beside.
-    const said = done === 'added' && row && list.photo && desk.media.on ? html`${told} <a href="/admin/${key}/${row.id}/photo">Add a photograph to it</a>` : told
+    const said = await desk.saidOf.list(req, String(req.query.done || ''), entry, key, rows)
     await desk.show(req, res, renderList(desk.view(req), { key, list, parts: await partsOf(db, list, rows), photos: new Map((list.photo ? await everyPhoto(db) : []).map(p => [p.id, p])), why, closed, said, entry: row ? entry : null }))
   })
 
@@ -91,7 +80,7 @@ export function listRoutes(router, desk) {
     const id = idOf(req.body.id)
     if (!id || list.order) return next()
     await desk.change(q => move(q, list, { id, up: req.body.do === 'up', who: req.who }))
-    desk.go(res, `/admin/${key}/order#e${id}`)
+    desk.go(res, withFrom(desk.view(req).from, `/admin/${key}/order#e${id}`))
   }))
 
   // An entry's form, with what is in the database in it.
@@ -102,12 +91,13 @@ export function listRoutes(router, desk) {
     const row = id && await one(db, list, id)
     if (id && !row) return desk.gone(req, res, [`/admin/${key}`, list.name])
     const fields = await fieldsOf(db, list, row, now())
-    await desk.show(req, res, renderEntry(desk.view(req), { key, list, id, name: row && list.title(row), photo: await photoOf(row), at: placeOf(list, row), stands: await standsAs(list, row), fields, form: { typed: showAll(fields, row), errors: {}, seen: row?.seen || '' } }))
+    await desk.show(req, res, renderEntry(await desk.writing(req), { key, list, id, name: row && list.title(row), photo: await photoOf(row), at: placeOf(list, row), stands: await standsAs(list, row), fields, form: { typed: showAll(fields, row), errors: {}, seen: row?.seen || '' } }))
   })
 
   // What is sent from it, to be saved or to be looked at first.
   async function take(req, res, next, looking) {
     const { key, list } = req.list
+    const live = looking && Boolean(req.body.live)
     const { id: named } = req.params
     const id = named === 'new' ? null : idOf(named)
     if (!id && named !== 'new') return next()
@@ -117,12 +107,14 @@ export function listRoutes(router, desk) {
     const { typed, values, errors } = readAll(fields, req.body)
     const form = { typed, errors, cautions: {}, seen: String(req.body.seen || '') }
     const [photo, stands] = await Promise.all([photoOf(before), standsAs(list, before)])
-    const again = (said = null, status = 422) => desk.show(req, res, renderEntry(desk.view(req), { key, list, id, name: before && list.title(before), photo, at: placeOf(list, before), stands, fields, form, said }), status)
+    const again = async (said = null, status = 422) => desk.show(req, res, renderEntry(await desk.writing(req), { key, list, id, name: before && list.title(before), photo, at: placeOf(list, before), stands, fields, form, said }), status)
     if (!desk.ours(req)) return again(STALE, 403)
     if (req.body.do === 'edit') return again(null, 200)
     if (!Object.keys(errors).length && list.check) Object.assign(errors, list.check(values))
     if (Object.keys(errors).length) return again()
-    if (!req.body.sure) form.cautions = list.caution?.(values, before) || {}
+    // Nothing is asked about what is only being shown beside the page while
+    // it is typed. It is asked when it is saved.
+    if (!req.body.sure && !live) form.cautions = list.caution?.(values, before) || {}
     if (Object.keys(form.cautions).length) return again()
     const about = { id, seen: form.seen, values, who: req.who, now: now() }
     try {
@@ -133,6 +125,7 @@ export function listRoutes(router, desk) {
         })
         if (seen.site) {
           return desk.show(req, res, asItWouldBe(desk.view(req), {
+            live,
             site: seen.site,
             page: typeof list.page === 'function' ? list.page(seen.row, seen.site) : list.page,
             action: `/admin/${key}/${named}`,
@@ -145,7 +138,10 @@ export function listRoutes(router, desk) {
       } else {
         const row = await desk.change(q => save(q, list, about))
         if (row === GONE) return desk.gone(req, res, [`/admin/${key}`, list.name])
-        if (row !== CHANGED) return desk.go(res, `/admin/${key}?done=${id ? 'saved' : 'added'}&entry=${row.id}#e${row.id}`)
+        if (row !== CHANGED) {
+          const done = id ? 'saved' : 'added'
+          return desk.finish(req, res, { at: key, done, entry: row.id, marks: [`edit-${key}-${row.id}`, `edit-${key}`], otherwise: `/admin/${key}?done=${done}&entry=${row.id}#e${row.id}` })
+        }
       }
     } catch (err) {
       // Two of something there may only be one of.
@@ -179,10 +175,9 @@ export function listRoutes(router, desk) {
       const row = await one(db, list, id)
       return desk.show(req, res, renderDelete(desk.view(req), { key, list, id, name: list.title(row), said: list.needed }), 409)
     }
-    desk.go(res, `/admin/${key}?done=deleted#said`)
+    return desk.finish(req, res, { at: key, done: 'deleted', marks: [`edit-${key}`], otherwise: `/admin/${key}?done=deleted#said` })
   }))
 }
 
 const placeOf = (list, row) => (typeof list.at === 'function' ? list.at(row) : list.at) || null
-const lower = (text) => text && text[0].toLowerCase() + text.slice(1)
 const carriedSure = carried([{ id: 'sure', kind: 'tick' }], { sure: true })

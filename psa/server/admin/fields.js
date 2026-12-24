@@ -8,6 +8,8 @@
 //   kind      one of those below. Without one it is a line of words
 //   most      how many letters it may have
 //   ask       what to say when it is empty. Without one it may be
+//   columns   for rows: what is asked of each, as fields of their own. most
+//             is then how many there may be
 //   options   for a choice: [{ value, label }]
 //   starts    what a new entry has in it
 //   when      that it is asked only of some entries, and is something to be
@@ -17,7 +19,8 @@
 
 import { tidy } from '../forms.js'
 import { pounds } from '../figures.js'
-import { httpsOnly } from '../html.js'
+import { readLink } from '../../shared/links.js'
+import { linesOf as linesIn } from '../../shared/prose.js'
 import { emailFrom } from './people.js'
 
 // £100 million is more than any fund here will ever want.
@@ -35,13 +38,6 @@ const isDay = (text) => {
   return !Number.isNaN(day.getTime()) && day.toISOString().slice(0, 10) === text
 }
 
-// A web address as someone types it, which is seldom all of it.
-function readLink(text) {
-  if (/^http:/i.test(text)) return { wrong: 'The site links only to safe addresses, which start with https. Please try this one with https.' }
-  const whole = httpsOnly(/^[a-z][a-z0-9+.-]*:/i.test(text) ? text : `https://${text}`)
-  return whole && /^https:\/\/[^/]+\.[^/.]/.test(whole) ? { value: whole } : { wrong: 'That does not look like a web address. It should be like https://www.example.org.' }
-}
-
 // How many figures a project may have beside it, each with its words.
 export const FACTS = [1, 2, 3, 4]
 const readFacts = (f, body) => {
@@ -51,11 +47,24 @@ const readFacts = (f, body) => {
   return { typed: pairs, value: pairs.filter(p => p.figure) }
 }
 
+// Several things, each with a few boxes of its own. One with nothing in
+// any of them is not there, which is how one is taken away.
+export const cell = (f, i, column) => `${f.id}-${i + 1}-${column.id}`
+function readRows(f, body) {
+  const typed = Array.from({ length: f.most }, (_, i) => f.columns.map(c => (KINDS[c.kind || 'line'].tidied || tidy)(body?.[cell(f, i, c)])))
+  const rows = typed.filter(row => row.some(Boolean))
+  const long = f.columns.find((c, i) => rows.some(row => row[i].length > c.most))
+  if (long) return { typed, wrong: `Please keep what is under "${long.label}" to ${long.most} letters or fewer.` }
+  if (rows.some(row => !row.every(Boolean))) return { typed, wrong: 'One of these has a box with nothing in it. Please fill it in, or empty the rest of that one to take it away.' }
+  if (!rows.length && f.ask) return { typed, wrong: f.ask }
+  return { typed, value: rows }
+}
+
 const words = (kind) => ({
   read: (f, text) => (text.length > f.most ? { wrong: `Please keep this to ${f.most.toLocaleString('en-GB')} letters or fewer. It has ${text.length.toLocaleString('en-GB')}.` } : { value: text }),
   tidied: typed => tidy(typed, kind),
 })
-const linesOf = (typed) => tidy(typed, 'words').split('\n').map(l => l.trim()).filter(Boolean)
+const linesOf = (typed) => linesIn(tidy(typed, 'words'))
 
 // Each kind, and what an empty one is kept as.
 const KINDS = {
@@ -78,6 +87,7 @@ const KINDS = {
 export function readField(f, body) {
   if (f.kind === 'tick') return { typed: Boolean(body?.[f.id]), value: Boolean(body?.[f.id]) }
   if (f.kind === 'facts') return readFacts(f, body)
+  if (f.kind === 'rows') return readRows(f, body)
   const kind = KINDS[f.kind || 'line']
   const typed = kind.tidied ? kind.tidied(body?.[f.id]) : tidy(body?.[f.id])
   if (!typed) {
@@ -92,6 +102,7 @@ export function readField(f, body) {
 export function showField(f, value) {
   if (f.kind === 'tick') return Boolean(value)
   if (f.kind === 'facts') return FACTS.map(n => value?.[n - 1] || { figure: '', words: '' })
+  if (f.kind === 'rows') return Array.from({ length: f.most }, (_, i) => value?.[i] || f.columns.map(() => ''))
   if (value === null || value === undefined) return ''
   const { show } = KINDS[f.kind || 'line']
   return show ? show(value) : String(value)

@@ -62,7 +62,7 @@ export async function whatIsMissing(db, { owner, who, password, now, locked, for
   say(waiting > 0, 'Businesses to approve', `${many(waiting, 'is', 'are')} waiting for the College to say yes`, '/admin/supporters', true)
   say(none('prices'), 'Prices for the slabs', 'Until the PSA has agreed them, none is shown', '/admin/levels', true)
   const hidden = Number(got.hidden[0].n)
-  say(hidden > 0, 'Hidden pages', `${many(hidden, 'page is', 'pages are')} not on show`, '/admin/pages', true)
+  say(hidden > 0, 'Hidden pages', `${many(hidden, 'page is', 'pages are')} not on show`, '/admin/site', true)
   say(!photos, 'Somewhere to keep photographs', 'None can be added until the storage for them is set up in Railway', null, true)
   say(!follows, 'The latest posts from Instagram', 'Until the feed of them is set up in Railway, the pages lead to Instagram and show none', null, true)
   say(!forms, "The site's email", 'Until it is set up in Railway no form is shown on the site', null, true)

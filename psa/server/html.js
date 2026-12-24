@@ -29,13 +29,3 @@ export function html(strings, ...values) {
 
 // The site's own fixed markup, written in the code and never from a value.
 export const raw = (text) => new Html(String(text))
-
-// Only a full https address may be linked to from what an editor types.
-export function httpsOnly(value) {
-  try {
-    const url = new URL(String(value))
-    return url.protocol === 'https:' && !url.username && !url.password ? url.href : null
-  } catch {
-    return null
-  }
-}

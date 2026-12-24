@@ -10,8 +10,11 @@
 //   page      the page being drawn (server/pages.js), or null
 //   form      the form on it as it stands (server/forms.js), or null
 //   forms     whether the site has any forms
-//   bar       a bar for the foot of the screen, from the admin
+//   bar       a bar for the foot of the screen, from the admin, or what
+//             makes it once the page has been drawn
 //   looking   whether it is only how a change would look (../admin)
+//   edit      the pencils of a page that is being edited, or nothing
+//             (./admin/pencils.js)
 
 import { html, raw } from '../html.js'
 import { typeset } from '../typeset.js'
@@ -27,7 +30,7 @@ export const instagramLink = (cls, size) => html`<a class="${cls}" href="${INSTA
 export const giveLink = (cls, words, fund = null) => html`<a class="${cls}" href="/give${fund ? `/${fund}` : ''}" referrerpolicy="no-referrer">${words}</a>`
 
 // A small gold line and a few words over a page's heading.
-export const eyebrow = (words) => html`<p class="eyebrow eyebrow-line">${words}</p>`
+export const eyebrow = (words) => words && html`<p class="eyebrow eyebrow-line">${words}</p>`
 
 function head({ view, title, description, desk }) {
   const { assets, origin, page } = view
@@ -37,7 +40,7 @@ function head({ view, title, description, desk }) {
   const kind = page && (page.key || 'news')
   // Someone listening to the page hears its title first, so that is where
   // they learn what became of a form they sent.
-  const became = view.looking ? 'Not saved yet: ' : view.form?.said ? (view.form.said === 'sent' ? 'Sent: ' : 'Not sent: ') : ''
+  const became = view.looking ? 'Not saved yet: ' : view.edit ? 'Editing: ' : view.form?.said ? (view.form.said === 'sent' ? 'Sent: ' : 'Not sent: ') : ''
   return html`<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -61,7 +64,7 @@ ${page ? html`<link rel="canonical" href="${address}">
 <link rel="apple-touch-icon" href="${brand.touch.src}">
 ${built.fonts.map(f => html`<link rel="preload" href="${f}" as="font" type="font/woff2" crossorigin>
 `)}${[...built.styles, ...(desk || view.bar ? built.admin.styles : [])].map(s => html`<link rel="stylesheet" href="${s}">
-`)}${[built.script, desk && built.admin.script].filter(Boolean).map(s => html`<script type="module" src="${s}"></script>`)}
+`)}${[built.script, (desk || view.edit) && built.admin.script].filter(Boolean).map(s => html`<script type="module" src="${s}"></script>`)}
 </head>`
 }
 
@@ -79,7 +82,7 @@ function header(view, over) {
   // script makes it a button that opens the panel under it.
   return html`<header class="top${over ? ' top-over' : ''}" data-top>
   <div class="wrap top-row">
-    <a class="home" href="/"${page?.key === 'home' ? raw(' aria-current="page"') : ''}>
+    <a class="home" href="${content.to('home') || '/'}"${page?.key === 'home' ? raw(' aria-current="page"') : ''}>
       <span class="home-shield" data-shield>${shield(assets.brand, 56, 'shield')}</span>
       <span class="home-words"><span class="home-name">${SITE.name}</span><span class="home-line">${SITE.tagline}</span></span>
     </a>
@@ -156,9 +159,10 @@ function footer(view) {
 //               top of the screen, with the header over it
 // desk          whether it is one of the admin's own
 export function document({ view, title, description = '', body, bare = false, over = false, desk = false }) {
+  const bar = typeof view.bar === 'function' ? view.bar() : view.bar
   return typeset(`<!doctype html>\n${html`<html lang="en-GB">
 ${head({ view, title, description, desk })}
-<body${view.bar && html` class="has-bar"`}>
+<body${view.edit ? html` class="has-bar editing" data-editing` : bar && html` class="has-bar"`}>
 <a class="skip" href="#words">Skip to the page</a>
 <div class="site">
 ${bare ? '' : header(view, over)}
@@ -167,7 +171,7 @@ ${body}
 </main>
 ${bare ? '' : footer(view)}
 </div>
-${view.bar}
+${bar}
 </body>
 </html>`}\n`)
 }

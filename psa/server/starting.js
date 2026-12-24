@@ -115,14 +115,14 @@ export const SPORTS = [
     alumni: [['Tara Tillie', 'Northern Ireland Netball Youth International']],
   },
   {
-    name: 'Hockey', teamCount: 8,
+    name: 'Hockey', teamCount: 7,
     honours: 'A busy fixture list against state and private schools, and hugely popular in the senior school.',
-    teams: lines('1st XI', '2nd XI', 'U16', 'U15', 'U14', 'U13 A and B', 'U12 A'),
+    teams: lines('1st XI', '2nd XI', 'U16', 'U15', 'U14', 'U13 A', 'U12 A'),
   },
   {
-    name: 'Athletics',
+    name: 'Athletics', teamCount: 4,
     honours: 'Regularly one of the strongest schools in the county, qualifying at each age group for the regional finals of the Track and Field Cup.',
-    teams: lines('Track and Field Cup teams at each age group'),
+    teams: lines('Junior boys', 'Junior girls', 'Intermediate boys', 'Intermediate girls'),
     alumniWords: 'International cross-country runners and elite marathon talent, from school competitions through to Great Britain representation.',
     alumni: [
       ['Anya Culling', 'Elite marathon runner, third British woman at the London Marathon, 2:34 PB'],

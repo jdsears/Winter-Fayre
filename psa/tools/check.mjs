@@ -29,22 +29,25 @@
 // whole rows; the film, which plays only where it is welcome; the admin,
 // screen by screen, with its menu and what stays at the foot of it, and
 // then as a volunteer would use it, from the link in the email to signing
-// out and in again, with a script and without; and the two pictures in 3D, the walk round the fields and the
-// pavilion's terrace, which begin on a screen of any size, with the page as
-// it was if one stops working.
+// out and in again, with a script and without; the site changed on its own
+// pages, with a form beside them, and a story written there; and the two
+// pictures in 3D, the walk round the fields and the pavilion's terrace,
+// which begin on a screen of any size, with the page as it was if one stops
+// working.
 //
 // It starts the site itself, on a corner of the database in
 // TEST_DATABASE_URL, and takes the corner away afterwards. Run it after
 // a build (npm run check does both). Pictures go to CHECK_SCREENSHOTS
 // (./screenshots, which git ignores). CHECK_ONLY names a few parts to run
 // while something is being put right (pages, first, photos, posts, film,
-// menu, forms, used, script, moving, loading, fading, desk, admin, begins,
-// walk, terrace, lock): a push needs them all. It uses the Playwright
-// installed on the machine, which is not one of the site's dependencies.
+// menu, forms, used, script, moving, loading, fading, desk, admin, edit,
+// begins, walk, terrace, lock): a push needs them all. It uses the
+// Playwright installed on the machine, which is not one of the site's
+// dependencies.
 
 import { createRequire } from 'node:module'
 import { once } from 'node:events'
-import { existsSync, mkdirSync } from 'node:fs'
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import sharp from 'sharp'
@@ -56,6 +59,7 @@ import { LISTS } from '../server/admin/lists.js'
 import { createPasswords } from '../server/admin/passwords.js'
 import { dayOf, daysAfter } from '../server/days.js'
 import { FORMS } from '../server/forms.js'
+import { TEXTS } from '../server/texts.js'
 import { createInstagram } from '../server/instagram.js'
 import { PAGES } from '../server/pages.js'
 import { RENDER } from '../server/render/index.js'
@@ -219,7 +223,9 @@ function look(within = 'body') {
     const range = document.createRange()
     range.selectNodeContents(n)
     const style = getComputedStyle(el)
-    const boxes = [...range.getClientRects()].filter(r => r.width > 1 && r.height > 1).map(r => ({ left: r.left + scrollX, right: r.right + scrollX, top: r.top + scrollY, bottom: r.bottom + scrollY }))
+    // Words cut short by three dots end there: the lines after them are not seen.
+    const end = style.webkitLineClamp === 'none' ? Infinity : el.getBoundingClientRect().bottom
+    const boxes = [...range.getClientRects()].filter(r => r.width > 1 && r.height > 1 && r.top < end - 1).map(r => ({ left: r.left + scrollX, right: r.right + scrollX, top: r.top + scrollY, bottom: r.bottom + scrollY }))
     if (!boxes.length) continue
     const size = parseFloat(style.fontSize)
     // How tall the letters are: capitals leave the foot of their line empty.
@@ -251,10 +257,11 @@ function look(within = 'body') {
     if (run && !(run.boxes[0].left - edge >= 6)) found.push(`${before.content} runs into "${run.words}"`)
   }
 
-  // Pictures: each has come, and none is squeezed or stretched.
+  // Pictures: each has come, and none is squeezed or stretched. One may be
+  // at an angle, so it is measured as it was before it was turned.
   for (const img of part.querySelectorAll('img')) {
     if (!shown(img)) continue
-    const { width, height } = img.getBoundingClientRect()
+    const { offsetWidth: width, offsetHeight: height } = img
     if (!img.complete || !img.naturalWidth) found.push(`a picture that did not come: ${img.currentSrc || img.src}`)
     else if (getComputedStyle(img).objectFit !== 'cover' && Math.abs(width / height / (img.naturalWidth / img.naturalHeight) - 1) > 0.02) found.push(`a picture out of shape, ${Math.round(width)} by ${Math.round(height)}: ${img.currentSrc}`)
   }
@@ -265,6 +272,13 @@ function look(within = 'body') {
     if (!shown(isTick(el) && el.labels[0] || el)) continue
     if (!isTick(el) && parseFloat(getComputedStyle(el).fontSize) < 16) found.push(`a box with letters of ${getComputedStyle(el).fontSize}: ${say(el)}`)
     if (!el.labels.length) found.push(`a box with no label: ${say(el)}`)
+  }
+
+  // In the admin all that is in a box can be seen, without moving along it.
+  // A web address is one line however long it is, and so is a box that has
+  // suggestions under it.
+  for (const el of part.querySelectorAll('.desk-form :is(input:not([type], [inputmode=url], [list]), textarea:not(.writing-plain))')) {
+    if (shown(el) && (el.scrollWidth > el.clientWidth + 1 || (el.scrollHeight > el.clientHeight + 1 && el.clientHeight < innerHeight * 0.68))) found.push(`a box that hides some of its words: "${el.labels[0]?.textContent.trim().slice(0, 40)}", "${el.value.slice(0, 40)}"`)
   }
 
   // Things to tap. A box to tick is as large as its label, all of which
@@ -299,7 +313,7 @@ function look(within = 'body') {
   }
 
   // For measuring how words stand out: where each is, and its colour.
-  return { found, runs: runs.map(({ words, boxes, size, bold, colours }) => ({ words, boxes, large: size >= 24 || (bold && size >= 18.66), colours })), high: document.documentElement.scrollHeight }
+  return { found, runs: runs.map(({ words, boxes, size, bold, colours }) => ({ words, boxes, large: size >= 24 || (bold && size >= 18.66), colours })), high: document.documentElement.scrollHeight, y: scrollY }
 }
 
 // How well words stand out from what is really behind them. The page is
@@ -315,8 +329,15 @@ async function standOut(where, page, runs, fullPage = true) {
       el.style.setProperty('-webkit-text-fill-color', 'transparent', 'important')
     }
   })
-  const picture = (await page.screenshot({ fullPage, type: 'png' })).toString('base64')
-  await page.evaluate(() => { for (const el of document.querySelectorAll('body *')) if (!(el instanceof SVGElement)) for (const what of ['background-image', '-webkit-text-fill-color']) el.style.removeProperty(what) })
+  const taken = await page.screenshot({ fullPage, type: 'png' })
+  const picture = taken.toString('base64')
+  await page.evaluate(() => {
+    for (const el of document.querySelectorAll('body *')) {
+      if (el instanceof SVGElement) continue
+      for (const what of ['background-image', '-webkit-text-fill-color']) el.style.removeProperty(what)
+      if (!el.getAttribute('style')) el.removeAttribute('style')
+    }
+  })
   const poor = await measurer.evaluate(async ({ picture: data, runs: all }) => {
     const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob())
     const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
@@ -347,6 +368,8 @@ async function standOut(where, page, runs, fullPage = true) {
     return out
   }, { picture, runs })
   for (const p of poor) problem(where, p)
+  // What was measured is kept if any did not pass, to be looked at.
+  if (poor.length) writeFileSync(path.join(SHOTS, `behind-${where.replace(/[^a-z0-9]+/gi, '-')}.png`), taken)
 }
 
 async function eachPage({ page: at, width }) {
@@ -370,7 +393,8 @@ async function eachPage({ page: at, width }) {
 // A form, as someone would fill it in.
 async function formOn({ page: at, width, script = true }) {
   const where = `the form on ${at.name} at ${width}${script ? '' : ' with no script'}`
-  const { fields, thanks, at: part } = FORMS[at.name]
+  const { fields, at: part } = FORMS[at.name]
+  const thanks = TEXTS[`${at.name}-form.thanks`].words
   // A site of its own, since only so many are taken from one connection.
   const base = await start({ db: full, mail, formsTo: ['psa@example.org'] })
   // What is typed in one of its boxes marks each email as this one: the
@@ -409,13 +433,14 @@ async function formOn({ page: at, width, script = true }) {
     await page.evaluate(() => { document.querySelector('form.form').noValidate = true })
     await box('email').fill('ottoline')
     if (words !== 'name') await box(words).fill(`Marmalade. ${WILL_NOT_GO}`)
-    if (ticks) await page.getByText(ticks.options[1], { exact: true }).last().click()
+    const second = ticks && await box(ticks.id).nth(1).getAttribute('value')
+    if (ticks) await page.getByText(second, { exact: true }).last().click()
     await send()
     await answered('slips', 'Not sent: ')
     if (await page.locator('.field-wrong').count() !== slips) problem(where, 'does not name every slip')
     await expect('loses what was typed', box('email').inputValue().then(v => v === 'ottoline'))
     if (words !== 'name') await expect('loses what was typed', box(words).inputValue().then(v => v === `Marmalade. ${WILL_NOT_GO}`))
-    if (ticks) await expect('loses what was ticked', page.locator(`form.form [name="${ticks.id}"]:checked`).evaluateAll((all, one) => all.length === 1 && all[0].value === one, ticks.options[1]))
+    if (ticks) await expect('loses what was ticked', page.locator(`form.form [name="${ticks.id}"]:checked`).evaluateAll((all, one) => all.length === 1 && all[0].value === one, second))
 
     // Put right, and the email will not go.
     await page.waitForTimeout(Math.max(0, 3300 - (Date.now() - opened)))
@@ -1068,7 +1093,7 @@ async function deskScreens() {
     { name: 'delete', path: `/admin/news/${entries.news}/delete` },
     ...['events', 'projects', 'awards'].map(key => ({ name: `${key}-order`, path: `/admin/${key}/order` })),
     { name: 'year', path: '/admin/awards/year/2026' }, { name: 'file', path: '/admin/awards/import' },
-    { name: 'totals', path: '/admin/totals' }, { name: 'words', path: '/admin/words' }, { name: 'passage', path: '/admin/words/welcome.words' }, { name: 'pages', path: '/admin/pages' },
+    { name: 'totals', path: '/admin/totals' }, { name: 'words', path: '/admin/words' }, { name: 'part', path: '/admin/words/welcome' }, { name: 'part-rows', path: '/admin/words/sport' }, { name: 'pages', path: '/admin/site' },
     { name: 'slabs', path: '/admin/slabs' }, { name: 'slab', path: '/admin/slabs/2/4' },
     { name: 'photos', path: '/admin/photos' }, { name: 'photos-put', path: '/admin/photos?done=photo&entry=home-sport' }, { name: 'photos-new', path: '/admin/photos/new' },
     { name: 'photo', path: `/admin/photos/${album.desk.match}` }, { name: 'photo-editor', path: `/admin/photos/${album.desk.board}`, who: EDITOR }, { name: 'photo-film', path: `/admin/photos/${album.desk.match}/film` }, { name: 'photo-delete', path: `/admin/photos/${album.desk.match}/delete` },
@@ -1177,7 +1202,7 @@ async function deskUsed({ width, script = true }) {
     // What has just been done is said on the screen that comes back, and
     // not behind what stays at its foot.
     const told = async (words) => {
-      const said = page.locator('.done, .entry-done, .form-said, .field-wrong').filter({ hasText: words }).first()
+      const said = page.locator('.desk-done, .entry-done, .form-said, .field-wrong').filter({ hasText: words }).first()
       const place = await said.boundingBox({ timeout: 4000 }).catch(() => null)
       const foot = await page.evaluate(() => Math.min(innerHeight, ...[...document.querySelectorAll('.desk-tabs, .desk-save')].filter(b => b.checkVisibility()).map(b => b.getBoundingClientRect().top)))
       if (!place || place.y < 0 || place.y + Math.min(place.height, 40) > foot) problem(where, `does not say ${words} where it can be seen`)
@@ -1198,9 +1223,23 @@ async function deskUsed({ width, script = true }) {
       const file = path.join(SHOTS, `admin-used-${name}-${width}${script ? '' : '-no-script'}.png`)
       await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
       await page.screenshot({ path: file })
-      const y = await page.evaluate(() => scrollY)
-      const here = await page.evaluate(look, '.bar-foot').then(l => l.runs.map(r => ({ ...r, boxes: r.boxes.map(b => ({ ...b, top: b.top - y, bottom: b.bottom - y })) })))
+      const here = await page.evaluate(look, '.bar-foot').then(l => l.runs.map(r => ({ ...r, boxes: r.boxes.map(b => ({ ...b, top: b.top - l.y, bottom: b.bottom - l.y })) })))
       if (script && runs.length) await standOut(`${where}, ${name}`, page, here, false)
+    }
+
+    // A story is written in a box that looks as the page will, with a
+    // button to make a heading, or in a plain one if there is no script.
+    const write = async (story) => {
+      const plain = page.locator('[name=body]')
+      if (!script) return plain.fill(story)
+      await page.locator('.writing-in').focus()
+      for (const [i, line] of story.split('\n\n').entries()) {
+        if (i) await page.keyboard.press('Enter')
+        await page.keyboard.type(line.replace(/^## /, ''))
+        if (line.startsWith('## ')) await page.getByRole('button', { name: 'Heading', exact: true }).click()
+      }
+      const kept = await plain.inputValue()
+      if (kept !== story) problem(where, `a story that is written is kept as ${JSON.stringify(kept)}`)
     }
 
     // The link in the next letter, once it has come.
@@ -1264,7 +1303,7 @@ async function deskUsed({ width, script = true }) {
     await expect('saves a story with no name', page.url().endsWith('/admin/news/new'))
     await box('Headline').fill('Scones, and what came of them')
     await page.locator('[name=summary]').fill('In a sentence, more or less.')
-    await page.locator('[name=body]').fill('First there were none.\n\n## Then there were plenty\n\nAnd so to tea.')
+    await write('First there were none.\n\n## Then there were plenty\n\nAnd so to tea.')
     await press('See how it looks first')
     await lookedAt('look', 'Scones')
     await press('Change it')
@@ -1293,9 +1332,13 @@ async function deskUsed({ width, script = true }) {
 
     // Signed out while a story was being typed. Signing in again is in
     // another tab, where the email opens it.
-    const typing = { 'Headline': 'Typed, and then signed out', 'In a sentence': 'Every word of it.', 'The story': 'One.\n\nTwo.' }
-    const boxes = [box('Headline'), page.locator('[name=summary]'), page.locator('[name=body]')]
-    const isTyped = async () => (await Promise.all(boxes.map(b => b.inputValue()))).join('|') === Object.values(typing).join('|')
+    const typing = { title: 'Typed, and then signed out', summary: 'Every word of it.', body: 'One.\n\nTwo.' }
+    const boxOf = (name) => page.locator(`[name=${name}]`)
+    const type = async () => { for (const name of ['title', 'summary']) await boxOf(name).fill(typing[name]); await write(typing.body) }
+    const isTyped = async () => {
+      for (const name of Object.keys(typing)) if (await boxOf(name).inputValue() !== typing[name]) return false
+      return !script || page.locator('.writing-in').evaluate(area => [...area.children].map(p => p.textContent).join('|') === 'One.|Two.')
+    }
     const saveSignedOut = async () => {
       await page.context().clearCookies()
       await press('Save')
@@ -1309,7 +1352,7 @@ async function deskUsed({ width, script = true }) {
       await tab.close()
     }
     await page.goto(`${base}/admin/news/new`, { waitUntil: 'load' })
-    for (const [i, words] of Object.values(typing).entries()) await boxes[i].fill(words)
+    await type()
     await saveSignedOut()
     await shot('signed-out')
     await page.getByLabel('Your email address').fill('a.slip@example.org')
@@ -1325,7 +1368,7 @@ async function deskUsed({ width, script = true }) {
     await shot('typed-again')
     // Or at once, with the password.
     await page.goto(`${base}/admin/news/new`, { waitUntil: 'load' })
-    for (const [i, words] of Object.values(typing).entries()) await boxes[i].fill(words)
+    await type()
     await saveSignedOut()
     await page.getByLabel('Your email address').fill(OWNER.email)
     await secret.fill(CHOSEN)
@@ -1335,7 +1378,7 @@ async function deskUsed({ width, script = true }) {
     await expect('loses what was typed when somebody signs in with a password', isTyped())
     // Or having signed in some other way, by the browser's Back button.
     await page.goto(`${base}/admin/news/new`, { waitUntil: 'load' })
-    for (const [i, words] of Object.values(typing).entries()) await boxes[i].fill(words)
+    await type()
     await saveSignedOut()
     const { storageState } = await signedIn(db, base, OWNER)
     await page.context().addCookies(storageState.cookies)
@@ -1428,8 +1471,8 @@ async function deskUsed({ width, script = true }) {
     if (store.held.size || await fetch(base + file).then(r => r.status) !== 404 || await fetch(`${base}/our-sporting-story`).then(r => r.text()).then(t => t.includes('/media/'))) problem(where, 'a photograph that was deleted is not gone')
 
     // A page is hidden, and says so to whoever is signed in and no one else.
-    await page.goto(`${base}/admin/pages`, { waitUntil: 'load' })
-    await Promise.all([page.waitForNavigation({ waitUntil: 'load' }), page.locator('.entry-switch', { hasText: 'News and thank you' }).getByRole('button').click()])
+    await page.goto(`${base}/admin/site`, { waitUntil: 'load' })
+    await press('Hide News and thank you')
     await told(/It is hidden now/)
     if (await fetch(`${base}/news`).then(r => r.status) !== 404) problem(where, 'a page that was hidden can still be reached')
     await page.goto(`${base}/news`, { waitUntil: 'load' })
@@ -1462,6 +1505,276 @@ async function deskUsed({ width, script = true }) {
     await signOut()
     await expect('does not sign out again', page.getByLabel('Your email address').isVisible())
   }, [200, 403, 404, 422])
+}
+
+// Changing the site on its own pages: a pencil's form opens beside the
+// page it is on, which changes as someone types, or over it on a phone.
+// Whatever goes wrong on the way, nothing typed is lost, and nobody but
+// whoever is typing sees any of it before it is saved.
+async function onThePage({ width, height = WIDTHS[width] }) {
+  const where = `changing the site on its pages at ${width}`
+  const wide = width >= 1000
+  const db = await corner(`edit_${width}`, fillTheDesk)
+  const store = standInBucket()
+  await fillWithPhotographs({ db, bucket: store.bucket })
+  const base = await start({ db, mail, formsTo: ['psa@example.org'], bucket: store.bucket })
+  const signs = await signedIn(db, base, OWNER)
+  await visit(where, { base, path: '/admin/site/home' }, { viewport: { width, height }, hasTouch: !wide, isMobile: !wide, ...signs }, async (page) => {
+    const expect = async (what, ok) => { if (!await ok) problem(where, what) }
+    const panel = page.locator('[data-panel]')
+    const button = (name) => panel.getByRole('button', { name, exact: true })
+    const onPage = (words) => page.locator('main').evaluate((main, w) => main.textContent.replaceAll('\u2019', "'").includes(w), words)
+    const toVisitors = (words, at = '/') => fetch(base + at).then(r => r.text()).then(t => t.includes(words))
+    const until = (what, test, arg) => page.waitForFunction(test, arg, { timeout: 8000 }).catch(() => problem(where, what))
+    const isShut = (what) => until(`${what}: the form has not made way for the page`, () => !document.querySelector('[data-panel]').open && document.querySelector('[data-peek]').hidden && !history.state?.panel)
+    const arrives = (title) => until(`does not show ${title}`, t => document.querySelector('[data-panel] h1')?.textContent.replaceAll('\u2019', "'").toLowerCase().includes(t.toLowerCase()) && document.querySelector('[data-panel]').getAttribute('aria-busy') !== 'true', title)
+    const pencil = async (mark, title) => {
+      const el = page.locator(`#${mark}`)
+      await el.evaluate(e => e.scrollIntoView({ block: 'center', behavior: 'instant' }))
+      await el.click()
+      await arrives(title)
+    }
+    const shot = async (name) => { await page.waitForTimeout(150); await page.screenshot({ path: path.join(SHOTS, `edit-${name}-${width}.png`) }) }
+    // All of the form in its place, whatever the page behind it does.
+    const allOf = async (name, within) => {
+      const part = page.locator(within)
+      const at = await part.evaluate(p => p.scrollTop)
+      await page.setViewportSize({ width, height: Math.max(height, await part.evaluate(p => p.scrollHeight + 60)) })
+      await part.evaluate(p => p.scrollTo({ top: 0, behavior: 'instant' }))
+      // How far down the page is comes with where the words are, since the
+      // page may be moving behind the panel as it follows what is typed.
+      const { found, runs, y } = await page.evaluate(look, within)
+      for (const f of found) problem(`${where}, ${name}`, f)
+      await standOut(`${where}, ${name}`, page, runs.map(r => ({ ...r, boxes: r.boxes.map(b => ({ ...b, top: b.top - y, bottom: b.bottom - y })) })), false)
+      await page.setViewportSize({ width, height })
+      await part.evaluate((p, to) => p.scrollTo({ top: to, behavior: 'instant' }), at)
+    }
+    const lookIn = async (name) => {
+      await shot(name)
+      const { left, top, right, bottom } = await panel.evaluate(p => p.getBoundingClientRect().toJSON())
+      if (top !== 0 || Math.round(right) !== width || Math.round(bottom) !== height || Math.round(left) !== (wide ? width - 460 : 0)) problem(`${where}, ${name}`, `the form is at ${left} ${top} ${right} ${bottom}`)
+      await allOf(name, '[data-panel]')
+    }
+    // How it would look: beside it by itself, or on a phone when asked.
+    const looks = async (words, what) => {
+      if (!wide) await button('See how it looks first').click()
+      await until(`${what}: the page does not show it`, w => document.querySelector('main').textContent.replaceAll('\u2019', "'").includes(w), words)
+    }
+    const back = async () => { if (!wide) await page.getByRole('button', { name: 'Change it' }).click() }
+    const asked = () => panel.getByText('You have not saved this.').isVisible()
+
+    // Opened, typed in, and left. The page is as it was, and nobody else
+    // has seen any of it.
+    const was = await page.locator('main').innerHTML()
+    await pencil('edit-words-home-funded', 'What has been funded')
+    await lookIn('open')
+    if (wide) await expect('the page is not all there beside the form', page.evaluate(() => { const [site, form] = ['.site', '[data-panel]'].map(s => document.querySelector(s).getBoundingClientRect()); return Math.abs(site.right - form.left) < 1.5 && document.documentElement.scrollWidth <= innerWidth }))
+    const words = panel.locator('.writing-in').first()
+    const typed = () => panel.locator('[data-writing]').first().inputValue()
+    await words.fill('Scones for all, and what became of them.')
+    await looks('Scones for all, and what became of them.', 'typed')
+    await shot('typed')
+    if (await toVisitors('Scones for all')) problem(where, 'visitors see something before it is saved')
+    await back()
+    await button('Close').click()
+    await expect('does not ask before losing what was typed', asked())
+    await lookIn('asked')
+    await button('Go back to it').click()
+    await expect('has lost what was typed', typed().then(v => v === 'Scones for all, and what became of them.'))
+    await page.keyboard.press('Escape')
+    await expect('does not ask when Escape is pressed', asked())
+    await button('Leave it').click()
+    await isShut('left')
+    if (await page.locator('main').innerHTML() !== was) problem(where, 'the page is not as it was once a change is left')
+    await expect('the keyboard is not back at the pencil', page.evaluate(() => document.activeElement.id === 'edit-words-home-funded'))
+
+    // The browser's own Back shuts it, and does not leave the page.
+    await pencil('edit-words-home-funded', 'What has been funded')
+    await page.goBack().catch(() => {})
+    await isShut('Back')
+    if (new URL(page.url()).pathname !== '/admin/site/home') problem(where, `Back leaves the page for ${page.url()}`)
+
+    // No answer, and then one. What was typed is still there.
+    await pencil('edit-words-home-funded', 'What has been funded')
+    await words.fill('Scones for all.')
+    if (wide) await looks('Scones for all.', 'before the connection goes')
+    await page.route('**/admin/words/**', r => r.abort())
+    const failed = page.listeners('requestfailed')
+    page.removeAllListeners('requestfailed')
+    const complaints = page.listeners('console')
+    page.removeAllListeners('console')
+    await button('Save').click()
+    await panel.getByText('There was no answer from the site.').waitFor({ timeout: 5000 }).catch(() => problem(where, 'does not say that there was no answer'))
+    await lookIn('lost')
+    await page.unroute('**/admin/words/**')
+    for (const f of failed) page.on('requestfailed', f)
+    for (const c of complaints) page.on('console', c)
+    await button('Save').click()
+    await isShut('saved')
+    await expect('the page does not have what was saved', onPage('Scones for all.'))
+    await expect('does not say that it is saved', page.locator('.bar-foot').first().innerText().then(t => /It is on the site now/.test(t)))
+    await shot('saved')
+    if (!await toVisitors('Scones for all.')) problem(where, 'visitors do not have what was saved')
+
+    // Somebody else changed the same thing meanwhile.
+    await pencil('edit-words-home-funded', 'What has been funded')
+    await db.rows("update texts set value = '\"Somebody else was here.\"', changed_at = now() + interval '1 second' where key = 'home-funded.words'")
+    await words.fill('Scones, once more.')
+    await button('Save').click()
+    await until('does not say that somebody else has changed it', () => /Someone else has changed this/.test(document.querySelector('[data-panel] #said')?.textContent || ''))
+    await expect('loses what was typed when somebody else has changed it', typed().then(v => v === 'Scones, once more.'))
+    await lookIn('somebody-else')
+    await button('Save').click()
+    await isShut('saved after somebody else')
+
+    // Something new appears where it will be, before it is there for anyone.
+    const cards = () => page.locator('main [id^="edit-projects-"]').count()
+    const before = await cards()
+    await pencil('edit-projects', 'Add a project')
+    await panel.getByLabel('Name', { exact: true }).fill('Tea for the scorers')
+    await panel.getByLabel('What it costs').fill('40')
+    await panel.getByLabel('Where it stands').selectOption('funded')
+    await looks('Tea for the scorers', 'something new')
+    await shot('new')
+    if (await cards() !== before + 1 || await toVisitors('Tea for the scorers')) problem(where, 'something new is not shown as it should be')
+    await back()
+    await button('Save').click()
+    await isShut('added')
+    await expect('something new is not on the page', onPage('Tea for the scorers'))
+    const { id } = await db.one("select id from projects where name = 'Tea for the scorers'")
+    if (await cards() !== before + 1) problem(where, 'something new is on the page more than once')
+
+    // It is moved up the whole list, with the page following, and deleted.
+    await pencil('edit-all-projects', 'Projects')
+    await panel.getByRole('link', { name: 'Change the order' }).click()
+    await arrives('order')
+    const order = () => page.locator('main [id^="edit-projects-"]').evaluateAll(all => all.map(a => a.id).join())
+    const first = await order()
+    await lookIn('order')
+    await button('Move Tea for the scorers up').click()
+    await until('the page does not follow a move', w => [...document.querySelectorAll('main [id^="edit-projects-"]')].map(a => a.id).join() !== w, first)
+    await button('Back').click()
+    await arrives('Projects')
+    await button('Close').click()
+    await isShut('the whole list')
+    await pencil(`edit-projects-${id}`, 'Tea for the scorers')
+    await panel.getByRole('link', { name: 'Delete this project' }).click()
+    await arrives('Delete')
+    await lookIn('delete')
+    await button('Delete it').click()
+    await isShut('deleted')
+    if (await cards() !== before || await onPage('Tea for the scorers')) problem(where, 'something deleted is still on the page')
+
+    // The words themselves are as good as their pencil, with a mouse.
+    if (wide) {
+      await page.locator('main h2', { hasText: 'Sport is not an extra here' }).click()
+      await until('pressing the words does not open their form at them', () => document.querySelector('[data-panel]').open && document.activeElement.matches('[data-panel] input, [data-panel] textarea') && /not an extra/i.test(document.activeElement.value))
+      await button('Close').click()
+      await isShut('opened by its words')
+    }
+
+    // A photograph, on another page.
+    await page.goto(`${base}/admin/site/story`, { waitUntil: 'load' })
+    await pencil('edit-places-story-welcome', 'photograph')
+    await lookIn('photographs')
+    await panel.locator('.shot').first().click()
+    await arrives('Put it on the site?')
+    const src = await panel.locator('.desk-form img').first().getAttribute('src')
+    const file = src.replace(/-\d+\.webp$/, '')
+    if (!wide) await button('See how it looks first').click()
+    await until('the page does not show a photograph that is to be put on it', f => [...document.querySelectorAll('main img')].some(i => i.getAttribute('src').startsWith(f)), file)
+    await shot('photograph')
+    if (wide) await button('Put it on the site').click()
+    else await page.getByRole('button', { name: 'Save it' }).click()
+    await isShut('a photograph')
+    if (!await toVisitors(file, '/our-sporting-story')) problem(where, 'visitors do not have a photograph that was put on')
+
+    // A story is written as it will look, with a button for a heading, a
+    // link and a photograph. One can be added there and then.
+    const story = await db.one('select id, slug from stories where slug = $1', [STORY.slug])
+    await page.goto(`${base}/admin/site/news/${story.slug}`, { waitUntil: 'load' })
+    await pencil(`edit-news-${story.id}`, STORY.title.slice(0, 20))
+    const body = panel.locator('[name=body]')
+    const opened = async (name) => { await page.getByRole('dialog', { name, exact: true }).waitFor(); return page.locator('.picker[open]') }
+    const isDone = (what) => until(what, () => !document.querySelector('.picker[open]'))
+    await panel.locator('.writing-in').focus()
+    await page.keyboard.press('Control+End')
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('Who came')
+    await button('Heading').click()
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('All of us, and ')
+    await button('Link').click()
+    const link = await opened('A link')
+    await link.getByLabel('The words to press').fill('the committee')
+    await link.getByLabel('Its address').fill('over there')
+    await link.getByRole('button', { name: 'Put it in' }).click()
+    await expect('a link to nowhere is not turned down', link.getByRole('alert').isVisible())
+    await shot('link')
+    await allOf('link', '.picker[open]')
+    await link.getByLabel('Where they lead').selectOption('/about')
+    await link.getByRole('button', { name: 'Put it in' }).click()
+    await isDone('a link cannot be put in')
+    await page.keyboard.type(' too.')
+    await button('Photograph').click()
+    const shelf = await opened('A photograph')
+    await shelf.locator('.shot').first().waitFor()
+    await shot('shelf')
+    await allOf('shelf', '.picker[open]')
+    await shelf.locator('.shot').first().click()
+    await isDone('a photograph cannot be put in a story')
+    const withOne = await body.inputValue()
+    if (!/Who came\n\nAll of us, and \[the committee\]\(\/about\) too\.\n\n\[photo \d+\]$/.test(withOne)) problem(where, `a story is kept as ${JSON.stringify(withOne.slice(-90))}`)
+    // The form for a new one comes when it is asked for, though the others
+    // have not come yet, and they do not take its place when they do.
+    await page.route('**/admin/photos', async (route) => { await new Promise(go => setTimeout(go, 900)); await route.continue() })
+    await button('Photograph').click()
+    await shelf.getByRole('button', { name: 'Add a new one' }).click()
+    await expect('what is pressed before the photographs have come is lost', shelf.getByLabel('The photograph').waitFor({ timeout: 6000 }).then(() => true, () => false))
+    await page.waitForTimeout(1300)
+    await expect('photographs that come late take the place of the form', shelf.getByLabel('The photograph').isVisible())
+    await page.unroute('**/admin/photos')
+    await shelf.getByLabel('The photograph').setInputFiles({ name: 'IMG_0002.jpeg', mimeType: 'image/jpeg', buffer: await aPhoto() })
+    await shelf.locator('[name=words]').fill('A kettle on the touchline.')
+    await shelf.locator('[data-chosen]').waitFor()
+    await shot('shelf-new')
+    await allOf('shelf-new', '.picker[open]')
+    await shelf.getByText(/photo consent covers everyone shown/).click()
+    await shelf.getByRole('button', { name: 'Add it' }).click()
+    await isDone('a new photograph is not put in the story it was added for')
+    await until('the story does not show a new photograph', () => document.querySelector('[data-panel] .writing-photo:last-of-type img:not([hidden])')?.complete)
+    await panel.locator('.writing-photo').nth(-2).getByRole('button', { name: 'Take it out' }).click()
+    if ((await body.inputValue()).replace(/\d+\]$/, '') !== withOne.replace(/\d+\]$/, '')) problem(where, 'taking a photograph out of a story does more than that')
+    await looks('Who came', 'a story')
+    await until('the page does not show a new photograph', () => document.querySelector('main img[alt="A kettle on the touchline."]')?.complete)
+    await shot('written')
+    if (await toVisitors('Who came', `/news/${story.slug}`)) problem(where, 'visitors see a story before it is saved')
+    await back()
+    await button('Save').click()
+    await isShut('a story')
+    for (const has of ['<h2>Who came</h2>', '<a href="/about">the committee</a> too.', 'alt="A kettle on the touchline."']) if (!await toVisitors(has, `/news/${story.slug}`)) problem(where, `a story that was written does not have ${has}`)
+
+    // One whose headline changes before it is out has another address, and
+    // so another page.
+    await pencil(`edit-news-${story.id}`, STORY.title.slice(0, 20))
+    await panel.locator('summary', { hasText: 'Its address' }).click()
+    await panel.getByText('Give it a new address, from the headline').click()
+    await panel.getByLabel('Headline', { exact: true }).fill('A tale of two teapots')
+    await lookIn('story')
+    await Promise.all([page.waitForURL('**/admin/site/news/a-tale-of-two-teapots**'), button('Save').click()])
+    await page.waitForLoadState('load')
+    await expect('a story that has moved is not shown where it is', onPage('A tale of two teapots'))
+
+    // Signed out half way: the browser asks for signing in, with what was
+    // typed kept.
+    await pencil(`edit-news-${story.id}`, 'two teapots')
+    await panel.getByLabel('Headline', { exact: true }).fill('A tale of three teapots')
+    await page.context().clearCookies()
+    await Promise.all([page.waitForNavigation({ waitUntil: 'load' }), button('Save').click()])
+    await expect('does not say that somebody is signed out', page.locator('main').innerText().then(t => /You are not signed in any more, so that has not been saved yet/.test(t)))
+    await page.context().addCookies((await signedIn(db, base, OWNER)).storageState.cookies)
+    await page.goBack({ waitUntil: 'load' })
+  }, [200, 403, 409, 422])
 }
 
 async function lock() {
@@ -1497,6 +1810,7 @@ const parts = {
   fading: ['reduce', 'no-preference'].map(wish => () => fading(wish)),
   desk: (await deskScreens()).map(d => () => deskScreen(d)).concat([[320], [390], [768], [360, false]].map(([width, script]) => () => deskMenu({ width, script })), [320, 390, 1440].map(width => () => deskFinds({ width }))),
   admin: [{ width: 320 }, { width: 390 }, { width: 1440 }, { width: 360, script: false }].map(how => () => deskUsed(how)),
+  edit: [{ width: 320 }, { width: 390 }, { width: 1000, height: 700 }, { width: 1440 }].map(how => () => onThePage(how)),
   // A picture in 3D begins only while what it says is all below the screen.
   // Tablets held upright, and large ones on a desk.
   begins: [[768, 1024], [820, 1180], [1024, 1366], [1920, 1080], [2560, 1440]].flatMap(([width, height]) => [['home', '.walking'], ['pavilion', '.terracing']].map(([name, begun]) => () => in3d(`${name}, whether its 3D begins at ${width} by ${height}`, { name, begun }, { width, height }, () => {}))),

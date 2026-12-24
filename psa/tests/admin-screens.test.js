@@ -9,7 +9,7 @@ import { boxesOf } from './support/forms.js'
 import { fillWithInvented, INVENTED, AWARDS, YEARS } from './support/invented.js'
 import { wordsOf } from './support/site.js'
 import { busyFor } from './support/work.js'
-import { TEXTS } from '../server/texts.js'
+import { PARTS } from '../server/texts.js'
 import { readCsv, readWinners } from '../server/admin/awards.js'
 import { looksWhole } from '../server/admin/names.js'
 import { mayName, wholeNamesIn } from '../server/naming.js'
@@ -50,36 +50,78 @@ test('the totals are changed together, each with the day it was true, and are on
   assert.doesNotMatch(await site.page('/our-sporting-story'), /raised by/)
 })
 
-test('a passage is changed, looked at first, and put back', async (t) => {
+test('the words of a part of a page are changed, looked at first, and put back', async (t) => {
   const site = await startAdmin({ t })
   const owner = await site.signIn(OWNER)
-  const list = wordsOf(await owner.page('/admin/words'))
-  for (const { label } of Object.values(TEXTS)) assert.ok(list.includes(label), label)
+  const list = await owner.page('/admin/words')
+  for (const [key, { label }] of Object.entries(PARTS)) assert.ok(wordsOf(list).includes(label) && list.includes(`href="/admin/words/${key}"`), key)
+  // Each can be found by any word in it, and not only by its heading.
+  assert.match(list, /id="e-home-double"[^>]* data-says="[^"]*employer matching/)
 
-  const at = '/admin/words/wish.name'
-  const looked = await owner.fill(at, { words: 'Grand <b>plans</b>' }, { press: 'look', to: `${at}/look` })
+  const at = '/admin/words/wish'
+  const looked = await owner.fill(at, { name: 'Grand <b>plans</b>' }, { press: 'look', to: `${at}/look` })
   assert.match(looked.page, /Grand &lt;b&gt;plans&lt;\/b&gt;/)
   assert.match(wordsOf(await site.page('/future-projects')), /Flagship matchday facilities/)
   const saved = await owner.post(at, { ...boxesOf(looked.page, '<form class="bar-in"'), do: 'save' })
-  assert.equal(saved.headers.get('location'), '/admin/words?done=saved&entry=wish.name#e-wish-name')
+  assert.equal(saved.headers.get('location'), '/admin/words?done=saved&entry=wish#e-wish')
+  assert.match(wordsOf(await owner.page(saved.headers.get('location'))), /The wish list.* Saved\. It is on the site now\./)
   assert.match(await site.page('/future-projects'), /Grand &lt;b&gt;plans&lt;\/b&gt;/)
-  assert.equal((await owner.fill(at, { words: '  ' })).status, 422)
-  await owner.fill(at, {}, { press: 'back' })
-  assert.match(wordsOf(await site.page('/future-projects')), /Flagship matchday facilities/)
+  // One that the page is built round cannot be emptied, and one that it is
+  // not may be, and is then not there.
+  assert.equal((await owner.fill(at, { name: '  ' })).status, 422)
+  assert.match(await site.page('/future-projects'), /For indoor netball/)
+  assert.equal((await owner.fill(at, { words: '' })).status, 303)
+  assert.doesNotMatch(await site.page('/future-projects'), /For indoor netball/)
+  const back = await owner.fill(at, {}, { press: 'back' })
+  assert.match(wordsOf(await owner.page(back.to)), /It has the words it began with again\./)
+  assert.match(wordsOf(await site.page('/future-projects')), /Flagship matchday facilities For indoor netball/)
   assert.equal((await site.db.rows('select * from texts')).length, 0)
-  assert.deepEqual((await site.db.rows('select did from audit_log order by id')).map(l => l.did), ['changed the wish list, its name', 'put back the wish list, its name'])
-  assert.equal((await owner.get('/admin/words/constructor')).status, 404)
+  assert.deepEqual((await site.db.rows('select did from audit_log order by id')).map(l => l.did), [
+    'changed the words of Future projects, the wish list: its name', 'changed the words of Future projects, the wish list: what is said over it', 'put back the words of Future projects, the wish list: its name, what is said over it',
+  ])
+  // What is saved as it was changes nothing, and no line is written.
+  assert.equal((await owner.fill(at)).status, 303)
+  assert.equal((await site.db.rows('select * from texts')).length, 0)
+  assert.equal((await site.db.one('select count(*)::int as n from audit_log')).n, 3)
+  for (const nothing of ['constructor', 'wish.name', 'nothing']) assert.equal((await owner.get(`/admin/words/${nothing}`)).status, 404, nothing)
 })
 
-test('a passage, or a year of winners, is not said to be on the site while its page is hidden', async (t) => {
+test('several of the same thing are each a few boxes, with room for more and none half filled in', async (t) => {
+  const site = await startAdmin({ t })
+  const owner = await site.signIn(OWNER)
+  const at = '/admin/words/member-types'
+  const boxes = boxesOf(await owner.page(at))
+  assert.deepEqual([boxes['types-1-name'], boxes['types-4-name'], boxes['types-5-name'], boxes['types-7-name']], ['Individual', 'Supporter', '', undefined])
+  // One is taken away by emptying it, and another is added.
+  const without = { 'types-2-name': '', 'types-2-who': '', 'types-2-has': '', 'types-5-name': 'Household <b>', 'types-5-who': 'For everyone at home.', 'types-5-has': 'A card\n\n  Tea ' }
+  assert.equal((await owner.fill(at, without)).status, 303)
+  assert.deepEqual((JSON.parse((await site.db.one("select value from texts where key = 'member-types.types'")).value)).map(r => r[0]), ['Individual', 'Alumni', 'Supporter', 'Household <b>'])
+  const page = await site.page('/become-a-member')
+  assert.match(wordsOf(page), /Household <b> For everyone at home\. A card Tea/)
+  assert.doesNotMatch(wordsOf(page), /ideal for families with several players/)
+  // They are what there is to choose from in the form as well.
+  assert.match(page, /<option value="Household &lt;b&gt;">/)
+  assert.doesNotMatch(page, /<option value="Family"/)
+  // One with a box left empty is asked about, with everything still there.
+  const half = await owner.fill(at, { 'types-5-name': 'Another', 'types-5-who': '' })
+  assert.equal(half.status, 422)
+  assert.match(wordsOf(half.page), /One of these has a box with nothing in it/)
+  assert.equal(boxesOf(half.page)['types-5-name'], 'Another')
+  assert.equal((await owner.fill(at, Object.fromEntries([1, 2, 3, 4, 5, 6].flatMap(n => ['name', 'who', 'has'].map(c => [`types-${n}-${c}`, '']))))).status, 422)
+  // Something that is not a list at all, put there by hand, is passed over.
+  await site.db.rows("update texts set value = 'nonsense'")
+  site.app.forgetContent()
+  assert.match(wordsOf(await site.page('/become-a-member')), /Family One subscription for the whole household/)
+})
+
+test('the words of a page, or a year of winners, are not said to be on the site while its page is hidden', async (t) => {
   const site = await startAdmin({ t })
   await fillWithInvented(site.db)
   const owner = await site.signIn(OWNER)
   const token = await owner.token()
   await owner.post('/admin/pages', { token, page: 'story', do: 'hide' })
   await owner.post('/admin/pages', { token, page: 'awards', do: 'hide' })
-  const passage = Object.keys(TEXTS).find(key => TEXTS[key].page === 'story' && !TEXTS[key].agreed)
-  assert.match(wordsOf(await owner.page((await owner.fill(`/admin/words/${passage}`, { words: 'An invented one' })).to)), /Saved\. The page Our Sporting Story is hidden, so it is not on the site\./)
+  assert.match(wordsOf(await owner.page((await owner.fill('/admin/words/story-join', { title: 'An invented one' })).to)), /Saved\. The page Our Sporting Story is hidden, so it is not on the site\./)
   const { year } = await site.db.one('select max(year) as year from awards')
   assert.match(wordsOf(await owner.page((await owner.fill(`/admin/awards/year/${year}`)).to)), /Saved\. The page Honours and awards is hidden, so it is not on the site\./)
   await owner.post('/admin/pages', { token, page: 'awards', do: 'show' })
@@ -95,13 +137,14 @@ test('a passage, or a year of winners, is not said to be on the site while its p
 test("the Director of Sport's welcome changes only with a tick to say that they agreed", async (t) => {
   const site = await startAdmin({ t })
   const owner = await site.signIn(OWNER)
-  const at = '/admin/words/welcome.saying'
-  const asked = await owner.fill(at, { words: 'Something they never said.' })
+  const at = '/admin/words/welcome'
+  const asked = await owner.fill(at, { saying: 'Something they never said.' })
   assert.equal(asked.status, 422)
   assert.match(wordsOf(asked.page), /Please tick the box to say that these words are agreed/)
-  assert.equal((await owner.fill(at, { words: 'Something they never said.' }, { press: 'look', to: `${at}/look` })).status, 422)
+  assert.equal((await owner.fill(at, { saying: 'Something they never said.' }, { press: 'look', to: `${at}/look` })).status, 422)
   assert.equal((await site.db.rows('select * from texts')).length, 0)
-  assert.equal((await owner.fill(at, { words: 'Something they did say.', agreed: 'yes' })).status, 303)
+  assert.equal((await owner.fill(at)).status, 303, 'nothing is asked when nothing is changed')
+  assert.equal((await owner.fill(at, { saying: 'Something they did say.', agreed: 'yes' })).status, 303)
   assert.match(wordsOf(await site.page('/our-sporting-story')), /Something they did say\./)
 })
 
@@ -115,7 +158,8 @@ test('a page is hidden and shown, with every link to it, and some always stay', 
   assert.equal((await site.get('/news')).status, 404)
   assert.doesNotMatch(await site.page('/'), /href="\/news"/)
   assert.doesNotMatch(await site.page('/sitemap.xml'), /\/news/)
-  assert.match(wordsOf(await owner.page('/admin/pages?done=hidden&page=news')), /It is hidden now, and so is every link to it\./)
+  assert.match(wordsOf(await owner.page('/admin/site?done=hidden&page=news')), /News and thank you Hidden Show News and thank you It is hidden now, and so is every link to it\./)
+  assert.equal((await owner.get('/admin/pages')).headers.get('location'), '/admin/site', 'where the switches used to be')
   await press('news', 'show')
   assert.equal((await site.get('/news')).status, 200)
   // Nothing hides these, and nothing shows a page that is not written.
@@ -403,8 +447,8 @@ test('the guide is there for anyone signed in, and calls things what the screens
   assert.equal(guide, theirs)
   const { id } = await site.db.one("insert into photographs (name, words, width, height, widths, agreed_by) values ('inventedinventedinvented', 'A scoreboard.', 480, 360, '{480}', 'Someone') returning id")
   const { id: story } = await site.db.one("update stories set published_at = now() - interval '1 day', body = 'A story with a page of its own.' where id = (select min(id) from stories) returning id")
-  const screens = [await site.page('/admin'), await site.page('/admin/enter')]
-  for (const to of ['', '/news/new', `/news/${story}`, '/awards', `/photos/${id}`, '/people', '/supporters/new']) screens.push(await owner.page(`/admin${to}`))
+  const screens = [await site.page('/admin'), await site.page('/admin/enter'), await owner.page('/')]
+  for (const to of ['', '/site', '/news/new', `/news/${story}`, '/awards', `/photos/${id}`, '/people', '/supporters/new']) screens.push(await owner.page(`/admin${to}`))
   const said = screens.map(wordsOf).join(' ')
   const names = [...guide.matchAll(/<b>([^<]+)<\/b>/g)].map(m => wordsOf(m[1]))
   assert.ok(names.length > 15)

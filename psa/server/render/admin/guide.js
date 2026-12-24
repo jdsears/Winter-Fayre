@@ -22,7 +22,9 @@ export const renderGuide = (view) => screen(view, {
 <section>
   <h2>Changing something</h2>
   <ul>
-    <li>Choose it, change it, and press <b>See how it looks first</b> to see the page as visitors will. What you save is on the site at once.</li>
+    <li>Press <b>Pages</b> and choose one, or press <b>Edit this page</b> at the foot of any page of the site. There is a gold pencil beside whatever you can change.</li>
+    <li>Press a pencil, change what it opens, and press <b>Save</b>. What you save is on the site at once, and not before. On a computer the page changes as you type. On a phone, <b>See how it looks first</b> shows you.</li>
+    <li>The menu has the same things in lists, for when there are several to do.</li>
     <li>If something is wrong, or you have been signed out, what you typed is still there, with what to do next.</li>
     <li>To take something off for a while, untick the box that shows it. Deleting is for good, and asks first.</li>
   </ul>
@@ -30,7 +32,7 @@ export const renderGuide = (view) => screen(view, {
 <section>
   <h2>A news story</h2>
   <ul>
-    <li>Press <b>Add a news story</b>. Give it a headline, then the story in a sentence or two, then the whole of it. Each new line is a new paragraph.</li>
+    <li>Press <b>Add a news story</b>. Give it a headline, then the story in a sentence or two, then the whole of it. The buttons over the box put in a <b>Heading</b>, a <b>Link</b> or a <b>Photograph</b>.</li>
     <li>Untick <b>Publish it</b> to keep it as a draft. A photograph can go beside it once it has been saved.</li>
   </ul>
 </section>
@@ -63,7 +65,7 @@ export const renderGuide = (view) => screen(view, {
     <li><b>Update a total</b>: how much has been raised, and the day that was true. Every sum on the site follows from it.</li>
     <li><b>Business supporters</b>: one is listed only once you have ticked <b>The College has approved it</b>.</li>
     <li><b>The terrace</b>: press a slab and say whose it is. It turns gold when it is marked as paid for, and not before.</li>
-    <li><b>Pages</b>: each has a switch. A hidden page leaves the menu, and so does every link to it.</li>
+    <li><b>Pages</b>: press <b>Hide</b> to take one off the site for a while. It leaves the menu, and so does every link to it.</li>
     <li><b>People</b>: use <b>Invite someone</b> for each new helper, and take someone off the day they leave the committee. Have two owners, so that one can always let the other back in.</li>
     <li><b>The log</b>: who changed what, for the last twelve months.</li>
   </ul>

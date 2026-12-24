@@ -3,18 +3,19 @@
 
 import { html } from '../../html.js'
 import { pageByKey } from '../../pages.js'
-import { screen, tokenIn, doneBox, saidBox, saveBar, way, ways } from './frame.js'
+import { backTo, on, screen, tokenIn, doneBox, saidBox, saveBar, way, ways } from './frame.js'
 import { box, sure } from './boxes.js'
 import { markOf, smallShot } from './marks.js'
+import { writingFor } from './writing.js'
 import { arrowUp, arrowDown, lens, plus } from './icons.js'
 
 const short = (text, most = 110) => { const one = String(text || '').replace(/\s+/g, ' '); return one.length > most ? `${one.slice(0, most).replace(/\s\S*$/, '')}...` : one }
-const aOr = (words) => (/^[aeiou]/i.test(words) ? `an ${words}` : `a ${words}`)
+export const aOr = (words) => (/^[aeiou]/i.test(words) ? `an ${words}` : `a ${words}`)
 
 // A box to find something in a long list with. The script brings it out
 // (client/desk.js), since it is the script that looks.
 const MANY = 8
-const find = (many) => many > MANY && html`<label class="find" hidden data-find>${lens}<span class="unseen">Find one of these</span><input type="search" placeholder="Find one of these" autocomplete="off" spellcheck="false" enterkeyhint="search"></label>
+export const find = (many) => many > MANY && html`<label class="find" hidden data-find>${lens}<span class="unseen">Find one of these</span><input type="search" placeholder="Find one of these" autocomplete="off" spellcheck="false" enterkeyhint="search"></label>
 <p class="desk-empty" role="status" hidden data-found>There is nothing with those words in it.</p>`
 
 // parts    the list in its parts: [{ name, rows }], or one with no name
@@ -27,19 +28,19 @@ export function renderList(view, { key, list, parts, photos, why, closed, said, 
   const inOrder = !list.order && many > 1
   return screen(view, {
     title: list.name,
-    back: ['/admin', 'Home'],
+    back: backTo(view, ['/admin', 'Home']),
     about: html`<p>${list.about}</p>`,
-    does: html`<a class="btn btn-purple" href="/admin/${key}/new">${plus}Add ${aOr(list.one)}</a>${(list.more || []).map(m => html`<a class="btn btn-outline" href="${m.to}">${m.words}</a>`)}`,
+    does: html`<a class="btn btn-purple" href="${on(view, `/admin/${key}/new`)}">${plus}Add ${aOr(list.one)}</a>${(list.more || []).map(m => html`<a class="btn btn-outline" href="${on(view, m.to)}">${m.words}</a>`)}`,
     body: html`${doneBox(!entry && said)}
 ${closed && html`<p class="desk-note">The page ${closed.label} is hidden, and so is everything here.</p>`}
 ${find(many)}
 ${parts.map(({ name, rows }) => rows.length > 0 && html`<section class="desk-list"${name && html` aria-label="${name}"`}>
   ${name && html`<h2 class="desk-under">${name}</h2>`}
-  ${ways(rows.map(r => way({ to: `/admin/${key}/${r.id}`, name: list.title(r), words: short(list.note(r)), state: why(r) || (closed && 'Its page is hidden'), isOn: true, id: `e${r.id}`, done: r.id === entry && said, shows: markOf(view, key, r, photos) })))}
+  ${ways(rows.map(r => way({ to: on(view, `/admin/${key}/${r.id}`), name: list.title(r), words: short(list.note(r)), state: why(r) || (closed && 'Its page is hidden'), isOn: true, id: `e${r.id}`, done: r.id === entry && said, shows: markOf(view, key, r, photos) })))}
 </section>
 `)}
 ${many === 0 && html`<p class="desk-empty">There is nothing here yet.</p>`}
-<p class="desk-after">${inOrder && html`<a class="more" href="/admin/${key}/order">Change the order</a>`}${page && html`<a class="more" href="${page.path}">See the page</a>`}</p>`,
+<p class="desk-after">${inOrder && html`<a class="more" href="${on(view, `/admin/${key}/order`)}">Change the order</a>`}${page && !view.from && html`<a class="more" href="/admin/site/${page.key}">See it on the page</a>`}</p>`,
   })
 }
 
@@ -48,7 +49,7 @@ ${many === 0 && html`<p class="desk-empty">There is nothing here yet.</p>`}
 export const renderOrder = (view, { key, title, parts }) => screen(view, {
   title: 'Change the order',
   tab: `The order of ${title}`,
-  back: [`/admin/${key}`, title],
+  back: [on(view, `/admin/${key}`), title],
   about: html`<p>Each press moves one place, and is on the site at once.</p>`,
   body: parts.map(({ name, rows }) => rows.length > 0 && html`<section class="desk-list"${name && html` aria-label="${name}"`}>
   ${name && html`<h2 class="desk-under">${name}</h2>`}
@@ -96,28 +97,29 @@ export function entryForm(view, { action, fields, form, said, looks = true, at =
 // The photograph beside an entry, and the way to change it.
 const photoOf = (view, { at, photo, one }) => html`<section class="form-card form-photo" aria-labelledby="photo">
       <h2 class="form-title" id="photo">Its photograph</h2>
-      ${photo ? html`<a class="shot shot-change" href="${at}">${smallShot(photo, 'shot-top')}<span class="shot-words"><strong>Change it, or take it off</strong></span></a>` : view.photos ? html`<p>There is none beside this ${one}.</p>
-      <p><a class="btn btn-outline btn-small" href="${at}">${plus}Add one</a></p>` : html`<p>Photographs can be added once an owner has set up the storage for them in Railway.</p>`}
+      ${photo ? html`<a class="shot shot-change" href="${on(view, at)}">${smallShot(photo, 'shot-top')}<span class="shot-words"><strong>Change it, or take it off</strong></span></a>` : view.photos ? html`<p>There is none beside this ${one}.</p>
+      <p><a class="btn btn-outline btn-small" href="${on(view, at)}">${plus}Add one</a></p>` : html`<p>Photographs can be added once an owner has set up the storage for them in Railway.</p>`}
     </section>`
 
 //   photo   the one beside it, if it has one and can
 export function renderEntry(view, { key, list, id, name, fields, form, photo = null, at = null, said = null, stands = null }) {
   return screen(view, {
     title: id ? name : `Add ${aOr(list.one)}`,
-    back: [`/admin/${key}`, list.name],
+    back: backTo(view, [`/admin/${key}`, list.name]),
     saves: true,
-    body: entryForm(view, {
+    body: html`${entryForm(view, {
       action: `/admin/${key}/${id || 'new'}`, fields, form, said, at, stands,
       more: id && html`${list.photo && photoOf(view, { at: `/admin/${key}/${id}/photo`, photo, one: list.one })}
-    <p class="form-gone"><a class="more more-wrong" href="/admin/${key}/${id}/delete">Delete this ${list.one}</a></p>`,
-    }),
+    <p class="form-gone"><a class="more more-wrong" href="${on(view, `/admin/${key}/${id}/delete`)}">Delete this ${list.one}</a></p>`,
+    })}
+${writingFor(view, fields)}`,
   })
 }
 
 // Deleting asks first, and offers the gentler thing.
 export const renderDelete = (view, { key, list, id, name, said = null }) => screen(view, {
   title: `Delete this ${list.one}?`,
-  back: [`/admin/${key}/${id}`, 'Go back'],
+  back: [on(view, `/admin/${key}/${id}`), 'Go back'],
   body: html`<form class="form desk-form" method="post" action="/admin/${key}/${id}/delete#said">
     ${tokenIn(view)}
     ${saidBox(said)}
@@ -126,7 +128,7 @@ export const renderDelete = (view, { key, list, id, name, said = null }) => scre
       <p>It will be gone from the site and from here, and cannot be brought back.${list.fields.some(f => f.id === 'published') && ' If you may want it again, untick the box that shows it on the site instead.'}</p>
       <div class="buttons desk-buttons">
         <button class="btn btn-wrong" type="submit">Delete it</button>
-        <a class="btn btn-outline" href="/admin/${key}/${id}">Keep it</a>
+        <a class="btn btn-outline" href="${on(view, `/admin/${key}/${id}`)}">Keep it</a>
       </div>
     </div>
   </form>`,

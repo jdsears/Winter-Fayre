@@ -1,6 +1,6 @@
 // node tools/cards.mjs [names]: draws the cards that links to the site
 // bring with them (server/render/cards.js) into assets/cards, all of them
-// or only those named. It is run by hand, when a page's name or a picture
+// or only those named, with a small copy of each for the admin. It is run by hand, when a page's name or a picture
 // has changed, and what it makes is kept in the repository.
 //
 // They are drawn by the browser on this machine from what the site itself
@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url'
 import sharp from 'sharp'
 import { html, raw } from '../server/html.js'
 import { SITE } from '../server/site.js'
-import { CARDS, CARD_SIZE, wordsOn } from '../server/render/cards.js'
+import { CARDS, CARD_SIZE, SMALL_CARD, wordsOn } from '../server/render/cards.js'
 
 const { chromium } = createRequire(import.meta.url)('playwright')
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -57,7 +57,7 @@ ${card.view ? html`<img class="view" src="${picture(`${card.view}-wide`, 2400)}"
 <main${card.high && html` class="high"`}><div class="rule"></div><h1>${card.words.map((w, i) => html`<span${i === card.words.length - 1 && html` class="leaf"`}>${w}</span>`)}</h1></main>
 <footer>Registered charity ${SITE.number}</footer>`
 
-mkdirSync(OUT, { recursive: true })
+mkdirSync(path.join(OUT, 'small'), { recursive: true })
 const only = process.argv.slice(2)
 const browser = await chromium.launch()
 const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 2 })
@@ -72,9 +72,14 @@ for (const [key, card] of Object.entries(CARDS)) {
     const { width: wide, height: tall } = words.getBoundingClientRect()
     words.style.fontSize = `${Math.floor(148 * Math.min(1, most / wide, 330 / tall))}px`
   }, card.view ? 700 : 510)
-  const file = path.join(OUT, `${key}.jpg`)
-  const made = await sharp(await page.screenshot()).resize(width, height).jpeg({ quality: 84, mozjpeg: true, chromaSubsampling: '4:4:4' }).withExif({ IFD0: { ImageDescription: wordsOn(card) } }).toBuffer()
-  writeFileSync(file, made)
-  console.log(`${path.relative(ROOT, file)}, ${Math.round(made.length / 1000)} KB`)
+  const shot = sharp(await page.screenshot())
+  const made = {
+    [`${key}.jpg`]: await shot.clone().resize(width, height).jpeg({ quality: 84, mozjpeg: true, chromaSubsampling: '4:4:4' }).withExif({ IFD0: { ImageDescription: wordsOn(card) } }).toBuffer(),
+    [`small/${key}.webp`]: await shot.clone().resize(SMALL_CARD.width, SMALL_CARD.height).webp({ quality: 80, effort: 6 }).toBuffer(),
+  }
+  for (const [file, bytes] of Object.entries(made)) {
+    writeFileSync(path.join(OUT, file), bytes)
+    console.log(`assets/cards/${file}, ${Math.round(bytes.length / 1000)} KB`)
+  }
 }
 await browser.close()

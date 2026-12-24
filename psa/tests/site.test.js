@@ -12,7 +12,7 @@ import { RENDER } from '../server/render/index.js'
 import { cardFor } from '../server/render/cards.js'
 import { JUSTGIVING } from '../server/site.js'
 import { KEPT_FOR_MS } from '../server/content.js'
-import { TEXTS } from '../server/texts.js'
+import { PARTS, TEXTS, keptAs } from '../server/texts.js'
 import { corner, startSite, wordsOf } from './support/site.js'
 import { fillWithInvented, AWARDS, INVENTED, NOTED, SLABS, STORY, SUPPORTERS } from './support/invented.js'
 
@@ -194,7 +194,7 @@ test('markup typed into any field comes out as plain text', async (t) => {
   await fillWithInvented(at.db)
   await change(at, 'update projects set details = $1, button = $1, facts = $2', [planted, JSON.stringify([{ figure: planted, words: planted }])])
   await change(at, "delete from texts")
-  for (const key of Object.keys(TEXTS)) await change(at, 'insert into texts (key, value) values ($1, $2)', [key, planted])
+  for (const [key, text] of Object.entries(TEXTS)) await change(at, 'insert into texts (key, value) values ($1, $2)', [key, keptAs(text, text.kind === 'rows' ? [text.columns.map(() => planted), text.columns.map(() => planted)] : text.kind === 'lines' ? [planted] : planted)])
   await change(at, 'update sports set name = left(position || $1, 60), honours = $1, teams = $1, alumni_words = $1', [planted])
   await change(at, 'update alumni set name = $1, note = $1', [planted])
   await change(at, 'update awards set award = $1 where award = $2', [planted, 'Team of the Year'])
@@ -317,11 +317,24 @@ test('a link an editor types is drawn while it leads to a page that is open, and
   for (const [i, to] of not.entries()) assert.match(page, new RegExp(`<p[^>]*>number ${typed.length + i}</p>`), to)
 })
 
-test('every passage an admin may change is on a page', () => {
-  const folder = new URL('../server/render/', import.meta.url)
-  const pages = readdirSync(folder).filter(f => f.endsWith('.js')).map(f => readFileSync(new URL(f, folder), 'utf8')).join('\n')
-  for (const key of Object.keys(TEXTS)) assert.ok(pages.includes(`text('${key}')`), key)
-  for (const [, key] of pages.matchAll(/\btext\('([^']+)'\)/g)) assert.ok(TEXTS[key], key)
+test('all the words an owner may change are on the page they are said to be on', async (t) => {
+  // With its forms, since some of them are beside one.
+  const at = await startSite({ t, mail: { send: async () => true }, formsTo: ['psa@example.org'] })
+  await fillWithInvented(at.db)
+  // Something of its own in each box, and all of them looked for.
+  let n = 0
+  const mark = () => `mark${String(n += 1).padStart(4, '0')}`
+  const marks = new Map()
+  for (const [key, text] of Object.entries(TEXTS)) {
+    const words = text.kind === 'rows' ? [text.columns.map(mark), text.columns.map(mark)] : text.kind === 'lines' ? [mark(), mark()] : mark()
+    marks.set(key, [words].flat(2))
+    await at.db.rows('insert into texts (key, value) values ($1, $2) on conflict (key) do update set value = $2', [key, keptAs(text, words)])
+  }
+  at.app.forgetContent()
+  const pages = Object.fromEntries(await Promise.all(OPEN.map(async p => [p.key, await at.page(p.path)])))
+  // What a form says once it has gone is looked for in forms.test.js.
+  const missing = [...marks].filter(([key]) => !key.endsWith('-form.thanks')).filter(([key, words]) => !words.every(w => pages[TEXTS[key].page || PARTS[key.split('.')[0]].page].includes(w))).map(([key]) => key)
+  assert.deepEqual(missing, [])
 })
 
 test('what an admin writes takes the place of what the site began with', async (t) => {

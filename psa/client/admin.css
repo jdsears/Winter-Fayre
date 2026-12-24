@@ -68,7 +68,7 @@
 .earlier .entries { margin-top: 4px }
 .desk-empty { padding: 26px 24px; border-radius: 18px; background: var(--white) }
 .desk-note { padding: 14px 18px; border-left: 4px solid var(--gold); border-radius: 6px; background: var(--white); font-weight: 600 }
-.icon { flex: none }
+:is(.desk, .pencil, .panel) .icon { flex: none }
 
 /* The first screen: the evening over the fields, with a greeting on it. */
 .desk-hello { position: relative; isolation: isolate; flex-direction: column; align-items: start; gap: 20px; padding-block: 30px 32px; overflow: clip; background: var(--deep); color: var(--white) }
@@ -85,7 +85,15 @@
 .tile-to:active { transform: scale(.98) }
 .tile-icon { display: grid; place-items: center; width: 44px; height: 44px; margin-bottom: 8px; border-radius: 13px; background: linear-gradient(150deg, var(--panel), var(--deep)) var(--deep); color: var(--pale) }
 .tile-name { font-weight: 700; line-height: 1.2; overflow-wrap: anywhere }
-.tile-words { color: var(--muted); font-size: 16px; line-height: 1.3; overflow-wrap: anywhere }
+.tile-to .tile-words { color: var(--muted); font-size: 16px; line-height: 1.3; overflow-wrap: anywhere }
+/* The way to the pages themselves, with a glimpse of three of them. */
+.tile-pages { gap: 6px; height: auto; margin-bottom: 10px; padding: 18px 16px }
+.tile-pages .tile-name { font: 800 30px/1 var(--display); text-transform: uppercase }
+.tile-fan { display: flex; justify-content: center; order: -1; margin-bottom: 14px; padding-block: 8px }
+.tile-fan img { flex: none; width: 36%; height: auto; margin-inline: -2%; border-radius: 9px; box-shadow: 0 14px 24px -14px var(--night) }
+.tile-fan :first-child { transform: rotate(-4deg) }
+.tile-fan :nth-child(2) { position: relative; z-index: 1; transform: scale(1.16) }
+.tile-fan :last-child { transform: rotate(4deg) }
 
 .desk-card { display: grid; gap: 14px; min-width: 0; padding: 18px 20px 20px; border-radius: 18px; background: var(--white); box-shadow: 0 1px 0 var(--edge) }
 .desk-card > * { min-width: 0 }
@@ -110,7 +118,7 @@
 /* A list of things, each a way on to its own screen. */
 .entries { display: grid; margin: 0; padding: 0; overflow: clip; border-radius: 18px; background: var(--white); box-shadow: 0 1px 0 var(--edge); list-style: none }
 .entry:not([hidden]) ~ .entry { border-top: 1px solid var(--edge) }
-.entry-plain, .entry-moves, .entry-switch { display: flex; align-items: center; gap: 10px 14px; min-height: 66px; padding: 12px 18px }
+.entry-plain, .entry-moves { display: flex; align-items: center; gap: 10px 14px; min-height: 66px; padding: 12px 18px }
 /* A little in from the edges, so that a thumb between two of them presses
  * neither. */
 .entry-to { display: grid; grid-template-columns: [words] minmax(0, 1fr) [state] auto [on] auto; align-items: center; gap: 0 14px; min-height: 58px; margin: 4px; padding: 8px 14px; border-radius: 14px; text-decoration: none }
@@ -132,17 +140,13 @@
 .entry-on::before { content: ''; flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 0 1.5px var(--leaf-dark) }
 .entry-words .entry-state { grid-column: auto; justify-self: start }
 .entry:focus { outline: none; box-shadow: none }
-.entry-switch { flex-wrap: wrap }
-.entry-switch .entry-words { flex-basis: 150px }
-.entry-switch .entry-name a { display: inline-flex; align-items: center; min-width: 44px; min-height: 44px; margin-block: -10px -1px }
-.done, .entry-done { border-left: 4px solid var(--gold); background: var(--cream); font-weight: 600 }
-.done { padding: 14px 16px; border-radius: 6px; background: var(--white) }
-.done:focus { outline: none; box-shadow: none }
+.desk-done, .entry-done { border-left: 4px solid var(--gold); background: var(--cream); font-weight: 600 }
+.desk-done { padding: 14px 16px; border-radius: 6px; background: var(--white) }
+.desk-done:focus { outline: none; box-shadow: none }
 /* What the page has come back to stands clear of the top of the screen. */
-.done, .desk-form .form-said { scroll-margin-top: 24px }
+.desk-done, .desk-form .form-said { scroll-margin-top: 24px }
 .entry, .desk-moves { scroll-margin-top: 90px }
 .entry-done { flex: 1 0 100%; margin: 0 18px 14px; padding: 8px 14px; border-radius: 6px }
-.entry-switch .entry-done { margin: 0 }
 
 /* What a row starts with, besides a photograph: a day, somebody's first
  * letters, a drawing, or a ring that is waiting to be filled in. */
@@ -204,6 +208,51 @@
 .facts legend { padding: 0 }
 .fact, .fund-boxes { display: grid; gap: 10px 16px }
 .fact { padding: 12px 14px; border-radius: 12px; background: var(--cream) }
+.fact textarea { min-height: 0 }
+/* A box is as tall as what is in it, up to about a screen of it. */
+.desk-form textarea { field-sizing: content; max-height: 70vh }
+.field .one-line { min-height: 48px; padding-block: 10px; line-height: 1.45; resize: none }
+/* What something longer is written in, where there is a script: its buttons
+ * over it, and the words as the page will have them. The plain box it
+ * stands for is still there, out of sight. */
+.writing { overflow: clip; border: 1.5px solid var(--field); border-radius: 12px; background: var(--white); font-weight: 400 }
+.writing.is-wrong { border-color: var(--wrong) }
+.field .writing-plain { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%) }
+.writing-bar { position: sticky; top: 0; z-index: 3; display: flex; flex-wrap: wrap; gap: 8px; padding: 4px; border-bottom: 1px solid var(--edge); background: var(--cream) }
+.writing-button { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 44px; min-height: 44px; padding: 0 4px; border: 0; border-radius: 8px; background: none; font-weight: 600; font-size: 16px; cursor: pointer }
+.writing-button:hover { background: var(--edge) }
+.writing-button:is([aria-pressed='true'], .is-on) { background: var(--purple); color: var(--white) }
+.writing-button:disabled { background: none; opacity: .45; cursor: default }
+.writing-button:focus-visible { outline: 3px solid var(--gold); outline-offset: -3px; box-shadow: inset 0 0 0 4.5px var(--purple) }
+.writing-in { min-height: 118px; padding: 15px 15px 20px; font-size: 17px; line-height: 1.5; overflow-wrap: anywhere }
+.writing-in:focus-visible { outline: 3px solid var(--deep); outline-offset: -3px; border-radius: 0 0 11px 11px; box-shadow: none }
+.writing-in > * + * { margin-top: 13px }
+.writing-in h2 { margin-top: 22px; font-size: 28px; line-height: 1.1; text-transform: none }
+.writing-in h2:first-child { margin-top: 0 }
+.writing-in a { font-weight: 600; text-decoration: underline; text-underline-offset: 3px }
+.writing-photo { display: block; margin: 16px 0 0; overflow: clip; border: 1px solid var(--edge); border-radius: 12px; background: var(--cream); cursor: default }
+.writing-photo img { width: 100%; height: auto; max-height: 260px; object-fit: cover }
+.writing-photo-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px 14px; padding: 9px 10px 10px 14px; font-size: 16px; line-height: 1.35 }
+.writing-photo-foot .btn { flex: none; min-height: 44px; padding: 8px 16px; font-size: 16px }
+.writing-photo-foot span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2 }
+.writing-said { color: var(--wrong); font-size: 16px; line-height: 1.4 }
+.writing-said:not(:empty) { padding: 0 15px 14px }
+/* What its buttons open, near the top of a phone, clear of the keys. */
+.picker { width: calc(100% - 20px); max-width: 480px; max-height: calc(100% - 20px); margin: 10px auto auto; padding: 14px 18px 22px; overflow-y: auto; overscroll-behavior: contain; border: 0; border-top: 4px solid var(--gold); border-radius: 18px; background: var(--white); box-shadow: 0 30px 80px -20px var(--night); color: var(--purple) }
+.picker::backdrop { background: var(--over-less) }
+.picker-wide { max-width: 860px; background: var(--cream) }
+.picker-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px }
+.picker-top .desk-out { border-color: var(--purple); background: none; color: inherit; font: 600 16px/1.2 var(--body); cursor: pointer }
+.picker .form-title:focus { outline: none; box-shadow: none }
+.picker .shot-words { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3 }
+.picker > .form { padding: 0 }
+.picker > .form .picker-top { margin-bottom: 0 }
+.picker > .form-said { margin-bottom: 14px }
+.picker-in { display: grid; gap: 14px; margin-top: 16px }
+.picker-next { margin-top: 14px }
+.picker-in .desk-form { max-width: none }
+.picker-in .form-card { padding: 20px 18px }
+.picker[aria-busy='true'] .picker-in { opacity: .5 }
 /* The line over a group is on what holds its fieldset: one on the fieldset
  * itself would run through its legend, and behind it in Safari. */
 .fund + .fund { padding-top: 20px; border-top: 1px solid var(--edge) }
@@ -256,7 +305,7 @@
 .guide li { padding-left: 16px; border-left: 3px solid var(--gold); line-height: 1.45 }
 .guide-at { overflow-wrap: anywhere }
 @supports not (overflow: clip) {
-  .entries, .shot-small, .shot-top, .shot-one, .desk-hello { overflow: hidden }
+  .entries, .shot-small, .shot-top, .shot-one, .desk-hello, .page-card, .writing, .writing-photo { overflow: hidden }
 }
 
 /* What was in a file. */
@@ -265,20 +314,82 @@
 .found-table { width: 100%; border-collapse: collapse; font-size: 16px; line-height: 1.35 }
 .found-table th, .found-table td { padding: 8px 12px 8px 0; border-top: 1px solid var(--edge); text-align: left; vertical-align: top }
 
-/* The bar at the foot of the site's own pages: how a change would look,
- * or that a page is hidden. */
+/* A picture of each page, and whether it is on show. */
+.page-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none }
+.page-card { display: flex; flex-direction: column; overflow: clip; border-radius: 18px; background: var(--white); box-shadow: 0 1px 0 var(--edge); scroll-margin-top: 90px }
+.page-card:focus { outline: none; box-shadow: none }
+.page-to { display: grid; flex: 1 0 auto; align-content: start; gap: 10px; text-decoration: none }
+.page-to:hover .page-name { text-decoration: underline; text-underline-offset: 4px }
+.page-shows { display: grid; place-items: center; aspect-ratio: 480 / 252; background: linear-gradient(150deg, var(--panel), var(--deep)) var(--deep); color: var(--pale) }
+.page-shows img { width: 100%; height: 100%; object-fit: cover }
+.page-name { padding: 0 14px; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere }
+.page-stands { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; min-height: 56px; padding: 8px 14px 12px }
+.page-stands .btn { min-height: 44px; padding: 8px 18px }
+.page-card .entry-done { flex: none; margin: 0 10px 12px }
+
+/* A page of the site that is being edited: a pencil beside whatever can be
+ * changed on it. They are white with a gold ring, which nothing on the
+ * pages themselves is, and stand over the top of each part of a page
+ * without moving it. */
+.pencils { position: relative; z-index: 2; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; width: 100%; max-width: 1280px; margin: calc(12px - var(--room)) auto max(12px, calc(var(--room) - 56px)); padding-inline: var(--side) }
+.band-slim > .pencils { margin: calc(8px - var(--room-slim)) auto max(10px, calc(var(--room-slim) - 52px)) }
+:is(.hero-more, .page-words) .pencils { justify-content: flex-start; margin: 0; padding: 0 }
+.pencil { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; padding: 6px 16px 6px 12px; border: 2px solid var(--gold); border-radius: 999px; background: var(--white); box-shadow: 0 10px 22px -10px var(--night); color: var(--purple); font: 600 16px/1.15 var(--body); letter-spacing: 0; text-decoration: none; text-transform: none; transition: transform .2s ease; -webkit-tap-highlight-color: transparent }
+.pencil:hover { background: var(--gold); color: var(--deep) }
+.pencil:active { transform: scale(.96) }
+.pencil-on { position: absolute; z-index: 2; top: 10px; right: 10px; width: 44px; height: 44px; padding: 0 }
+.pencil:target { box-shadow: 0 0 0 5px var(--gold-edge), 0 10px 22px -10px var(--night); background: var(--gold); color: var(--deep) }
+.editing :is(.case, .feature, .card, .event, .plaque, .price, .face), .editing :is(.features, .people) > li { position: relative }
+.editing :is(.event, .price), .editing .people > li { padding-right: 62px }
+.editing :is(.price, .plaque) .pencil-on, .editing .people > li .pencil-on { top: 6px }
+.band-none { padding-block: 26px; border-block: 2px dashed var(--field); background: var(--cream) }
+.band-none .wrap { display: grid; gap: 14px }
+.band-none .pencils { justify-content: flex-start; margin: 0; padding: 0 }
+
+/* The bar at the foot of the site's own pages, for someone signed in: how
+ * a change would look, a page being edited, or the way to edit one. */
 .has-bar { padding-bottom: 168px }
 .bar-foot { position: fixed; inset: auto 0 0; z-index: 25; border-top: 3px solid var(--gold); background: var(--deep); color: var(--white); padding-bottom: env(safe-area-inset-bottom) }
 .bar-in { display: grid; gap: 10px; width: 100%; max-width: 1280px; margin: 0 auto; padding: 12px var(--side) 14px }
 .bar-words { font-size: 16px; line-height: 1.35 }
+.bar-words strong:focus { outline: none; box-shadow: none }
 .bar-does { display: flex; gap: 12px }
 .bar-does .btn { flex: 1 1 0; padding-inline: 12px }
+.bar-slim .bar-in { padding-block: 10px }
+
+/* A pencil's form beside the page it is on (panel.js). On a phone it is
+ * over all of the page, and where there is room it is down the side. */
+.panel { position: fixed; inset: 0; z-index: 45; width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; padding: 0; overflow-y: auto; overscroll-behavior: contain; scroll-padding-block: 88px 120px; border: 0; background: var(--cream); color: var(--purple) }
+.panel[open] { display: flex; flex-direction: column }
+.panel::backdrop { background: var(--night) }
+.panel-top { position: sticky; top: 0; z-index: 16; display: flex; flex: none; align-items: center; justify-content: space-between; gap: 12px; min-height: 64px; padding: 8px max(var(--side), env(safe-area-inset-right)) 8px max(var(--side), env(safe-area-inset-left)); background: var(--deep); color: var(--white) }
+.panel-top button { border-color: var(--white-edge); background: none; color: inherit; font: 600 16px/1.2 var(--body); cursor: pointer }
+.panel-top .desk-back { border: 0; padding-left: 0 }
+.panel .desk-back .chevron { color: var(--gold) }
+.panel-top .desk-out { margin-left: auto }
+.panel-note { display: none; color: var(--soft); font-size: 16px; line-height: 1.3 }
+.panel-said { margin: 18px var(--side) 0 }
+.panel-in { display: flex; flex: 1 0 auto; flex-direction: column }
+.panel-in .desk-in { flex: 1 0 auto; padding-bottom: 0 }
+.panel-in .desk-form { min-height: 100% }
+.panel-in .desk-save { margin-top: auto }
+/* Come to by the script, so that a reader says it, and by nobody else. */
+.panel .desk-title:focus { outline: none; box-shadow: none }
+.panel[aria-busy='true'] .panel-in { opacity: .6 }
+.panel .writing-bar { top: 64px }
+.panel-asks { position: sticky; bottom: 0; z-index: 17; display: grid; gap: 12px; padding: 16px var(--side) calc(16px + env(safe-area-inset-bottom)); border-top: 3px solid var(--gold); background: var(--white); box-shadow: 0 -20px 40px -20px var(--night) }
+/* What is being changed, and what would be if it were pressed. */
+.is-changing { outline: 4px solid var(--gold); outline-offset: -4px }
+.is-near:not(.is-changing) { outline: 2px dashed var(--gold); outline-offset: -4px; cursor: pointer }
+.is-looking :is(.pencils, .pencil) { visibility: hidden }
 
 /* A screen too low for a bar to stay on it. */
 @media (max-height: 480px) {
   .desk-tabs, .desk-save { position: static }
 }
 @media (max-width: 599px) {
+  .bar-slim .bar-words { display: none }
+  .pencils { justify-content: flex-start }
   .entry-told > * { grid-row: 1 / span 2 }
   .entry-told .entry-words { grid-row: 1 }
   .entry-told .entry-state { grid-row: 2; grid-column: words; justify-self: start; margin-top: 6px }
@@ -291,6 +402,9 @@
   .desk-saves .desk-in { display: flex; flex: 1 0 auto; flex-direction: column; padding-bottom: 0 }
   .desk-saves .desk-form { flex: 1 0 auto }
   .desk-saves .desk-save { margin-top: auto }
+}
+@media (max-width: 374px) {
+  .writing-button .icon { display: none }
 }
 @media (max-width: 359px) {
   .desk-save .btn { padding-inline: 9px; font-size: 16px }
@@ -305,12 +419,19 @@
   .tiles-desk { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px }
   .tile-rest { display: none }
   .tile-to { padding: 18px 18px 20px }
+  .tile-pages { grid-template-columns: minmax(0, 1fr) 50%; column-gap: 20px; margin-bottom: 14px; padding: 20px 22px }
+  .tile-pages .tile-name { align-self: end }
+  .tile-fan { grid-area: 1 / 2 / 3 / 3; align-self: center; margin: 0 }
   .entry-to { padding-inline: 16px }
-  .entry-plain, .entry-moves, .entry-switch { padding-inline: 20px }
-  .shots { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px }
+  .entry-plain, .entry-moves { padding-inline: 20px }
+  .shots, .page-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px }
   .fact { grid-template-columns: 140px 1fr }
+  .fact-row { grid-template-columns: 1fr }
   .fund-boxes { grid-template-columns: 1fr 1fr }
   .find { max-width: 360px }
+  .picker { margin: auto; padding: 18px 26px 28px }
+  .writing-bar { padding: 5px }
+  .writing-button { gap: 7px; padding: 0 12px 0 9px }
   .has-bar { padding-bottom: 96px }
   .bar-in { grid-template-columns: 1fr auto; align-items: center; padding-inline: 32px }
   .bar-does .btn { flex: none; padding-inline: 26px }
@@ -321,10 +442,31 @@
   :root:has(.desk, .has-bar) { scroll-padding-bottom: 108px }
   .desk-save { bottom: 16px; align-items: center; margin-inline: 0; padding: 12px 14px 12px 22px; border: 1px solid var(--edge); border-radius: 18px; box-shadow: 0 20px 44px -18px var(--night) }
   .desk-save .btn { flex: none; padding-inline: 26px }
-  .save-words { display: block; margin-right: auto; color: var(--muted); font-size: 16px }
+  .save-words { display: block; flex: 1 1 180px; color: var(--muted); font-size: 16px; line-height: 1.3 }
 }
 /* The menu down the side, which stays while the page beside it moves. */
 @media (min-width: 1000px) {
+  /* The page steps back, all of it and as it was, to make room for the
+   * form of what is being changed. */
+  .panel { inset: 0 0 0 auto; width: 460px; border-left: 3px solid var(--gold); box-shadow: 0 0 44px var(--shade) }
+  .panel-note { display: block }
+  .panel .desk-row { padding-inline: 22px }
+  .panel .desk-head { padding-top: 24px }
+  .panel .desk-title { font-size: 36px }
+  .panel :is(.desk-form, .desk-form-two) .form-parts { grid-template-columns: minmax(0, 1fr); gap: 14px }
+  .panel .form-card { padding: 22px 20px }
+  .panel .shots { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px }
+  .picker .shots { grid-template-columns: repeat(3, minmax(0, 1fr)) }
+  .panel .fact { grid-template-columns: 110px 1fr }
+  .panel .fact-row { grid-template-columns: 1fr }
+  .panel .desk-save { bottom: 0; margin-inline: -22px; padding: 12px 22px; border-width: 1px 0 0; border-radius: 0 }
+  .panel .desk-save .btn { flex: 1 1 auto }
+  .panel .save-words { display: none }
+  .panel [value='look'] { display: none }
+  .has-panel { --smaller: 1; padding-right: 460px; padding-bottom: 0 }
+  .has-panel .site { zoom: var(--smaller) }
+  .has-panel .is-changing { outline-width: 6px; outline-offset: -6px }
+  .has-panel .bar-foot { display: none }
   .desk { --side: 40px; display: grid; grid-template-columns: 276px minmax(0, 1fr) }
   .desk-side, .desk-side:target, .side-open { display: flex; position: sticky; inset: 0 auto auto; z-index: 1; flex-direction: column; height: 100vh; height: 100dvh; overflow: hidden; view-transition-name: desk-side }
   .side-top { min-height: 84px; padding-inline: 22px }
@@ -349,6 +491,10 @@
 }
 @media (min-width: 1240px) {
   .desk-two { grid-template-columns: minmax(0, 1fr) 376px; gap: 28px }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .panel[open] { animation: panel-in .26s cubic-bezier(.2, .8, .3, 1) }
+  @keyframes panel-in { from { transform: translate(0, 48px); opacity: 0 } }
 }
 @media print {
   @page { size: A4; margin: 12mm }

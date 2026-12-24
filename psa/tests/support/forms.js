@@ -16,7 +16,7 @@ export function standInMail() {
 
 export const TYPED = {
   '/about': { name: 'Ottoline Penhaligon', email: 'ottoline@example.org', message: "I'd like to help with the \"marmalade\" stall.\n\nWho should I ask?" },
-  '/events': { name: 'Ottoline Penhaligon', email: 'ottoline@example.org', help: ['Sports Day', 'Introductions to businesses and sponsors'] },
+  '/events': { name: 'Ottoline Penhaligon', email: 'ottoline@example.org', help: ['Sports Day', 'Introductions'] },
   '/become-a-member': { name: 'Peregrine Quill', email: 'peregrine.quill@example.org', subscription: 'Alumni', connection: 'Old Wymondhamian' },
   '/business-supporters': { business: "Quince & Daughters' Umbrellas", web: 'quince.example.org', name: 'Leocadia Quince', email: 'leocadia@example.org', towards: 'Cricket covers' },
   '/pave-the-pavilion': { name: 'Leocadia Quince', email: 'leocadia@example.org', slab: 'A team or a House' },
