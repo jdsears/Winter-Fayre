@@ -5,7 +5,9 @@
 // has been paid for (content.js). Someone may press any other to see how
 // theirs would look: that is the script's doing (client/slabs.js), which
 // is why a slab cannot be pressed until the script is there. It is
-// forgotten when they leave, and nothing about it is sent.
+// forgotten when they leave, and nothing about it is sent. Where 3D can be
+// drawn, the same terrace is pinned over the grid and follows it
+// (client/terrace/index.js).
 
 import { html } from '../html.js'
 import { COLLEGE_PSA_PAGE } from '../site.js'
@@ -19,8 +21,9 @@ function terrace({ content }) {
   const gold = slabs.filter(s => s.gold).length
   const rows = Map.groupBy(slabs, s => s.row)
   const slab = (s) => html`
-          <button class="slab${s.gold && ' slab-gold'}" type="button" data-slab="Row ${s.row}, slab ${s.column}"${s.gold ? html` data-gold="${s.name}"` : html` aria-pressed="false"`} disabled><span class="unseen">Row ${s.row}, slab </span>${s.column}${s.gold && html`<span class="unseen">, gold${s.name && html`: ${s.name}`}</span>`}</button>`
-  return html`<section class="band band-deep" aria-labelledby="terrace">
+          <button class="slab${s.gold && ' slab-gold'}" type="button" data-slab="Row ${s.row}, slab ${s.column}" data-row="${s.row}" data-column="${s.column}"${s.gold ? html` data-gold="${s.name}"` : html` aria-pressed="false"`} disabled><span class="unseen">Row ${s.row}, slab </span>${s.column}${s.gold && html`<span class="unseen">, gold${s.name && html`: ${s.name}`}</span>`}</button>`
+  return html`<section class="band band-deep" data-terrace aria-labelledby="terrace">
+  <div class="stage" data-stage aria-hidden="true"></div>
   <div class="wrap terrace">
     <div class="terrace-words">
       ${bandHead('terrace', {
@@ -69,6 +72,7 @@ export function renderPavilion(view) {
       over: 'First named campaign',
       title: 'Pave the Pavilion',
       narrow: true,
+      tall: true,
       first: 'Buy a slab. Leave your mark.',
       more: html`<p class="soft hero-text">The paving outside the cricket pavilion, divided into slabs. Every slab bought turns gold, here and on Instagram, until the whole terrace is complete. Leaving the shirt in a better place, one slab at a time.</p>`,
     })}

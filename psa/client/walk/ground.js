@@ -225,6 +225,13 @@ void main() {
   return target
 }
 
+// Where nothing stands that would cast one.
+export function noShadows() {
+  const texture = new DataTexture(new Uint8Array(4), 1, 1)
+  texture.needsUpdate = true
+  return { texture, dispose() { texture.dispose() } }
+}
+
 // ------------------------------------------------------------- the turf
 
 const COMMON = /* glsl */`
@@ -248,7 +255,13 @@ float stripAt(vec2 p, float rough) {
 }
 `
 
-export function createGround({ renderer, shade, paving, small, doc }) {
+// The paving at the walk's pavilion: how far it comes out from the wall,
+// where no grass stands because of it (q is from the pavilion), and how
+// much of the windows' light falls on it. The pitches are marked out
+// round it.
+const PAVED = { deep: 8.2, bare: 'abs(q.x) < 10.4 && q.y > -12.4 && q.y < 4.', lit: 1, pitches: true }
+
+export function createGround({ renderer, shade, paving, small, doc, paved = PAVED }) {
   const sharp = Math.min(8, renderer.capabilities.getMaxAnisotropy())
   const shared = {
     uShade: { value: shade.texture },
@@ -299,6 +312,7 @@ void main() {
     line = max(on(q, vec2(-1.32, 0.), vec2(1.32, 0.), .055), on(q, vec2(-1.83, 1.22), vec2(1.83, 1.22), .055));
     line = max(line, on(vec2(abs(q.x), q.y), vec2(1.32, -1.22), vec2(1.32, 1.22), .055));
   }
+#if ${paved.pitches ? 1 : 0}
   vec2 f = stood(p, vec2(${g.x.toFixed(1)}, ${g.y.toFixed(1)}), ${g.turn.toFixed(4)});
   if (abs(f.x) < 34. && f.y > -56. && f.y < .4) {
     f.x = abs(f.x);
@@ -309,11 +323,12 @@ void main() {
     line = max(line, 1. - smoothstep(.10, .14, length(f - vec2(0., -11.))));
   }
   vec2 y = stood(p, vec2(${r.x.toFixed(1)}, ${r.y.toFixed(1)}), ${r.turn.toFixed(4)});
-  if (abs(y.x) < 36. && y.y > -48. && y.y < 8.) {
-    line = max(line, on(y, vec2(-35., 0.), vec2(35., 0.), .12));
-    line = max(line, on(vec2(abs(y.x), y.y), vec2(35., -48.), vec2(35., 8.), .12));
+  if (abs(y.x) < 29. && y.y > -26. && y.y < 8.) {
+    line = max(line, on(y, vec2(-28., 0.), vec2(28., 0.), .12));
+    line = max(line, on(vec2(abs(y.x), y.y), vec2(28., -26.), vec2(28., 8.), .12));
     line = max(line, on(vec2(mod(abs(y.x) + 1.5, 10.) - 5., y.y), vec2(-1.5, -5.), vec2(1.5, -5.), .12));
   }
+#endif
   col = mix(col, vec3(.72, .62, .50) * (.55 + .6 * g1), line * .86);
   col *= lightAt(p);
   // The haze that gathers as it gets further off.
@@ -371,9 +386,9 @@ void main() {
   p += mat2(c, s, -s, c) * root.xy;
   float wear = textureLod(uCloud, p * .21, 1.).r;
   float bare = stripAt(p, wear - .5);
-  // None on the paving by the pavilion.
+  // None on what is paved.
   vec2 q = p - vec2(${PLACES.pavilion.x.toFixed(1)}, ${PLACES.pavilion.y.toFixed(1)});
-  if (abs(q.x) < 10.4 && q.y > -12.4 && q.y < 4.) whole = 0.;
+  if (${paved.bare}) whole = 0.;
   float high = .050 * position.z * whole * (1. - .86 * bare) * (.75 + .5 * hash(id + 1.1));
   float far = distance(cameraPosition, vec3(p.x, 0., -p.y));
   float half_ = max(.0021, far * uPixel * .52) * step(.0005, high);
@@ -417,11 +432,11 @@ void main() {
   stone = mix(vec3(.24, .185, .135), stone * vec3(.92, .78, .62), .40) * mix(.35, 1., joint);
   vec2 s = shadeAt(p);
   // The windows' light, falling off as it comes away from the wall.
-  float out_ = 4.1 - vOn.y;
+  float out_ = ${(paved.deep / 2).toFixed(2)} - vOn.y;
   float glow = exp(-out_ / 2.6) * (1. - smoothstep(6.8, 9.2, abs(vOn.x)));
   // It lies in a pool before each door and window.
   float pools = .55 + .45 * (exp(-pow((abs(vOn.x) - 6.6) / .8, 2.)) + exp(-pow((abs(vOn.x) - 3.9) / 1.2, 2.)) + exp(-pow((abs(vOn.x) - 1.05) / 1.0, 2.)));
-  vec3 light = uSun * .30 * sunAt(p) * (1. - s.r) + uSky * vec3(1.05, 1.10, .85) * (1. - .8 * s.g) + vec3(5.0, 2.60, .90) * glow * pools * (1. - .6 * s.g);
+  vec3 light = uSun * .30 * sunAt(p) * (1. - s.r) + uSky * vec3(1.05, 1.10, .85) * (1. - .8 * s.g) + vec3(5.0, 2.60, .90) * ${paved.lit.toFixed(2)} * glow * pools * (1. - .6 * s.g);
   float shine = pow(1. - max(-to.y, 0.), 6.) * pow(max(dot(to, uToSun), 0.), 3.);
   vec3 col = stone * light + vec3(.55, .26, .12) * shine * (1. - s.r);
   gl_FragColor = vec4(col, 1.);
@@ -432,9 +447,9 @@ void main() {
   paving.wrapS = paving.wrapT = RepeatWrapping
   paving.anisotropy = sharp
   paving.colorSpace = SRGBColorSpace
-  const terrace = new Mesh(new PlaneGeometry(20, 8.2), flags)
+  const terrace = new Mesh(new PlaneGeometry(20, paved.deep), flags)
   terrace.rotation.x = -Math.PI / 2
-  terrace.position.set(0, 0.035, 3.2 + 4.1)
+  terrace.position.set(0, 0.035, 3.2 + paved.deep / 2)
 
   let mown = false
   return {

@@ -13,7 +13,7 @@ import { dusk, picture, picturesOf } from './pictures.js'
 //   shows   which view of the fields, and what it is of
 //   first   a line in gold to start the words with, if there is one
 //   more    what comes after it, if anything
-export const duskTop = (view, { shows: [name, alt], over, title, first = null, more = null, narrow = false }) => html`<section class="hero${narrow ? ' hero-narrow' : ''}">
+export const duskTop = (view, { shows: [name, alt], over, title, first = null, more = null, narrow = false, tall = false }) => html`<section class="hero${narrow && ' hero-narrow'}${tall && ' hero-tall'}">
   ${dusk(view, name, { cls: 'hero-picture', alt: `An artist's impression of ${alt}` })}
   <div class="wrap hero-words">
     ${eyebrow(over)}

@@ -18,7 +18,7 @@ The finished ones are written over those in `assets/pictures/`, at each width th
 
 ## The walk round the fields
 
-The home page's walk (`client/walk/`) is drawn by the visitor's own phone, so it is made of less: one light model of the things, and a few paintings of what stands further off, laid on plain shapes. The grass, the shadows, the nets, the water and the light are the page's own.
+The home page's walk (`client/walk/`) is drawn by the visitor's own phone, so it is made of less: one light model of the things, and a few paintings of what stands further off, laid on plain shapes. The grass, the shadows, the nets, the water and the light are the page's own. The terrace on Pave the Pavilion (`client/terrace/`) stands in the same paintings, and its slabs are the page's own too.
 
 ```bash
 env/bin/python web.py out=things.glb

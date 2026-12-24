@@ -120,9 +120,9 @@ test('what stands on the fields is walked to, in the order the page tells of it,
 
 test('what is only for the walk is out of sight without it, and says only what the page says already', () => {
   const css = readFileSync(path.resolve(FOLDER, '../../client/site.css'), 'utf8')
-  assert.match(css, /\.walk-stage, \.walk-only \{ display: none \}/)
+  assert.match(css, /\.stage, \.walk-only \{ display: none \}/)
   const home = pages.get('/')
-  const [, stage] = /<div class="walk-stage" data-stage aria-hidden="true">([\s\S]*?)<\/div>/.exec(home)
+  const [, stage] = /<div class="stage" data-stage aria-hidden="true">([\s\S]*?)<\/div>/.exec(home)
   assert.equal(stage, '')
   const only = [...home.matchAll(/<li class="case walk-only"[\s\S]*?<\/li>/g)].map(m => m[0])
   assert.equal(only.length, 2)
@@ -130,6 +130,12 @@ test('what is only for the walk is out of sight without it, and says only what t
   for (const said of only.join('').matchAll(/<(h3|p)[^>]*>([^<]{4,})<\/\1>/g)) {
     if (said[2] !== 'Please name the fund in your JustGiving message.') assert.ok(rest.includes(said[2]), said[2])
   }
+})
+
+test('the terrace has an empty stage before its grid, out of sight until 3D is put on it', () => {
+  const page = pages.get('/pave-the-pavilion')
+  assert.match(page, /<section class="band band-deep" data-terrace aria-labelledby="terrace">\s*<div class="stage" data-stage aria-hidden="true"><\/div>\s*<div class="wrap terrace">/)
+  assert.equal(page.match(/data-stage/g).length, 1)
 })
 
 test('with nothing being raised for, the walk ends where the page does', async () => {

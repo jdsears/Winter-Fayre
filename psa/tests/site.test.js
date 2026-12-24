@@ -397,7 +397,12 @@ test('the terrace is as the database has it, and a slab is gold once it has been
   const slabsOf = (page) => [...page.matchAll(/<button class="slab([^"]*)" type="button" data-slab="([^"]*)"([^>]*) disabled>([\s\S]*?)<\/button>/g)].map(([, look, name, more, inside]) => ({ gold: look === ' slab-gold', name, more: more.trim(), words: wordsOf(inside) }))
   const first = slabsOf(await site.page('/pave-the-pavilion'))
   assert.equal(first.length, 60)
-  for (const s of first) assert.deepEqual([s.gold, s.more], [false, 'aria-pressed="false"'], s.name)
+  for (const s of first) {
+    assert.deepEqual([s.gold, s.more.endsWith(' aria-pressed="false"')], [false, true], s.name)
+    // Where it lies, for the picture in 3D to find it by.
+    const [, row, column] = /^data-row="(\d+)" data-column="(\d+)"/.exec(s.more)
+    assert.equal(s.name, `Row ${row}, slab ${column}`)
+  }
   assert.equal(new Set(first.map(s => s.words)).size, 60, 'each is told from the rest by someone listening')
   assert.equal(first[13].words, 'Row 2, slab 4')
   const before = wordsOf(await site.page('/pave-the-pavilion'))

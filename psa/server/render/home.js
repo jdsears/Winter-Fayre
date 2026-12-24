@@ -42,7 +42,7 @@ function funded(view) {
   // walk is not shown without it.
   const now = content.raising[0]
   return html`<section class="band band-cream funded" data-walk aria-labelledby="funded">
-  <div class="walk-stage" data-stage aria-hidden="true"></div>
+  <div class="stage" data-stage aria-hidden="true"></div>
   <div class="wrap split">
     <div class="split-side" data-stop="hello">
       <h2 class="eyebrow" id="funded">Already funded by the PSA</h2>

@@ -6,7 +6,7 @@ This file is in a public repository. Names, inboxes and the reasons behind some 
 
 ## Where it stands
 
-**Phases 1 and 2 are built** (23 December 2026): the service, its database, the lock, the design, the header and footer, all fifteen pages that are open at launch, six forms with their email, two calculators, the terrace, and a pass over the look of all of it, with pictures of the College's own fields and equipment. Since then the home page has gained its walk round the fields in 3D (24 December 2026). Only the three pages that stay hidden at launch are not written: they wait for John's answer about the repository (see the end). **It is not on Railway yet.** Its service cannot be made until the arcade has come off `railway.toml`, which Railway stops reading on 1 January 2027. That is done in Railway's settings, by John, before the file is deleted: see "Railway, in this order" below.
+**Phases 1 and 2 are built** (23 December 2026): the service, its database, the lock, the design, the header and footer, all fifteen pages that are open at launch, six forms with their email, two calculators, the terrace, and a pass over the look of all of it, with pictures of the College's own fields and equipment. Since then the home page has gained its walk round the fields in 3D, and Pave the Pavilion its terrace, whose slabs turn over to gold (24 December 2026). Only the three pages that stay hidden at launch are not written: they wait for John's answer about the repository (see the end). **It is not on Railway yet.** Its service cannot be made until the arcade has come off `railway.toml`, which Railway stops reading on 1 January 2027. That is done in Railway's settings, by John, before the file is deleted: see "Railway, in this order" below.
 
 | Phase | Work | State |
 | --- | --- | --- |
@@ -15,7 +15,7 @@ This file is in a public repository. Names, inboxes and the reasons behind some 
 | 2 | All other pages, page switches and seed data | Built: every list in the database and what it starts with, the other twelve open pages, and a pass over the look of the whole site (see decision 8 and "The look" below). The three hidden pages wait for John (see the end) |
 | 3 | Admin: signing in, roles, every list, photographs, the awards import, the log | |
 | 4 | Forms, giving links and counts, Instagram, film | The forms and the giving links are done, early, because pages of phase 2 end in a form. Instagram and film are left |
-| 5 | Blender models, the 3D story, the terrace, motion | The models are made and every picture on the site comes from them. The 3D story is built: see "The walk round the fields" below. The terrace that turns is left |
+| 5 | Blender models, the 3D story, the terrace, motion | The models are made and every picture on the site comes from them. The 3D story and the terrace are built: see "The walk round the fields" and "The terrace in 3D" below |
 | 6 | Launch check | |
 
 ## What John has decided
@@ -87,6 +87,12 @@ Those four, and the lie of the land in the evening views, came from John as he s
 - **It is an addition.** Someone who has asked for less movement or is saving data, whose phone would draw it slowly, or whose screen is under 480 high sees the cards with their pictures. So does anyone if it stops working part of the way.
 - **It is light.** 452 KB in all, of which the page fetches nothing until someone begins to scroll. The budget was 1.5 MB. A slow phone is given a softer picture, and then plainer grass, so that it keeps moving.
 - **The sun is a little out.** It sets behind the pavilion here because that is the best light. Nobody has said where it does set.
+
+**The terrace in 3D** (`client/terrace/`): on Pave the Pavilion, the same evening from in front of the pavilion, with every slab the page has laid before it in stone. Press one, in the picture or in the grid under it, and it is lifted, turned over and set down gold, with the lit windows shining in it, and the camera comes in to see. One that has been bought turns over by itself as the terrace is first seen, and says whose it is.
+
+- **The grid of buttons is still the terrace.** It is what a keyboard or a screen reader uses, it is all there is where 3D would not be welcome or will not run, and the picture only ever presses its buttons.
+- **It follows the database.** Any number of slabs, in any number of rows, is laid on the same piece of ground. While none is paid for, every one is stone.
+- **It is light.** 375 KB, of a budget of 1 MB, and fetched as the walk is: nothing until someone begins to scroll. Someone who has been on the walk has most of it already.
 
 **The checks.** `tests/support/invented.js` can fill every list with invented entries, as long as real ones. The tests and `npm run check` use it to see each page both full and as it is when the site is first set up.
 
