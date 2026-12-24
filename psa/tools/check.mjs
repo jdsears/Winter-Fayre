@@ -947,8 +947,9 @@ async function no3d({ of, why, width = 390, height = 844, to = '', draws = true,
 
 // Every screen of the admin, at each of the widths John set for it. The
 // page is made wider under the same browser, as a phone is when turned.
+//   sheets   how many of paper it takes, if it is for printing
 const DESK_WIDTHS = [320, 360, 375, 390, 768, 1024, 1440]
-async function deskScreen({ name, path: to, status = 200, who = OWNER }) {
+async function deskScreen({ name, path: to, status = 200, who = OWNER, sheets = null }) {
   const where = `admin, ${name}`
   await visit(where, { base: looked, path: to, status }, { viewport: { width: 320, height: WIDTHS[320] }, ...(who && await as(who)) }, async (page) => {
     await page.evaluate(() => { for (const d of document.querySelectorAll('details')) d.open = true })
@@ -965,6 +966,11 @@ async function deskScreen({ name, path: to, status = 200, who = OWNER }) {
     const [heads, back] = await page.evaluate(() => [document.querySelectorAll('h1').length, document.querySelectorAll('.desk-back').length])
     if (heads !== 1) problem(where, `has ${heads} main headings`)
     if (who && to !== '/admin' && !back) problem(where, 'has no way back')
+    if (sheets) {
+      const paper = await page.pdf({ path: path.join(SHOTS, `admin-${name}.pdf`), preferCSSPageSize: true, printBackground: true })
+      const took = paper.toString('latin1').match(/\/Type\s*\/Page\b/g).length
+      if (took !== sheets) problem(where, `takes ${took} sheets of paper, not ${sheets}`)
+    }
   }, [status])
 }
 const cookies = new Map()
@@ -986,7 +992,7 @@ async function deskScreens() {
     { name: 'photo', path: `/admin/photos/${album.desk.match}` }, { name: 'photo-editor', path: `/admin/photos/${album.desk.board}`, who: EDITOR }, { name: 'photo-film', path: `/admin/photos/${album.desk.match}/film` }, { name: 'photo-delete', path: `/admin/photos/${album.desk.match}/delete` },
     { name: 'place', path: '/admin/places/home-sport' }, { name: 'place-put', path: `/admin/places/story-welcome?photo=${album.desk.match}` }, { name: 'news-photo', path: `/admin/news/${entries.news}/photo` }, { name: 'news-photo-put', path: `/admin/news/${entries.news}/photo?photo=${album.desk.coat}` },
     { name: 'people', path: '/admin/people' }, { name: 'people-new', path: '/admin/people/new' }, { name: 'person', path: `/admin/people/${await one('admins', "role = 'editor'")}` }, { name: 'person-remove', path: `/admin/people/${await one('admins', "role = 'editor'")}/remove` },
-    { name: 'log', path: '/admin/log' }, { name: 'nothing', path: '/admin/nothing-here', status: 404 }, { name: 'owners-only', path: '/admin/slabs', who: EDITOR, status: 403 },
+    { name: 'guide', path: '/admin/guide', sheets: 1 }, { name: 'log', path: '/admin/log' }, { name: 'nothing', path: '/admin/nothing-here', status: 404 }, { name: 'owners-only', path: '/admin/slabs', who: EDITOR, status: 403 },
   ]
 }
 

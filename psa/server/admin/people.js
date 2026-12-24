@@ -14,7 +14,7 @@ export const LINK_LASTS_MS = 15 * MINUTE
 export const SESSION_LASTS_MS = 7 * 24 * 60 * MINUTE
 
 export const ROLES = [
-  { value: 'editor', label: 'Editor', words: 'News, events, quotes, awards and the committee' },
+  { value: 'editor', label: 'Editor', words: 'News, events, photographs, quotes, awards and the committee' },
   { value: 'owner', label: 'Owner', words: 'Everything, including the figures and who may sign in' },
 ]
 

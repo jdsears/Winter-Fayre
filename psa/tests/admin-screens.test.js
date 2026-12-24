@@ -11,6 +11,7 @@ import { wordsOf } from './support/site.js'
 import { TEXTS } from '../server/texts.js'
 import { readCsv, readWinners } from '../server/admin/awards.js'
 import { looksWhole } from '../server/admin/names.js'
+import { LINK_LASTS_MS, SESSION_LASTS_MS } from '../server/admin/people.js'
 import { awardsOf } from '../server/awards.js'
 
 const [ADA, BERTIE, CLEMENTINE] = INVENTED
@@ -325,6 +326,25 @@ test('the log keeps to what someone may see, and to twelve months', async (t) =>
   assert.match(first, /did number 60</)
   assert.doesNotMatch(first, /did number 10</)
   assert.match(await owner.page(/href="(\/admin\/log\?before=\d+)"/.exec(first)[1]), /did number 10</)
+})
+
+test('the guide is there for anyone signed in, and calls things what the screens call them', async (t) => {
+  const site = await startAdmin({ t, origin: 'https://psa.example.org' })
+  assert.equal((await site.get('/admin/guide')).headers.get('location'), '/admin')
+  const [owner, editor] = [await site.signIn(OWNER), await site.signIn(EDITOR)]
+  assert.match(await editor.page('/admin'), /<a class="more more-gold" href="\/admin\/guide">/)
+  const [guide, theirs] = (await Promise.all([editor, owner].map(who => who.page('/admin/guide')))).map(page => page.slice(page.indexOf('<main'), page.indexOf('</main>')))
+  assert.equal(guide, theirs)
+  const { id } = await site.db.one("insert into photographs (name, words, width, height, widths, agreed_by) values ('inventedinventedinvented', 'A scoreboard.', 480, 360, '{480}', 'Someone') returning id")
+  const screens = [await site.page('/admin/enter')]
+  for (const to of ['', '/news/new', '/awards', `/photos/${id}`, '/people', '/supporters/new']) screens.push(await owner.page(`/admin${to}`))
+  const said = screens.map(wordsOf).join(' ')
+  const names = [...guide.matchAll(/<b>([^<]+)<\/b>/g)].map(m => wordsOf(m[1]))
+  assert.ok(names.length > 15)
+  for (const name of names) assert.ok(said.includes(name), name)
+  // What it says of how long things last.
+  assert.match(wordsOf(guide), /Go to psa\.example\.org\/admin and type .* once and for fifteen minutes.* signed in for seven days/)
+  assert.deepEqual([LINK_LASTS_MS / 60000, SESSION_LASTS_MS / 86400000], [15, 7])
 })
 
 test('the first screen says what the site is waiting for, and stops when it has it', async (t) => {

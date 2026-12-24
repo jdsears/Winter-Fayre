@@ -10,7 +10,7 @@ const back = ['/admin/people', 'People']
 export const renderPeople = (view, { people, done, entry }) => screen(view, {
   title: 'People',
   back: ['/admin', 'Admin'],
-  first: html`<p class="soft desk-about">Who may sign in. An editor has news, events, quotes, awards and the committee. An owner has everything.</p>
+  first: html`<p class="soft desk-about">Who may sign in. An editor has news, events, photographs, quotes, awards and the committee. An owner has everything.</p>
     <p class="buttons"><a class="btn btn-gold" href="/admin/people/new">Invite someone</a></p>`,
   body: html`${doneBox(!entry && done)}
 ${ways(people.map(p => way({ to: `/admin/people/${p.id}`, name: p.id === view.who.id ? `${p.name} (you)` : p.name, words: `${p.email}. ${p.signedInAt ? `Last signed in ${momentOf(p.signedInAt, view.now)}` : 'Has not signed in yet'}`, state: p.role === 'owner' ? 'Owner' : 'Editor', id: `e${p.id}`, done: p.id === entry && done })))}`,

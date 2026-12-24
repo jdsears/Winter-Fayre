@@ -16,7 +16,7 @@ This file is in a public repository. Names, inboxes and the reasons behind some 
 | 3 | Admin: signing in, roles, every list, photographs, the awards import, the log | Built: see "The admin" and "Photographs and film" below |
 | 4 | Forms, giving links and counts, Instagram, film | Built: see "The latest posts from Instagram" below for that. The film is one an admin adds to a photograph |
 | 5 | Blender models, the 3D story, the terrace, motion | The models are made and every picture on the site comes from them. The 3D story and the terrace are built: see "The walk round the fields" and "The terrace in 3D" below |
-| 6 | Launch check | |
+| 6 | Launch check | What can be done before the service exists is done. The rest is in "Before launch" below |
 
 ## What John has decided
 
@@ -108,6 +108,7 @@ Those four, and the lie of the land in the evening views, came from John as he s
 - **The log** says who changed what and when for twelve months, and which parts of it. It never says what the words were: that may have been a name taken off because someone asked.
 - **Nothing typed is lost** if something is wrong, if they were signed out, or if someone else has changed the same thing meanwhile.
 - It works with no script, on every width the site is checked at. `npm run check` has a volunteer's whole visit in it, from the emailed link to signing out.
+- **The guide for whoever looks after the site** is a screen of the admin, `/admin/guide`, led to from the first screen and from the foot of every other. It prints on one side of A4. Its words are in `server/render/admin/guide.js`, and a test holds the names it uses to the ones on the screens.
 
 **Photographs and film** (`/admin/photos`, `server/media/`, `server/places.js`). A photograph goes beside a news story, a quote, someone on the committee or a project, between two paragraphs of a story, or in one of five places on the pages: the home page, the Director of Sport's welcome, the facilities, the top of Events and the Old Wymondhamians. Every one of them reads well with none, so nothing waits for photographs.
 
@@ -183,7 +184,38 @@ The pavilion itself, which the model in `assets/3d/things.py` follows and the te
 - **The awards file.** John loads it himself in the admin, under Award winners, once the service is up. Two of its winners are written with more of a surname than an initial, and it will say which.
 - **The people who will look after the site:** who is an owner, and who is an editor.
 - Which photograph shows the pavilion as it stands today, and whether both may be shown on the site.
-- **More photographs to work from,** which John has offered: the hockey pitch and the netball court, each from a corner, with a goal and a post straight on, and the ground close up. They would give two of the pages still to come an evening view of their own. A photograph of the real Colours tie would put its true stripes on the one in the picture, which are imagined.
+- **More photographs to work from,** which John has offered: the hockey pitch and the netball court, each from a corner, with a goal and a post straight on, and the ground close up. They would give two more of the pages an evening view of their own. A photograph of the real Colours tie would put its true stripes on the one in the picture, which are imagined.
 - Whether the repository should be made private before the hidden pages' words are committed. It is public today, so their words could be read by anyone from the day they are pushed, whatever the site itself shows.
 - Whether the arcade's own appeal, which still names the box goals among the things being raised for, should be brought up to date.
-- Everything in the brief's list for before launch.
+- His part of the list below.
+
+## Before launch
+
+The list in John's brief, and where each thing stands on 24 December 2026.
+
+For whoever is building:
+
+| What | State |
+| --- | --- |
+| Every check green | Yes, on every pull request |
+| Tried on a real iPhone and a real Android phone | Waits for the service on Railway. Look above all at the walk round the fields, the terrace, and adding a photograph from the phone |
+| A database backup restored, into a separate database, to prove that it works | Waits for the service |
+| `ASSETS.md`, `CLAUDE.md` and this file complete | Yes, and kept so |
+| A one page guide for committee members | Yes: `/admin/guide` |
+
+For John, with whoever is named:
+
+| What | With |
+| --- | --- |
+| A test enquiry from every form, seen in the PSA's inbox and not in its spam folder | The PSA |
+| What the table tennis tables and the post protectors cost. The arcade and this site say different sums, and one of the two is to be put right | The treasurer |
+| Which two teams are missing from the list, or the right total | The Director of Sport |
+| Photographs, his portrait, film of a match, the captains' words, and the original of the values banner | The Director of Sport |
+| Whether the partner rugby club may be named | The Director of Sport |
+| That the College agrees to three years of pupils' awards being on a public website. Its photo consent is about photographs, and this is names | The Director of Sport |
+| The Instagram account connected to Behold | The PE Department |
+| The membership subscriptions, the names of the committee and the dates of events | The PSA |
+| The wording of the privacy page | The PSA |
+| How a gift for a named fund will be recorded and honoured | The treasurer |
+| The domain, bought and pointed at the service. In Cloudflare, set its record to "DNS only": behind Cloudflare's proxy the site would see every visitor as one connection, and its limits on tries would be shared by all of them. Then set `SITE_ORIGIN` to it | John |
+| The committee's agreement. Then John takes `PREVIEW_PASSWORD` out of the service's settings, and that is the launch | The PSA |
