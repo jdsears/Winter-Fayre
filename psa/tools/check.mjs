@@ -24,7 +24,7 @@
 // when the email will not go, and sent; the calculators, whatever is
 // typed in them, and the slabs; the same words with no script;
 // nothing moving where movement is not wanted, and everything on show once
-// it has moved; one page fading into the next; nothing jumping as the page
+// it has moved, with no gold left on the shield; one page fading into the next; nothing jumping as the page
 // loads; how much a phone has to fetch; the posts from Instagram, in
 // whole rows; the film, which plays only where it is welcome; the admin, screen by screen and then as a volunteer would
 // use it, from the link in the email to signing out, with a script and
@@ -45,6 +45,7 @@ import { once } from 'node:events'
 import { existsSync, mkdirSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import sharp from 'sharp'
 import { createApp } from '../server/app.js'
 import { createDb } from '../server/db.js'
 import { migrate } from '../server/migrate.js'
@@ -603,6 +604,17 @@ async function movement(at) {
     await page.waitForTimeout(700)
     const faded = await page.locator('.rise').evaluateAll(all => all.filter(e => Number(getComputedStyle(e).opacity) < 0.99).map(e => e.textContent.trim().slice(0, 30)))
     for (const f of faded) problem(where, `still faded after it was seen: "${f}"`)
+    // The gold that passes over the shield leaves it as the PSA gave it.
+    const shield = page.locator('.home-shield')
+    if (!await shield.count()) return
+    const passed = await page.evaluate(async () => (await Promise.all(document.getAnimations().filter(a => a.animationName === 'shimmer').map(a => a.finished))).length)
+    if (passed !== 1) problem(where, 'no gold passes over the shield')
+    const after = await shield.screenshot()
+    await page.evaluate(() => document.documentElement.classList.remove('shimmer'))
+    const without = await shield.screenshot()
+    // A step or two in 255 is the browser's rounding.
+    const [a, b] = await Promise.all([after, without].map(p => sharp(p).raw().toBuffer()))
+    if (a.length !== b.length || a.some((v, i) => Math.abs(v - b[i]) > 4)) problem(where, 'leaves gold on the shield')
   })
 }
 
