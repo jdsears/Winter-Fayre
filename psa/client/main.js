@@ -10,6 +10,7 @@ import { startCount } from './count.js'
 import { startRise } from './rise.js'
 import { startMonthly, startDouble, startCopy } from './give.js'
 import { startSlabs } from './slabs.js'
+import { startWalk } from './walk/index.js'
 import { justArrived } from './arrive.js'
 
 const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -22,6 +23,7 @@ each('[data-monthly]', startMonthly)
 each('[data-double]', startDouble)
 each('[data-copy]', el => startCopy(el))
 each('[data-slabs]', el => startSlabs(el))
+each('[data-walk]', el => startWalk(el, { calm }))
 startRise(document, { calm })
 // One gold shimmer across the shield as someone arrives, and not on the
 // pages they go on to.

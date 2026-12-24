@@ -23,6 +23,10 @@ const SHOWN = {
 }
 export const picturesOf = (project) => (project && SHOWN[project.slug]) || []
 
+// Where a project stands on the fields, if it does (client/walk/plan.js).
+const STANDS = ['goals', 'tables', 'posts', 'water', 'covers']
+export const standsAt = (project) => picturesOf(project).find(name => STANDS.includes(name)) || null
+
 // And the stories the site starts with, by theirs.
 const TOLD = { 'sports-fund-appeal': 'covers', 'new-table-tennis-tables': 'tables', 'safer-rugby-pitches': 'posts', 'pave-the-pavilion': 'slab' }
 export const pictureFor = (story) => TOLD[story.slug] || null
