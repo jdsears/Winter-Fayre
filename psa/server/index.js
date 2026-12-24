@@ -3,6 +3,7 @@
 
 import { createApp } from './app.js'
 import { createDb } from './db.js'
+import { createInstagram } from './instagram.js'
 import { createBucket } from './media/bucket.js'
 import { createMail } from './mail.js'
 import { readSettings } from './settings.js'
@@ -12,6 +13,7 @@ for (const p of settings.problems) console.warn(p)
 if (!settings.databaseUrl) process.exit(1)
 
 const db = createDb({ url: settings.databaseUrl })
+const instagram = settings.feed && createInstagram({ feed: settings.feed })
 const app = createApp({
   db,
   origin: settings.origin,
@@ -21,8 +23,10 @@ const app = createApp({
   mail: createMail({ key: settings.mailKey, from: settings.mailFrom }),
   formsTo: settings.formsTo,
   bucket: settings.bucket && createBucket(settings.bucket),
+  instagram,
 })
 app.media.keepSwept()
+if (instagram) instagram.keepFresh()
 const server = app.listen(settings.port, (err) => {
   if (err) throw err
   console.log(`The PSA's sport website is listening on port ${settings.port}, at ${settings.origin}`)

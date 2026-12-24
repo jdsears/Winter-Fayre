@@ -7,7 +7,7 @@
 // list, all of it invented (tests/support/invented.js), so that every
 // part of them is seen; and those that differ are looked at again as
 // they are when the site is first set up, and with a photograph wherever
-// one can go. On each:
+// one can go and the latest posts from Instagram. On each:
 //
 //   nothing is wider than the screen, cut off, or on top of something else;
 //   everything tapped is at least 44 by 44 pixels and 8 from the next
@@ -25,8 +25,8 @@
 // typed in them, and the slabs; the same words with no script;
 // nothing moving where movement is not wanted, and everything on show once
 // it has moved; one page fading into the next; nothing jumping as the page
-// loads; how much a phone has to fetch; the film, which plays only where
-// it is welcome; the admin, screen by screen and then as a volunteer would
+// loads; how much a phone has to fetch; the posts from Instagram, in
+// whole rows; the film, which plays only where it is welcome; the admin, screen by screen and then as a volunteer would
 // use it, from the link in the email to signing out, with a script and
 // without; and the two pictures in 3D, the walk round the fields and the
 // pavilion's terrace, with the page as it was if one stops working.
@@ -35,8 +35,8 @@
 // TEST_DATABASE_URL, and takes the corner away afterwards. Run it after
 // a build (npm run check does both). Pictures go to CHECK_SCREENSHOTS
 // (./screenshots, which git ignores). CHECK_ONLY names a few parts to run
-// while something is being put right (pages, first, photos, film, menu,
-// forms, used, script, moving, loading, fading, desk, admin, walk,
+// while something is being put right (pages, first, photos, posts, film,
+// menu, forms, used, script, moving, loading, fading, desk, admin, walk,
 // terrace, lock): a push needs them all. It uses the Playwright installed
 // on the machine, which is not one of the site's dependencies.
 
@@ -51,9 +51,11 @@ import { migrate } from '../server/migrate.js'
 import { createPeople } from '../server/admin/people.js'
 import { LISTS } from '../server/admin/lists.js'
 import { FORMS } from '../server/forms.js'
+import { createInstagram } from '../server/instagram.js'
 import { PAGES } from '../server/pages.js'
 import { RENDER } from '../server/render/index.js'
 import { layOut, viewOf } from '../client/terrace/plan.js'
+import { FEED, standInBehold } from '../tests/support/behold.js'
 import { standInBucket } from '../tests/support/bucket.js'
 import { fillWithInvented, INVENTED, STORY } from '../tests/support/invented.js'
 import { aPhoto, fillWithPhotographs } from '../tests/support/photos.js'
@@ -88,9 +90,10 @@ const emails = []
 const mail = { async send(email) { const goes = !email.text.includes(WILL_NOT_GO); if (goes) emails.push(email); return goes } }
 
 // The site five times: with something in every list, as it is first set
-// up with no email yet, locked as it is before launch, with photographs as
-// well, and with all of that and people to look after it. Photographs are
-// kept in a stand-in for the storage, which is in memory.
+// up with no email yet, locked as it is before launch, with photographs and
+// posts from Instagram as well, and with photographs and people to look
+// after them. Photographs are kept in a stand-in for the storage, which is
+// in memory, and the posts come from a stand-in for Behold.
 const whole = createDb({ url: DATABASE, max: 1 })
 const corners = []
 async function corner(name, fill = async () => {}) {
@@ -115,6 +118,8 @@ const withPhotographs = (name, fill) => async (db) => { await fill(db); album[na
 const [full, fresh, pictured, desk] = [await corner('full', fillWithInvented), await corner('fresh'), await corner('pictured', withPhotographs('pictured', fillWithInvented)), await corner('desk', withPhotographs('desk', fillTheDesk))]
 const logged = []
 const log = { log() {}, warn: (...w) => logged.push(w.join(' ')), error: (...w) => logged.push(w.join(' ')) }
+const instagram = createInstagram({ feed: FEED, ask: standInBehold().ask, log })
+await instagram.refresh()
 const servers = []
 async function start(options) {
   const server = createApp({ log, ...options }).listen(0, '127.0.0.1')
@@ -125,7 +130,7 @@ async function start(options) {
 const open = await start({ db: full, mail, formsTo: ['psa@example.org'] })
 const asSetUp = await start({ db: fresh })
 const locked = await start({ db: fresh, previewPassword: PASSWORD })
-const shown = await start({ db: pictured, mail, formsTo: ['psa@example.org'], bucket })
+const shown = await start({ db: pictured, mail, formsTo: ['psa@example.org'], bucket, instagram })
 const looked = await start({ db: desk, mail, formsTo: ['psa@example.org'], bucket })
 const listed = PAGES.filter(p => RENDER.has(p.key) && p.starts).map(p => ({ name: p.key, path: p.path }))
 const pages = [...listed.map(p => ({ ...p, base: open })), { name: 'news-story', path: `/news/${STORY.slug}`, base: open }]
@@ -652,6 +657,28 @@ async function aFilmToPlay() {
     return [...new Uint8Array(await new Blob(parts).arrayBuffer())]
   })
   return Buffer.from(made)
+}
+
+// The latest posts from Instagram: in whole rows, with no gap after the
+// last, and not fetched until someone is near. (The page of news is a
+// short one, and everything on it is near.)
+async function latestPosts({ name, across: [width, across] }) {
+  const where = `the latest posts on ${name} at ${width}`
+  await visit(where, withPhotos.find(p => p.name === name), { viewport: { width, height: WIDTHS[width] } }, async (page) => {
+    if (name === 'home-photos' && await page.evaluate(() => performance.getEntriesByType('resource').some(r => r.name.includes('/instagram/')))) problem(where, 'are fetched before anyone has come to them')
+    const posts = page.locator('.post')
+    await posts.last().scrollIntoViewIfNeeded()
+    const rows = await posts.evaluateAll(all => Object.values(Object.groupBy(all.map(p => p.getBoundingClientRect()), box => Math.round(box.top))).map(row => row.length))
+    if (rows.join() !== Array.from({ length: 6 / across }, () => across).join()) problem(where, `stand in rows of ${rows.join(' and ')}, not of ${across}`)
+    // By keyboard they come one after another, each by its own words.
+    await page.getByRole('main').getByRole('link', { name: /pe_dept/ }).last().focus()
+    for (const { words } of instagram.posts()) {
+      await page.keyboard.press('Tab')
+      const said = await page.evaluate(() => ({ words: document.activeElement.querySelector('img')?.alt, ring: getComputedStyle(document.activeElement).outlineStyle }))
+      if (said.words !== words || said.ring === 'none') problem(where, `"${words}" is not reached by keyboard, or not seen to be`)
+    }
+    await page.locator('section', { has: posts.first() }).screenshot({ path: path.join(SHOTS, `posts-${name}-${width}.png`) })
+  })
 }
 
 // The film on the home page: it plays by itself where movement is welcome,
@@ -1192,6 +1219,7 @@ const parts = {
   pages: everywhere.flatMap(p => Object.keys(WIDTHS).map(w => () => eachPage({ page: p, width: Number(w) }))),
   first: atFirst.flatMap(p => [360, 1440].map(width => () => eachPage({ page: p, width }))),
   photos: withPhotos.flatMap(p => [320, 360, 375, 390, 768, 1024, 1440].map(width => () => eachPage({ page: p, width }))).concat([withPhotos[0], withPhotos.at(-2)].map(p => () => loading(p))),
+  posts: [[320, 2], [390, 2], [768, 3], [1024, 6], [1440, 6]].flatMap(across => ['home-photos', 'news-photos'].map(name => () => latestPosts({ name, across }))),
   film: [{ width: 390 }, { width: 1440 }, { width: 360, calm: true }, { width: 390, script: false }, { width: 390, plays: false }].map(how => () => film(how)),
   menu: [[320, 568], [360, 740], [390, 300], [768, 1024], [1440, 900]].map(([width, height]) => () => menu({ width, height })),
   used: [320, 390, 1440].flatMap(width => [() => monthly(width), () => double(width), () => slabs(width)]),

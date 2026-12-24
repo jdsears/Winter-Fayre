@@ -79,7 +79,7 @@ ${stories(view)}
     </div>
   </div>
 </section>
-${instagramBand('players', 'Proud of our players today', 'Match reports and photographs from every fixture on the PE Department Instagram.')}`,
+${instagramBand(view, 'players', 'Proud of our players today', 'Match reports and photographs from every fixture on the PE Department Instagram.')}`,
   })
 }
 

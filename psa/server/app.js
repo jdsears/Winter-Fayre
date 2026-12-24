@@ -45,7 +45,9 @@ const A_YEAR = 'public, max-age=31536000, immutable'
 //                  is sent from a form goes. Without both there are no forms
 // bucket           where photographs and film are kept (media/bucket.js).
 //                  Without it none can be added
-export function createApp({ db, origin = 'http://localhost:3000', production = false, previewPassword = null, secret = '', mail = null, formsTo = [], bucket = null, dist, now = () => Date.now(), log = console }) {
+// instagram        the PE Department's latest posts (instagram.js). Without
+//                  it the panel that leads to Instagram stands by itself
+export function createApp({ db, origin = 'http://localhost:3000', production = false, previewPassword = null, secret = '', mail = null, formsTo = [], bucket = null, instagram = null, dist, now = () => Date.now(), log = console }) {
   const app = express()
   app.disable('x-powered-by')
   app.disable('etag')
@@ -62,7 +64,7 @@ export function createApp({ db, origin = 'http://localhost:3000', production = f
   const media = createMedia({ db, bucket, now, log })
   const rules = pageRules({ production })
   // What every page is drawn from (server/render/layout.js).
-  const base = { assets, origin, locked: Boolean(preview), forms: Boolean(forms), mails: Boolean(mail), photos: media.on, page: null, form: null }
+  const base = { assets, origin, locked: Boolean(preview), forms: Boolean(forms), mails: Boolean(mail), photos: media.on, posts: () => (instagram ? instagram.posts() : []), follows: Boolean(instagram), page: null, form: null }
   const admin = createAdmin({ db, origin, production, secret, mail, now, log, base, content, media, send })
 
   app.use(securityHeaders({ production, locked: Boolean(preview) }))
@@ -153,6 +155,7 @@ export function createApp({ db, origin = 'http://localhost:3000', production = f
   })
 
   app.get('/media/:file', media.serving({ content, whoIs: admin.whoIs }))
+  if (instagram) app.get('/instagram/:file', instagram.serving)
 
   // A gift is made on the PSA's page on JustGiving. This counts the tap,
   // under a name the site already knows, and sends the visitor on,

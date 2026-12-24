@@ -45,7 +45,7 @@ server/       index.js starts it, app.js has the routes, pages.js the list of pa
               seed.js and starting.js the database and what it starts with, preview.js the lock,
               security.js the browser rules and limits, counts.js the anonymous totals, assets.js and
               small.js the files and how they are sent, places.js where on the pages a photograph can
-              stand, render/ the pages (parts.js has what they share, form.js draws a form)
+              stand, instagram.js the PE Department's latest posts, render/ the pages (parts.js has what they share, form.js draws a form)
               media/ the photographs and film: photo.js and film.js read what is sent, bucket.js is the
               storage, index.js puts them in it, takes them out and gives them to visitors
               admin/ the admin: index.js its way in and its gate, people.js who may sign in, lists.js
@@ -70,6 +70,7 @@ tests/        node:test against a real Postgres, and a word search of the whole 
               support/admin.js signs invented people in to the admin, as they would do it themselves;
               support/bucket.js has a stand-in for the storage, and support/photos.js draws
               photographs and a film: no picture of anyone, or of anywhere, is a file here;
+              support/behold.js has a stand-in for the list of posts from Instagram;
               support/seen.js works out where in a 3D picture a thing should be
 tools/        check.mjs (npm run check), migrate.js, admin-link.js, names.mjs (see above)
 ```
@@ -182,6 +183,10 @@ How it is made, and what a change to it must keep:
 ## Instagram
 
 The server fetches the Behold feed once an hour, keeps the last good copy, and fetches the pictures too, so visitors' browsers contact no other site. It fetches only from the configured feed and Behold's own picture hosts, with time and size limits. A post removed on Instagram goes at the next successful fetch, pictures included. Six posts, each linking to Instagram, with a short caption as alt text. With no feed, the panel stands without the grid.
+
+- The list and the pictures are kept in memory (`server/instagram.js`), and nowhere else: neither the database nor the storage ever holds one. A list that cannot be had leaves the last good one, for three days at most.
+- **Captions are written elsewhere, by people who do not have this site's rules.** One that may name somebody in full is not repeated: the post is called by its date. Nothing else that Behold says of a post is shown.
+- A list of any other account is refused.
 
 ## Look, motion and 3D
 

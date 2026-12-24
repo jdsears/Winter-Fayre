@@ -7,7 +7,7 @@ import { SITE, COLLEGE_PSA_PAGE } from '../site.js'
 import { document, eyebrow, titled } from './layout.js'
 
 export function renderPrivacy(view) {
-  const { locked, forms, mails, photos } = view
+  const { locked, forms, mails, photos, follows } = view
   return document({
     view,
     title: titled('Privacy'),
@@ -50,6 +50,9 @@ ${photos && html`
     <h2>Photographs and film</h2>
     <p>A photograph or a film of anyone is shown here under the College's photo consent. Someone from the PSA has said, for each one, that it covers everyone shown, and the site keeps the name of whoever said so, and the day, for as long as it keeps the picture. Whatever else a camera or a phone puts in its files, such as where and when a picture was taken, is taken out before it is kept.</p>
     <p>If you are in one, or your child is, and you would rather not be, ask the PSA and it will be taken down. It leaves every page at once, and every copy the site holds is deleted. Until then they are in the site's own storage at Railway, where nobody else can look at them.</p>
+`}
+${follows && html`    <h2>The posts from Instagram</h2>
+    <p>The PE Department's latest posts are shown here from its public page on Instagram. The site fetches them itself, through a company called Behold, and shows them from here, so looking at them tells Instagram nothing about you. Choosing one takes you to Instagram. A post that is taken down there goes from here too, usually within a day.</p>
 `}
     <h2>Giving</h2>
     <p>No money is taken on this site. A Donate button sends you to the PSA's page on JustGiving, which is a different website with its own privacy notice. This site does not tell JustGiving where you came from, and never learns whether you gave, how much, or who you are. JustGiving tells the PSA about gifts made to it, as its own notice explains.</p>

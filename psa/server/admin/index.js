@@ -171,7 +171,7 @@ export function createAdmin({ db, origin, production, secret, mail, now, log, ba
   router.get('/', async (req, res) => {
     const owner = req.who.role === 'owner'
     const [missing, changes] = await Promise.all([
-      whatIsMissing(db, { owner, who: req.who, now: now(), locked: base.locked, forms: base.forms, photos: media.on }),
+      whatIsMissing(db, { owner, who: req.who, now: now(), locked: base.locked, forms: base.forms, photos: media.on, follows: base.follows }),
       latest(db, { owner }),
     ])
     await desk.show(req, res, renderDesk(desk.view(req), { missing, changes, owner }))

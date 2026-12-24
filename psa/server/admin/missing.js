@@ -28,7 +28,7 @@ const ASKS = {
   story: 'select max(published_at) as at from stories where published_at <= $1',
 }
 
-export async function whatIsMissing(db, { owner, who, now, locked, forms, photos }) {
+export async function whatIsMissing(db, { owner, who, now, locked, forms, photos, follows }) {
   const names = Object.keys(ASKS)
   const got = Object.fromEntries((await Promise.all(names.map(n => db.rows(ASKS[n], n === 'story' ? [new Date(now)] : [])))).map((rows, i) => [names[i], rows]))
   const none = (name) => Number(got[name][0].n) === 0
@@ -62,6 +62,7 @@ export async function whatIsMissing(db, { owner, who, now, locked, forms, photos
   const hidden = Number(got.hidden[0].n)
   say(hidden > 0, 'Hidden pages', `${many(hidden, 'page is', 'pages are')} not on show`, '/admin/pages', true)
   say(!photos, 'Somewhere to keep photographs', 'None can be added until the storage for them is set up in Railway', null, true)
+  say(!follows, 'The latest posts from Instagram', 'Until the feed of them is set up in Railway, the pages lead to Instagram and show none', null, true)
   say(!forms, "The site's email", 'Until it is set up in Railway no form is shown on the site', null, true)
   say(locked, 'The password', 'Until the site is launched, nobody sees it without the password', null, true)
   return out
