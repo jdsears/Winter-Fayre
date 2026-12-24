@@ -96,6 +96,7 @@ main:focus { outline: none }
 .band-slim { padding-block: var(--room-slim) }
 .band-purple { background: radial-gradient(120% 100% at 78% -16%, var(--panel), var(--purple) 50%, var(--deep)) var(--purple); color: var(--white) }
 .band-deep { background: linear-gradient(var(--deep), var(--night)) var(--deep); color: var(--white) }
+.band-night { background: var(--night); color: var(--white) }
 .band-cream { background: var(--cream) }
 .band-white { background: var(--white) }
 .band-gold { background: radial-gradient(90% 180% at 84% -30%, var(--leaf), transparent 62%) var(--gold) }
@@ -112,16 +113,16 @@ h3 { font-family: var(--display); font-weight: 700; font-size: 24px; line-height
 .eyebrow-line { display: flex; align-items: center; gap: 14px; color: var(--gold); letter-spacing: .28em }
 .eyebrow-line::before { content: ''; flex: none; width: 40px; height: 2px; background: currentColor }
 /* On purple, the line over a heading is gold. */
-.band-purple .eyebrow, .band-deep .eyebrow, .gold { color: var(--gold) }
+.band-purple .eyebrow, .band-deep .eyebrow, .band-night .eyebrow, .gold { color: var(--gold) }
 .lede, .saying { font-family: var(--serif); font-style: italic; font-weight: 500 }
 .lede { font-size: clamp(19px, 2.2vw, 24px); line-height: 1.35; color: var(--pale) }
 .saying { font-size: 20px }
 .saying-large { font-size: 24px; line-height: 1.35 }
 /* Figures in gold leaf. The colour is there for a browser that cannot
  * paint letters with a picture of light. */
-.leaf, .band-purple .huge, .case-sum, .sum-box-sum, .box-figure, .total-panel dd, .date { color: var(--gold) }
+.leaf, .band-purple .huge, .band-night .huge, .case-sum, .sum-box-sum, .box-figure, .total-panel dd, .date { color: var(--gold) }
 @supports (-webkit-background-clip: text) or (background-clip: text) {
-  .leaf, .band-purple .huge, .case-sum, .sum-box-sum, .box-figure, .total-panel dd, .date { background: linear-gradient(176deg, var(--leaf) 12%, var(--gold) 52%, var(--leaf-dark)); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent }
+  .leaf, .band-purple .huge, .band-night .huge, .case-sum, .sum-box-sum, .box-figure, .total-panel dd, .date { background: linear-gradient(176deg, var(--leaf) 12%, var(--gold) 52%, var(--leaf-dark)); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent }
   /* On an evening sky only the light end of it can be read. A shadow of
    * the letters' own would be drawn over the gold, so this one is made
    * from the whole of it, and lies behind. */
@@ -297,6 +298,26 @@ h3 { font-family: var(--display); font-weight: 700; font-size: 24px; line-height
 .case-foot { display: grid; gap: 14px; padding: 0 24px 26px; color: var(--soft) }
 .case .place { color: var(--pale) }
 .place { font: 700 14px/1.4 var(--display); letter-spacing: .14em; text-transform: uppercase }
+
+/* The walk round the fields, where 3D can be drawn (client/walk): the
+ * same cards, as stops along it, with the fields pinned over them on a
+ * phone and beside them on a wide screen. At least 320 pixels are always
+ * left for the words, and the picture never lies over them. */
+.walk-stage, .walk-only { display: none }
+.walking { padding-block: 0; border-block: 1px solid var(--gold-edge) }
+.walking .walk-stage { display: block; position: sticky; top: 0; z-index: 2; height: min(50vh, 100vh - 320px); height: min(50svh, 100svh - 320px); background: linear-gradient(var(--night), var(--purple) 46%, var(--lamp) 60%, var(--night) 61%) }
+.walk-stage::after { content: ''; position: absolute; top: 100%; right: 0; left: 0; height: 32px; background: linear-gradient(var(--night), transparent) }
+.walk-canvas { display: block; width: 100%; height: 100%; opacity: 0; transition: opacity .9s ease }
+.on .walk-canvas { opacity: 1 }
+.walk-line { position: absolute; z-index: 2; bottom: 0; left: 0; width: 100%; height: 3px; background: linear-gradient(90deg, var(--gold), var(--leaf)); transform: scaleX(0); transform-origin: 0 50% }
+.walking .split, .walking .cases { display: block }
+.walking .split-side, .walking .case { display: grid; grid-template-rows: none; row-gap: 14px; align-content: center; min-height: 56vh; padding-block: 44px; border: 0; border-radius: 0; background: none; overflow: visible }
+.walking .case-shows, .walking .walk-not { display: none }
+.walking :is(.case-top, .case-words, .case-foot) { padding: 0 }
+.walking .case-top { display: grid; gap: 6px }
+.walking .case-sum { font-size: clamp(64px, 8vw, 116px); line-height: .9 }
+.walking .case-name { font-size: clamp(34px, 4vw, 54px) }
+.walking .case .give { justify-items: start }
 
 /* The same for one thing by itself: words to one side, and it to the
  * other. In a list they take turns. */
@@ -638,6 +659,19 @@ h3 { font-family: var(--display); font-weight: 700; font-size: 24px; line-height
   .hero-more { padding-block: 22px clamp(40px, 5vw, 72px) }
   .lock { align-items: center }
   .lock-in { margin-inline: 0 }
+  /* The walk: the fields the height of the screen, fading into the band at
+   * the side the words are on. */
+  .walking { display: grid }
+  .walking > * { grid-area: 1 / 1 }
+  .walking .walk-stage { justify-self: end; align-self: start; width: 68%; height: 100vh; height: 100svh }
+  .walk-stage::after { top: 0; right: auto; left: -1px; width: 36%; height: 100%; background: linear-gradient(90deg, var(--night) 28%, transparent) }
+  .walk-line { left: 36%; width: 64% }
+  .walking .wrap { position: relative; z-index: 3 }
+  .walking .split-side, .walking .case { width: min(440px, 33vw); min-height: 84vh }
+  /* Pinned no longer. It is let go this way, and not by its position, since
+   * a browser would count that as the page having jumped. */
+  .walking .split-side { top: -300vh; min-height: 100vh }
+  .walking .narrow, .walking .case .small { font-size: 18px }
   .feature { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); align-content: center; align-items: center }
   .feature-words { padding: 40px 0 40px clamp(28px, 4vw, 56px) }
   /* Every other one is the other way round, and its lamp with it. */
@@ -731,7 +765,7 @@ h3 { font-family: var(--display); font-weight: 700; font-size: 24px; line-height
 /* On paper, which is white, and where a browser leaves out what is behind
  * the words. */
 @media print {
-  .top-nav, .menu, .foot-act, .foot-links, .hero-picture, .strip, .skip { display: none }
+  .top-nav, .menu, .foot-act, .foot-links, .hero-picture, .strip, .skip, .walking .walk-stage { display: none }
   .site, .site * { background: none !important; color: var(--deep) !important; -webkit-text-fill-color: currentcolor !important }
   .rise-wait { opacity: 1; transform: none }
   .band { padding-block: 24px }

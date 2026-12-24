@@ -5,9 +5,9 @@
 import { html } from '../html.js'
 import { SITE } from '../site.js'
 import { document, giveLink } from './layout.js'
-import { duskTop, instagramBand, largeSum, inCase, SLAB } from './parts.js'
+import { duskTop, giveToFund, instagramBand, largeSum, inCase, SLAB } from './parts.js'
 import { sportsRow } from './art.js'
-import { picture, picturesOf } from './pictures.js'
+import { picture, picturesOf, standsAt } from './pictures.js'
 import { pounds, roughly, priceOf, totalOf, inWords } from '../figures.js'
 import { worth } from '../../shared/giving.js'
 
@@ -35,15 +35,28 @@ function funded(view) {
   const total = pounds(totalOf(content.funded))
   // The figure counts up once with the script. What a screen reader is
   // told is the figure itself, from the start.
-  return html`<section class="band band-cream" aria-labelledby="funded">
+  //
+  // Where 3D can be drawn, the script makes a walk round the fields of
+  // this (client/walk/index.js): each thing that stands there is a stop,
+  // and what is being raised for now is the last. What is only for the
+  // walk is not shown without it.
+  const now = content.raising[0]
+  return html`<section class="band band-cream funded" data-walk aria-labelledby="funded">
+  <div class="walk-stage" data-stage aria-hidden="true"></div>
   <div class="wrap split">
-    <div class="split-side">
+    <div class="split-side" data-stop="hello">
       <h2 class="eyebrow" id="funded">Already funded by the PSA</h2>
       ${largeSum(total, 'huge', html`<span class="unseen">${total}</span><span aria-hidden="true" data-count-up>${total}</span>`)}
       <p class="narrow">Invested directly in equipment and facilities that players use every week, across sports, for boys and girls, boarding and day.</p>
-      ${content.to('support') && html`<p><a class="more" href="${content.to('support')}">See what the PSA has funded</a></p>`}
+      ${content.to('support') && html`<p class="walk-not"><a class="more" href="${content.to('support')}">See what the PSA has funded</a></p>`}
     </div>
-    <ul class="cases">${content.funded.map(p => inCase(view, p, { sizes: '(min-width: 1000px) 380px, (min-width: 660px) 50vw, 100vw' }))}
+    <ul class="cases">${content.funded.map(p => inCase(view, p, { stop: standsAt(p), sizes: '(min-width: 1000px) 380px, (min-width: 660px) 50vw, 100vw' }))}${now && standsAt(now) && html`
+      <li class="case walk-only" data-stop="${standsAt(now)}">
+        <div class="case-top"><span class="tag">Now raising</span><p class="case-sum">${priceOf(now)}</p></div>
+        <div class="case-words"><h3 class="case-name">${now.name}</h3><p class="soft small">${now.summary}</p></div>
+        <div class="case-foot">${giveToFund(now, 'btn-gold')}</div>
+      </li>`}${content.to('support') && html`
+      <li class="case walk-only" data-stop="give"><p><a class="btn btn-line" href="${content.to('support')}">See what the PSA has funded</a></p></li>`}
     </ul>
   </div>
 </section>`

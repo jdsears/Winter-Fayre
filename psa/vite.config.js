@@ -10,14 +10,14 @@ import { defineConfig } from 'vite'
 
 const DIST = fileURLToPath(new URL('./dist', import.meta.url))
 
-// Beside each script and stylesheet, the same squeezed as small as it
-// goes, in the two ways browsers read. The server sends one of those.
+// Beside each script, stylesheet and model, the same squeezed as small as
+// it goes, in the two ways browsers read. The server sends one of those.
 const squeeze = () => ({
   name: 'psa-squeeze',
   apply: 'build',
   closeBundle() {
     const folder = path.join(DIST, 'assets')
-    for (const name of readdirSync(folder).filter(f => /\.(js|css)$/.test(f))) {
+    for (const name of readdirSync(folder).filter(f => /\.(js|css|glb)$/.test(f))) {
       const bytes = readFileSync(path.join(folder, name))
       writeFileSync(path.join(folder, `${name}.br`), zlib.brotliCompressSync(bytes, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 11, [zlib.constants.BROTLI_PARAM_SIZE_HINT]: bytes.length } }))
       writeFileSync(path.join(folder, `${name}.gz`), zlib.gzipSync(bytes, { level: 9 }))
@@ -38,6 +38,9 @@ export default defineConfig({
     sourcemap: false,
     // Fonts stay files of their own: the site's rules allow no others.
     assetsInlineLimit: 0,
+    // The walk round the fields has three.js in it, and is fetched only as
+    // a visitor nears it.
+    chunkSizeWarningLimit: 700,
     rollupOptions: {
       input: { site: fileURLToPath(new URL('./client/main.js', import.meta.url)) },
     },

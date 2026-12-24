@@ -59,8 +59,9 @@ export const largeSum = (sum, cls, inside = sum) => html`<div class="sum-in"><p 
 //   shows   the name of its picture, if it has one (pictures.js)
 //   sizes   how wide that is shown
 //   foot    what stands at its foot, if anything
-export const caseOf = (view, { top, shows = null, sizes = CASE, place = null, name, words, foot = null }) => html`
-      <li class="case${foot ? ' case-footed' : ''} rise">
+//   stop    where it stands on the fields, for the walk round them
+export const caseOf = (view, { top, shows = null, sizes = CASE, place = null, name, words, foot = null, stop = null }) => html`
+      <li class="case${foot ? ' case-footed' : ''} rise"${stop && html` data-stop="${stop}"`}>
         <div class="case-top">${top}</div>
         <div class="case-shows">${shows && picture(view, shows, { sizes })}</div>
         <div class="case-words">

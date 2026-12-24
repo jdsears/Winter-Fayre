@@ -24,14 +24,15 @@
 // typed in them, and the slabs; the same words with no script;
 // nothing moving where movement is not wanted, and everything on show once
 // it has moved; one page fading into the next; nothing jumping as the page
-// loads; and how much a phone has to fetch.
+// loads; how much a phone has to fetch; and the walk round the fields in
+// 3D, all the way, with the cards coming back if it stops working.
 //
 // It starts the site itself, on a corner of the database in
 // TEST_DATABASE_URL, and takes the corner away afterwards. Run it after
 // a build (npm run check does both). Pictures go to CHECK_SCREENSHOTS
 // (./screenshots, which git ignores). CHECK_ONLY names a few parts to run
 // while something is being put right (pages, first, menu, forms, used,
-// script, moving, loading, fading, lock): a push needs them all. It uses
+// script, moving, loading, fading, walk, lock): a push needs them all. It uses
 // the Playwright installed on the machine, which is not one of the site's
 // dependencies.
 
@@ -58,6 +59,8 @@ const PASSWORD = 'an invented password'
 // the pictures on and near the first screen may add to it.
 const MOST_BYTES = 250 * 1024
 const MOST_PICTURES = 400 * 1024
+// And what the walk round the fields may be, models and all.
+const MOST_WALK = 1.5 * 1024 * 1024
 const AT_ONCE = Number(process.env.CHECK_AT_ONCE) || 4
 
 const problems = []
@@ -104,7 +107,15 @@ const pages = [...listed.map(p => ({ ...p, base: open })), { name: 'news-story',
 const everywhere = [...pages, { name: 'not-found', path: '/nothing-here', base: open, status: 404 }, { name: 'lock', path: '/', base: locked, status: 403 }]
 const atFirst = ['story', 'awards', 'projects', 'news', 'alumni', 'about', 'events', 'business', 'pavilion'].map(key => ({ ...listed.find(p => p.name === key), name: `${key}-at-first`, base: asSetUp }))
 
-const browser = await chromium.launch()
+// Told to draw 3D by itself, slowly, where the machine has nothing to do it
+// with. A browser of someone's own would say that it would be slow, and
+// the page would leave it. willing() has it answer one way or the other:
+// no, but for the walk itself.
+const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
+const willing = (page, yes) => page.addInitScript((goes) => {
+  const get = HTMLCanvasElement.prototype.getContext
+  HTMLCanvasElement.prototype.getContext = function (kind, how) { return !goes && how?.failIfMajorPerformanceCaveat ? null : get.call(this, kind, how && { ...how, failIfMajorPerformanceCaveat: false }) }
+}, yes)
 
 // A page of a context of its own, listening for anything that goes wrong,
 // handed to whatever wants to look at it and then closed. answers are the
@@ -113,8 +124,9 @@ async function visit(where, { base, path: to, status = 200 }, options, work, ans
   const meant = new RegExp(`status of (${answers.filter(a => a !== 200).join('|') || 'none'})\\b`)
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce', ...options })
   const page = await context.newPage()
+  await willing(page, false)
   page.on('pageerror', e => problem(where, `the script failed: ${e.message}`))
-  page.on('console', m => { if (['error', 'warning'].includes(m.type()) && !meant.test(m.text())) problem(where, `the browser complained: ${m.text()}`) })
+  page.on('console', m => { if (['error', 'warning'].includes(m.type()) && !meant.test(m.text()) && !/GL Driver Message/.test(m.text())) problem(where, `the browser complained: ${m.text()}`) })
   // Taking a picture of a whole page makes the window tiny for an instant,
   // and the browser may ask for a phone's picture and then think better of
   // it. One that is wanted and does not come is found in look().
@@ -243,7 +255,7 @@ function look(within = 'body') {
 // behind each. A thin line passing behind a word is let go: what counts
 // is the colour behind nine tenths of it.
 const measurer = await (await browser.newContext()).newPage()
-async function standOut(where, page, runs) {
+async function standOut(where, page, runs, fullPage = true) {
   await page.evaluate(() => {
     for (const el of document.querySelectorAll('main *, header *, footer *')) {
       if (el instanceof SVGElement) continue
@@ -251,7 +263,8 @@ async function standOut(where, page, runs) {
       el.style.setProperty('-webkit-text-fill-color', 'transparent', 'important')
     }
   })
-  const picture = (await page.screenshot({ fullPage: true, type: 'png' })).toString('base64')
+  const picture = (await page.screenshot({ fullPage, type: 'png' })).toString('base64')
+  await page.evaluate(() => { for (const el of document.querySelectorAll('main *, header *, footer *')) if (!(el instanceof SVGElement)) for (const what of ['background-image', '-webkit-text-fill-color']) el.style.removeProperty(what) })
   const poor = await measurer.evaluate(async ({ picture: data, runs: all }) => {
     const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob())
     const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
@@ -587,8 +600,102 @@ async function fading(reducedMotion) {
     await page.goto(open + pages[0].path, { waitUntil: 'load' })
     await page.getByRole('contentinfo').getByRole('link', { name: 'About the PSA' }).click()
     await page.waitForURL('**/about')
-    const faded = await page.evaluate(() => window.faded)
+    // The browser says so as it first shows the page, which may be a moment yet.
+    const faded = await (await page.waitForFunction(() => window.faded !== undefined && { it: window.faded })).evaluate(f => f.it)
     if (faded !== (reducedMotion !== 'reduce')) problem(where, faded ? 'pages fade' : 'pages do not fade')
+  })
+}
+
+// The walk round the fields on the home page, in 3D, from stop to stop.
+async function walkRound({ width, height, stops }) {
+  const where = `the walk at ${width} by ${height}`
+  const home = pages.find(p => p.path === '/')
+  await visit(where, { ...home, path: '/about' }, { viewport: { width, height }, reducedMotion: 'no-preference', hasTouch: width < 700 }, async (page) => {
+    await willing(page, true)
+    await page.addInitScript(() => {
+      window.jumped = 0
+      new PerformanceObserver(l => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.jumped += e.value }).observe({ type: 'layout-shift', buffered: true })
+    })
+    const wire = await page.context().newCDPSession(page)
+    await wire.send('Network.enable')
+    const isWalk = new Set()
+    let bytes = 0
+    wire.on('Network.requestWillBeSent', e => { if (/^\/assets\/(?!site-|barlow|lora)/.test(new URL(e.request.url).pathname)) isWalk.add(e.requestId) })
+    wire.on('Network.loadingFinished', e => { if (isWalk.has(e.requestId)) bytes += e.encodedDataLength })
+    await page.goto(home.base + '/', { waitUntil: 'networkidle' })
+    await page.waitForSelector('.walking')
+    if (isWalk.size) problem(where, 'is fetched before anyone has begun to scroll')
+
+    const read = () => page.evaluate(() => {
+      const root = document.querySelector('.walking'), stage = root.querySelector('[data-stage]').getBoundingClientRect()
+      const line = new DOMMatrix(getComputedStyle(root.querySelector('.walk-line')).transform).a
+      return { stage: { top: stage.top, left: stage.left, width: stage.width, height: stage.height, bottom: stage.bottom }, along: line * (root.querySelectorAll('[data-stop]').length - 1), y: scrollY, wide: document.documentElement.scrollWidth }
+    })
+    const names = await page.locator('.walking [data-stop]').evaluateAll(all => all.map(s => s.dataset.stop))
+    if (names.join() !== 'hello,goals,tables,posts,water,covers,give') problem(where, `goes to ${names.join(', ')}`)
+    const seen = new Set()
+    for (const name of stops) {
+      const i = names.indexOf(name)
+      // As a visitor would: this stop's words where words are read. They
+      // rise a little as they come, so it is done twice.
+      const goTo = () => page.evaluate((n) => {
+        const root = document.querySelector('.walking'), stage = root.querySelector('[data-stage]').getBoundingClientRect(), stop = root.querySelector(`[data-stop=${n}]`).getBoundingClientRect()
+        const line = stage.width < innerWidth * 0.9 ? innerHeight * 0.5 : stage.height + (innerHeight - stage.height) * 0.44
+        window.scrollTo({ top: scrollY + (stop.top + stop.bottom) / 2 - line, behavior: 'instant' })
+      }, name)
+      await goTo()
+      await page.waitForFunction(() => document.querySelector('.walk-stage.on'), null, { timeout: 60000 })
+      await page.waitForTimeout(700)
+      await goTo()
+      await page.waitForFunction(([to, of]) => Math.abs(new DOMMatrix(getComputedStyle(document.querySelector('.walk-line')).transform).a * of - to) < 0.03, [i, names.length - 1], { timeout: 60000 })
+      const now = await read()
+      const { found, runs } = await page.evaluate(look, `.walking [data-stop=${name}]`)
+      for (const f of found) problem(`${where}, ${name}`, f)
+      if (now.wide > width) problem(where, `${name}: scrolls sideways`)
+      if (width < 900) {
+        if (Math.abs(now.stage.top) > 1) problem(where, `${name}: the fields are not at the top of the screen`)
+        if (now.stage.height > height / 2 + 1 || height - now.stage.height < 320) problem(where, `${name}: the fields take ${Math.round(now.stage.height)} of ${height}`)
+      }
+      // Its words are on the screen, not behind the fields, and can be read.
+      const here = runs.map(r => ({ ...r, boxes: r.boxes.map(b => ({ ...b, top: b.top - now.y, bottom: b.bottom - now.y })).filter(b => b.top > (width < 900 ? now.stage.bottom + 32 : 0) && b.bottom < height) })).filter(r => r.boxes.length)
+      if (!here.length) problem(where, `${name}: none of its words can be seen`)
+      const file = path.join(SHOTS, `walk-${name}-${width}.png`)
+      seen.add((await page.screenshot({ path: file, clip: { x: Math.max(0, now.stage.left), y: Math.max(0, now.stage.top), width: now.stage.width, height: now.stage.height } })).length)
+      await page.screenshot({ path: file })
+      await standOut(`${where}, ${name}`, page, here, false)
+    }
+    if (seen.size !== stops.length || Math.min(...seen) < 60000) problem(where, `shows the same thing, or nothing (${[...seen].join(', ')})`)
+    if (bytes > MOST_WALK) problem(where, `${Math.round(bytes / 1024)} KB, over ${MOST_WALK / 1024}`)
+    const jumped = await page.evaluate(() => window.jumped)
+    if (jumped > 0.02) problem(where, `things jump about (${jumped.toFixed(3)})`)
+    console.log(`  ${where}: ${Math.round(bytes / 1024)} KB, layout movement ${jumped.toFixed(3)}`)
+
+    // The 3D is taken away. The cards come back, with the visitor still
+    // at the one they were reading.
+    const place = () => page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done(document.querySelector('[data-stop=goals]').getBoundingClientRect().top)))))
+    await page.evaluate(() => document.querySelector('[data-stop=goals]').scrollIntoView({ block: 'center', behavior: 'instant' }))
+    await page.waitForTimeout(1000)
+    const before = await place()
+    await page.evaluate(() => document.querySelector('.walk-canvas').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext())
+    await page.waitForSelector('.walking', { state: 'detached' })
+    const after = await place()
+    if (Math.abs(after - before) > height * 0.5) problem(where, `when it stops, the words being read move ${Math.round(after - before)} pixels`)
+    if (!await page.locator('.case[data-stop=goals] .picture').isVisible() || await page.locator('.walk-only').first().isVisible()) problem(where, 'when it stops, the cards do not come back as they were')
+  })
+}
+
+// Where it is not wanted or will not run, it is never begun, and nothing
+// is fetched for it.
+async function noWalk({ why, width = 390, height = 844, to = '/', draws = true, ...options }) {
+  const where = `no walk, ${why}`
+  await visit(where, { ...pages.find(p => p.path === '/'), path: '/about' }, { viewport: { width, height }, reducedMotion: 'no-preference', ...options }, async (page) => {
+    await willing(page, draws)
+    page.on('request', r => { if (/\/assets\/(scene|things)/.test(r.url())) problem(where, `fetched ${r.url()}`) })
+    await page.goto(open + to, { waitUntil: 'networkidle' })
+    await page.evaluate(() => document.querySelector('[data-walk]').scrollIntoView({ behavior: 'instant' }))
+    await page.waitForTimeout(1800)
+    if (await page.locator('.walking').count()) problem(where, 'it began')
+    if (!await page.locator('.case[data-stop=goals] .picture').isVisible()) problem(where, 'the cards are not there')
   })
 }
 
@@ -620,6 +727,16 @@ const parts = {
   moving: everywhere.map(p => () => movement(p)),
   loading: everywhere.map(p => () => loading(p)),
   fading: ['reduce', 'no-preference'].map(wish => () => fading(wish)),
+  walk: [
+    { width: 390, height: 844, stops: ['hello', 'goals', 'covers'] },
+    { width: 360, height: 640, stops: ['tables', 'give'] },
+    { width: 1440, height: 900, stops: ['hello', 'posts', 'water'] },
+  ].map(way => () => walkRound(way)).concat([
+    { why: 'where less movement is wanted', reducedMotion: 'reduce' },
+    { why: 'where 3D would be slow', draws: false },
+    { why: 'on a phone on its side', width: 740, height: 360 },
+    { why: 'for someone sent further down the page', to: '/#ways' },
+  ].map(way => () => noWalk(way))),
   lock: [lock],
 }
 const only = (process.env.CHECK_ONLY || '').split(',').filter(Boolean)
@@ -627,12 +744,16 @@ for (const part of only) if (!parts[part]) { console.error(`There is no part cal
 const jobs = Object.entries(parts).flatMap(([part, list]) => (!only.length || only.includes(part) ? list : []))
 const began = Date.now()
 try {
-  const queue = [...jobs]
-  await Promise.all(Array.from({ length: AT_ONCE }, async () => {
-    for (let job = queue.shift(); job; job = queue.shift()) {
-      try { await job(); done += 1 } catch (err) { problem('a check could not finish', err.stack.split('\n').slice(0, 3).join(' ')) }
-    }
-  }))
+  // The walk is drawn by the processor here, which leaves little for
+  // anything beside it, so it comes last and by itself.
+  const isWalk = (job) => parts.walk.includes(job)
+  for (const queue of [jobs.filter(j => !isWalk(j)), jobs.filter(isWalk)]) {
+    await Promise.all(Array.from({ length: AT_ONCE }, async () => {
+      for (let job = queue.shift(); job; job = queue.shift()) {
+        try { await job(); done += 1 } catch (err) { problem('a check could not finish', err.stack.split('\n').slice(0, 3).join(' ')) }
+      }
+    }))
+  }
   for (const l of logged) problem('the site logged something', l)
 } finally {
   await browser.close()

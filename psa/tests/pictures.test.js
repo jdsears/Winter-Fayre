@@ -10,7 +10,8 @@ import { fileURLToPath } from 'node:url'
 import { sizeOf, readPictures } from '../server/assets.js'
 import { PAGES } from '../server/pages.js'
 import { RENDER } from '../server/render/index.js'
-import { picturesOf, pictureFor } from '../server/render/pictures.js'
+import { picturesOf, pictureFor, standsAt } from '../server/render/pictures.js'
+import { PLACES, THINGS } from '../client/walk/plan.js'
 import { PROJECTS, STORIES } from '../server/starting.js'
 import { startSite } from './support/site.js'
 import { fillWithInvented } from './support/invented.js'
@@ -102,4 +103,40 @@ test('a view of the College fields says what it shows, and that an artist imagin
   for (const i of views) assert.match(i, / alt="An artist(?:'|\u2019|&#39;)s impression of [^"]{30,200}"/)
   // The rest sit beside words that say the same, and a reader is not told twice.
   for (const page of pages.values()) assert.match(page, /The pictures of the fields and equipment are illustrations\./)
+})
+
+// ---- the walk round the fields
+
+const stopsIn = (page) => [...page.matchAll(/data-stop="([a-z]+)"/g)].map(m => m[1])
+
+test('what stands on the fields is walked to, in the order the page tells of it, and ends at the current appeal', () => {
+  assert.deepEqual(stopsIn(pages.get('/')), ['hello', 'goals', 'tables', 'posts', 'water', 'covers', 'give'])
+  const stands = PROJECTS.map(standsAt).filter(Boolean)
+  assert.deepEqual([...stands].sort(), [...THINGS].sort())
+  for (const name of stands) assert.ok(PLACES[name], name)
+  assert.equal(standsAt({ slug: 'something-an-admin-added' }), null)
+  assert.equal(standsAt(null), null)
+})
+
+test('what is only for the walk is out of sight without it, and says only what the page says already', () => {
+  const css = readFileSync(path.resolve(FOLDER, '../../client/site.css'), 'utf8')
+  assert.match(css, /\.walk-stage, \.walk-only \{ display: none \}/)
+  const home = pages.get('/')
+  const [, stage] = /<div class="walk-stage" data-stage aria-hidden="true">([\s\S]*?)<\/div>/.exec(home)
+  assert.equal(stage, '')
+  const only = [...home.matchAll(/<li class="case walk-only"[\s\S]*?<\/li>/g)].map(m => m[0])
+  assert.equal(only.length, 2)
+  const rest = only.reduce((page, part) => page.replace(part, ''), home)
+  for (const said of only.join('').matchAll(/<(h3|p)[^>]*>([^<]{4,})<\/\1>/g)) {
+    if (said[2] !== 'Please name the fund in your JustGiving message.') assert.ok(rest.includes(said[2]), said[2])
+  }
+})
+
+test('with nothing being raised for, the walk ends where the page does', async () => {
+  await site.db.rows("update projects set published = false where status = 'raising'")
+  site.app.forgetContent()
+  const home = await site.page('/')
+  assert.deepEqual(stopsIn(home), ['hello', 'goals', 'tables', 'posts', 'water', 'give'])
+  await site.db.rows("update projects set published = true where status = 'raising'")
+  site.app.forgetContent()
 })

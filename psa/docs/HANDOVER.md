@@ -6,7 +6,7 @@ This file is in a public repository. Names, inboxes and the reasons behind some 
 
 ## Where it stands
 
-**Phases 1 and 2 are built** (23 December 2026): the service, its database, the lock, the design, the header and footer, all fifteen pages that are open at launch, six forms with their email, two calculators, the terrace, and a pass over the look of all of it, with pictures of the College's own fields and equipment. Only the three pages that stay hidden at launch are not written: they wait for John's answer about the repository (see the end). **It is not on Railway yet.** Its service cannot be made until the arcade has come off `railway.toml`, which Railway stops reading on 1 January 2027. That is done in Railway's settings, by John, before the file is deleted: see "Railway, in this order" below.
+**Phases 1 and 2 are built** (23 December 2026): the service, its database, the lock, the design, the header and footer, all fifteen pages that are open at launch, six forms with their email, two calculators, the terrace, and a pass over the look of all of it, with pictures of the College's own fields and equipment. Since then the home page has gained its walk round the fields in 3D (24 December 2026). Only the three pages that stay hidden at launch are not written: they wait for John's answer about the repository (see the end). **It is not on Railway yet.** Its service cannot be made until the arcade has come off `railway.toml`, which Railway stops reading on 1 January 2027. That is done in Railway's settings, by John, before the file is deleted: see "Railway, in this order" below.
 
 | Phase | Work | State |
 | --- | --- | --- |
@@ -15,7 +15,7 @@ This file is in a public repository. Names, inboxes and the reasons behind some 
 | 2 | All other pages, page switches and seed data | Built: every list in the database and what it starts with, the other twelve open pages, and a pass over the look of the whole site (see decision 8 and "The look" below). The three hidden pages wait for John (see the end) |
 | 3 | Admin: signing in, roles, every list, photographs, the awards import, the log | |
 | 4 | Forms, giving links and counts, Instagram, film | The forms and the giving links are done, early, because pages of phase 2 end in a form. Instagram and film are left |
-| 5 | Blender models, the 3D story, the terrace, motion | The models are made and every picture on the site comes from them. The 3D story and the terrace that turns are left |
+| 5 | Blender models, the 3D story, the terrace, motion | The models are made and every picture on the site comes from them. The 3D story is built: see "The walk round the fields" below. The terrace that turns is left |
 | 6 | Launch check | |
 
 ## What John has decided
@@ -81,11 +81,18 @@ Those four, and the lie of the land in the evening views, came from John as he s
 - **Figures are in gold leaf,** headings are larger, and pages fade from one to the next where a browser can and movement is welcome.
 - Colours are set once at the top of the stylesheet and a test refuses one written anywhere else, and any style that no page uses. While the fonts load, one the phone already has is shown at the same width, so nothing jumps. The pages can be printed.
 
+**The walk round the fields** (`client/walk/`): the 3D story John asked for, on the home page, just under its first screen. The cards of what the PSA has funded become a walk across the College fields on a summer evening. The fields stay in view, at the top of a phone or beside the words on a wide screen, and the camera goes to each thing as a visitor scrolls to its words: a ball struck into the full-sized goals, a rally on the terrace, a kick over the rugby posts, water on the cricket square with the sun behind it. It ends at what is being raised for now, the wicket covers, drawn in gold light on an empty strip, with the button to give to them.
+
+- **It takes nothing over.** It moves only as the page is scrolled, and the words are the cards' own, from the database.
+- **It is an addition.** Someone who has asked for less movement or is saving data, whose phone would draw it slowly, or whose screen is under 480 high sees the cards with their pictures. So does anyone if it stops working part of the way.
+- **It is light.** 452 KB in all, of which the page fetches nothing until someone begins to scroll. The budget was 1.5 MB. A slow phone is given a softer picture, and then plainer grass, so that it keeps moving.
+- **The sun is a little out.** It sets behind the pavilion here because that is the best light. Nobody has said where it does set.
+
 **The checks.** `tests/support/invented.js` can fill every list with invented entries, as long as real ones. The tests and `npm run check` use it to see each page both full and as it is when the site is first set up.
 
 **Measured on 23 December 2026:** the home page is 164 KB on a phone (the budget is 250 before 3D and pictures), and the pictures on and near a page's first screen are at most 232 KB (the budget is 400). Nothing jumps as a page loads. Lighthouse on a phone, for Home, Pave the Pavilion, Double your support and Events: 98 to 100 for performance and 100 for accessibility.
 
-**What differs from the design, and why.** The top of the home page is an evening view of the fields in place of the old appeal poster, which is not to be used. The 3D story takes that place in phase 5, and the view stays as what is seen where 3D will not run. The space for a film or photograph under "Sport is not an extra here" is closed up until there is one. The Instagram pictures come with phase 4. On About, the committee is left out until there are names to show. The privacy page says exactly what the site does today, and grows with it.
+**What differs from the design, and why.** The top of the home page is an evening view of the fields in place of the old appeal poster, which is not to be used. The brief had the 3D story there. It is one band down instead, because the words it tells are the cards of what has been funded, and so that the first screen is there at once on any phone. The space for a film or photograph under "Sport is not an extra here" is closed up until there is one. The Instagram pictures come with phase 4. On About, the committee is left out until there are names to show. The privacy page says exactly what the site does today, and grows with it.
 
 On the pages of phase 2, as they are at first:
 
