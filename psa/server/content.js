@@ -24,13 +24,20 @@ const LISTS = {
   alumni: 'select sport_id as "sportId", name, note from alumni where published order by position, id',
   awards: 'select year, award, category, detail, winner from awards where published order by position, id',
   quotes: 'select speaker, name, words from quotes where published order by position, id',
+  committee: 'select name, role from committee where published order by position, id',
   events: 'select name, happens, on_day as "onDay", words, label, link, leads_to as "leadsTo" from events where published order by position, id',
   // Only a business the College has approved, and never what is noted about it.
   supporters: 'select name, link from supporters where approved and published order by position, id',
   // A name is read only with a slab that has been paid for.
   slabs: "select row_number as row, column_number as column, paid as gold, case when paid then shown_name else '' end as name from slabs order by row_number, column_number",
-  stories: 'select slug, title, label, summary, body, leads_to as "leadsTo", published_at as "at" from stories where published_at <= now() order by published_at desc, id',
+  // A kind of slab is shown once the PSA has agreed what it costs.
+  levels: 'select name, recognition, price_pence as price from slab_levels where published and price_pence is not null order by position, id',
+  stories: 'select slug, title, label, summary, body, leads_to as "leadsTo", published_at as "at" from stories where published_at <= $1 order by published_at desc, id',
 }
+
+// Those that ask what is out by now are told what time it is, by the same
+// clock as says when a story was published.
+const TOLD = { stories: now => [new Date(now)] }
 
 const linesOf = (text) => text.split(/\r?\n/).map(l => l.trim()).filter(Boolean)
 
@@ -40,10 +47,14 @@ export function createContent({ db, built, now = () => Date.now(), log = console
   let at = -Infinity
   let asking = null
 
-  async function read() {
-    const names = Object.keys(LISTS)
-    const answers = await Promise.all(names.map(name => db.rows(LISTS[name])))
-    const got = Object.fromEntries(names.map((name, i) => [name, answers[i]]))
+  // q   where it is read from. Inside a change that is being tried out
+  //     (admin/entries.js) that is one connection, which is asked one thing
+  //     at a time.
+  async function read(q = db) {
+    const got = {}
+    const ask = async (name) => { got[name] = await q.rows(LISTS[name], TOLD[name]?.(now())) }
+    if (q === db) await Promise.all(Object.keys(LISTS).map(ask))
+    else for (const name of Object.keys(LISTS)) await ask(name)
     const published = new Map(got.pages.map(p => [p.key, p.published]))
     const written = new Map(got.texts.map(t => [t.key, t.value]))
     // A page is open when it is built and published, and only then.
@@ -88,8 +99,10 @@ export function createContent({ db, built, now = () => Date.now(), log = console
       sports: got.sports.map(s => ({ ...s, teams: linesOf(s.teams), alumni: got.alumni.filter(a => a.sportId === s.id) })),
       awards: got.awards,
       quotes: got.quotes,
+      committee: got.committee,
       supporters: got.supporters,
       slabs: got.slabs,
+      levels: got.levels,
       events,
       stories,
       // Those with a page of their own.
@@ -113,5 +126,9 @@ export function createContent({ db, built, now = () => Date.now(), log = console
       }
     },
     forget() { at = -Infinity },
+    // For the admin: the site as it would be, and which pages there are
+    // to show at all.
+    readWith: read,
+    isWritten: key => built.has(key),
   }
 }

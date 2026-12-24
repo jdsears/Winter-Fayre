@@ -8,10 +8,10 @@ import { fileURLToPath } from 'node:url'
 import { readSettings } from '../server/settings.js'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const FULL = { NODE_ENV: 'production', PORT: '8080', SITE_ORIGIN: 'https://example.org/', DATABASE_URL: 'postgres://localhost/x', SESSION_SECRET: 'a long random value', PREVIEW_PASSWORD: ' an invented password ', RESEND_API_KEY: ' re_invented ', MAIL_FROM: 'PSA sport <sport@example.org>', FORMS_TO: 'one@example.org, two@example.org' }
+const FULL = { NODE_ENV: 'production', PORT: '8080', SITE_ORIGIN: 'https://example.org/', DATABASE_URL: 'postgres://localhost/x', SESSION_SECRET: 'a long random value', PREVIEW_PASSWORD: ' an invented password ', RESEND_API_KEY: ' re_invented ', MAIL_FROM: 'PSA sport <sport@example.org>', FORMS_TO: 'one@example.org, two@example.org', OWNER_EMAIL: ' First@Example.org ' }
 
 test('settings are read, and tidied where a slip is easy', () => {
-  assert.deepEqual(readSettings(FULL), { production: true, port: 8080, origin: 'https://example.org', databaseUrl: 'postgres://localhost/x', previewPassword: 'an invented password', secret: 'a long random value', mailKey: 're_invented', mailFrom: 'PSA sport <sport@example.org>', formsTo: ['one@example.org', 'two@example.org'], problems: [] })
+  assert.deepEqual(readSettings(FULL), { production: true, port: 8080, origin: 'https://example.org', databaseUrl: 'postgres://localhost/x', previewPassword: 'an invented password', secret: 'a long random value', mailKey: 're_invented', mailFrom: 'PSA sport <sport@example.org>', formsTo: ['one@example.org', 'two@example.org'], ownerEmail: 'First@Example.org', problems: [] })
 })
 
 test('on Railway the site is as strict as it should be, even if a setting was forgotten', () => {
@@ -51,8 +51,8 @@ test('the site\'s email needs all three of its settings, and says which are not 
 })
 
 test('a problem is said by the setting\'s name and never with its value', () => {
-  const said = readSettings({ NODE_ENV: 'production', SITE_ORIGIN: 'a wrong value', PREVIEW_PASSWORD: 'tiny', MAIL_FROM: 'a wrong sender', FORMS_TO: 'a wrong inbox' }).problems.join('\n')
-  for (const name of ['SITE_ORIGIN', 'DATABASE_URL', 'SESSION_SECRET', 'PREVIEW_PASSWORD', 'RESEND_API_KEY', 'MAIL_FROM', 'FORMS_TO']) assert.ok(said.includes(name), name)
+  const said = readSettings({ NODE_ENV: 'production', SITE_ORIGIN: 'a wrong value', PREVIEW_PASSWORD: 'tiny', MAIL_FROM: 'a wrong sender', FORMS_TO: 'a wrong inbox', OWNER_EMAIL: 'a wrong owner' }).problems.join('\n')
+  for (const name of ['SITE_ORIGIN', 'DATABASE_URL', 'SESSION_SECRET', 'PREVIEW_PASSWORD', 'RESEND_API_KEY', 'MAIL_FROM', 'FORMS_TO', 'OWNER_EMAIL']) assert.ok(said.includes(name), name)
   assert.doesNotMatch(said, /a wrong|tiny/)
 })
 

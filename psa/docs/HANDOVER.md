@@ -6,14 +6,14 @@ This file is in a public repository. Names, inboxes and the reasons behind some 
 
 ## Where it stands
 
-**Phases 1 and 2 are built** (23 December 2026): the service, its database, the lock, the design, the header and footer, all fifteen pages that are open at launch, six forms with their email, two calculators, the terrace, and a pass over the look of all of it, with pictures of the College's own fields and equipment. Since then the home page has gained its walk round the fields in 3D, and Pave the Pavilion its terrace, whose slabs turn over to gold (24 December 2026). Only the three pages that stay hidden at launch are not written: they wait for John's answer about the repository (see the end). **It is not on Railway yet.** Its service cannot be made until the arcade has come off `railway.toml`, which Railway stops reading on 1 January 2027. That is done in Railway's settings, by John, before the file is deleted: see "Railway, in this order" below.
+**Phases 1 and 2 are built** (23 December 2026): the service, its database, the lock, the design, the header and footer, all fifteen pages that are open at launch, six forms with their email, two calculators, the terrace, and a pass over the look of all of it, with pictures of the College's own fields and equipment. Since then the home page has gained its walk round the fields in 3D, Pave the Pavilion its terrace, whose slabs turn over to gold, and the site its admin, but for photographs and film (24 December 2026). Only the three pages that stay hidden at launch are not written: they wait for John's answer about the repository (see the end). **It is not on Railway yet.** Its service cannot be made until the arcade has come off `railway.toml`, which Railway stops reading on 1 January 2027. That is done in Railway's settings, by John, before the file is deleted: see "Railway, in this order" below.
 
 | Phase | Work | State |
 | --- | --- | --- |
 | 0 | Protect the arcade | Repository side done. Railway side waiting on John |
 | 1 | Service, database, preview lock, design system, header and footer, Home, About, Privacy | Built and merged (pull request 23). Waiting for its service on Railway |
 | 2 | All other pages, page switches and seed data | Built: every list in the database and what it starts with, the other twelve open pages, and a pass over the look of the whole site (see decision 8 and "The look" below). The three hidden pages wait for John (see the end) |
-| 3 | Admin: signing in, roles, every list, photographs, the awards import, the log | |
+| 3 | Admin: signing in, roles, every list, photographs, the awards import, the log | Built, but for photographs and film: see "The admin" below |
 | 4 | Forms, giving links and counts, Instagram, film | The forms and the giving links are done, early, because pages of phase 2 end in a form. Instagram and film are left |
 | 5 | Blender models, the 3D story, the terrace, motion | The models are made and every picture on the site comes from them. The 3D story and the terrace are built: see "The walk round the fields" and "The terrace in 3D" below |
 | 6 | Launch check | |
@@ -55,7 +55,7 @@ Those four, and the lie of the land in the evening views, came from John as he s
 
 - **One list of pages** (`server/pages.js`). The menu, the footer, the sitemap and every link ask it. A page is there only when it has been written (`server/render/index.js`) and its switch in the database is on, so the pages of phase 2 will appear in the menu and in the home page's buttons by themselves as each is written. Bands of the home page that lead to a page not yet there are left out until it is.
 - **The database** (`migrations/`, `server/migrate.js`, `server/seed.js`). Numbered SQL files, each run once by `npm run migrate`, in turn if two copies start together. A file that has been run may not be changed: the next change is a new file. What the site starts with (`server/starting.js`) is added once and never put back or overwritten, so what an admin changes or deletes stays that way.
-- **The lists** the admin will look after: projects, sports, alumni, awards, quotes, events, stories, committee, supporters, slabs, and the few passages an admin may change (`server/texts.js`). Awards, quotes, committee, supporters and slabs start empty, and whatever would show them is left out until there is something to show. The Director of Sport's welcome is one of the passages, and a test holds it to the agreed words.
+- **The lists** the admin looks after: projects, sports, alumni, awards, quotes, events, stories, committee, supporters, kinds of slab, the slabs themselves, and the few passages an admin may change (`server/texts.js`). Awards, quotes, committee, supporters and slabs start empty, and whatever would show them is left out until there is something to show. The Director of Sport's welcome is one of the passages, and a test holds it to the agreed words.
 - **What is about a hidden page goes with it.** An event or a story can be marked as being about a page, and is not shown while that page is hidden. An event with a date goes once the date has passed.
 - **What an editor types** (`server/words.js`) is a paragraph to a line, with headings and links and nothing else. A link to a page of this site is drawn only while that page is open. Apostrophes and speech marks are set as a printer sets them on every page, however they were typed (`server/typeset.js`).
 - **Award winners** (`server/awards.js`) are drawn as a table with the latest three years side by side, and earlier years folded away below. On a phone each row is a card.
@@ -85,7 +85,7 @@ Those four, and the lie of the land in the evening views, came from John as he s
 
 - **It takes nothing over.** It moves only as the page is scrolled, and the words are the cards' own, from the database.
 - **It is an addition.** Someone who has asked for less movement or is saving data, whose phone would draw it slowly, or whose screen is under 480 high sees the cards with their pictures. So does anyone if it stops working part of the way.
-- **It is light.** 452 KB in all, of which the page fetches nothing until someone begins to scroll. The budget was 1.5 MB. A slow phone is given a softer picture, and then plainer grass, so that it keeps moving.
+- **It is light.** 456 KB in all, of which the page fetches nothing until someone begins to scroll. The budget was 1.5 MB. A slow phone is given a softer picture, and then plainer grass, so that it keeps moving.
 - **The sun is a little out.** It sets behind the pavilion here because that is the best light. Nobody has said where it does set.
 
 **The terrace in 3D** (`client/terrace/`): on Pave the Pavilion, the same evening from in front of the pavilion, with every slab the page has laid before it in stone. Press one, in the picture or in the grid under it, and it is lifted, turned over and set down gold, with the lit windows shining in it, and the camera comes in to see. One that has been bought turns over by itself as the terrace is first seen, and says whose it is.
@@ -94,11 +94,26 @@ Those four, and the lie of the land in the evening views, came from John as he s
 - **It follows the database.** Any number of slabs, in any number of rows, is laid on the same piece of ground. While none is paid for, every one is stone.
 - **It is light.** 375 KB, of a budget of 1 MB, and fetched as the walk is: nothing until someone begins to scroll. Someone who has been on the walk has most of it already.
 
+**The admin** (`/admin`, `server/admin/`): how the PSA keeps the site up to date, made for volunteers with a phone in one hand. There is one thing to do on a screen, and it says what it is.
+
+- **Signing in.** Someone types their email address and is sent a link. It opens a page with one button, and they are in for seven days. There is no password. The first owner comes from `OWNER_EMAIL`, and invites the rest.
+- **Two roles.** An editor has news, events, quotes, award winners and the committee. An owner has those and everything else: projects and funds, business supporters, sports, alumni, kinds of slab, the passages and key figures, the terrace, the pages, the people and the log. There is always at least one owner.
+- **The first screen** has a button to update a total and one to add a news story, then what the site is waiting for: award winners, the committee, prices, a total that has grown old, a business to approve. The public pages never mention what is missing, so this is the only place that does.
+- **Totals are all on one screen,** each with the day it was true, because they change most often.
+- **"See how it looks first"** is beside every Save. It shows the site's own page as it would be, with a bar at the foot to save it or go back and change it.
+- **It asks before anything that cannot be undone,** and about a name that looks like a whole surname. The surname may be right, so it can be saved all the same.
+- **The awards file** is read before anything is changed: how many winners are new, which are changed, and which names look whole. Only then is there a button to add them. A file of last year's leaves what is there alone. A year can also be filled in on one screen, with a box for each trophy.
+- **The terrace** is the grid of slabs as visitors see it. Press one to say whose it is. It turns gold when it is marked as paid for, and not before.
+- **Pages** has a switch for each. Someone signed in can still look at a page that is hidden. The home page and the privacy page are always on show.
+- **The log** says who changed what and when for twelve months, and which parts of it. It never says what the words were: that may have been a name taken off because someone asked.
+- **Nothing typed is lost** if something is wrong, if they were signed out, or if someone else has changed the same thing meanwhile.
+- It works with no script, on every width the site is checked at. `npm run check` has a volunteer's whole visit in it, from the emailed link to signing out.
+
 **The checks.** `tests/support/invented.js` can fill every list with invented entries, as long as real ones. The tests and `npm run check` use it to see each page both full and as it is when the site is first set up.
 
-**Measured on 23 December 2026:** the home page is 164 KB on a phone (the budget is 250 before 3D and pictures), and the pictures on and near a page's first screen are at most 232 KB (the budget is 400). Nothing jumps as a page loads. Lighthouse on a phone, for Home, Pave the Pavilion, Double your support and Events: 98 to 100 for performance and 100 for accessibility.
+**Measured on 23 December 2026:** the home page is 164 KB on a phone (the budget is 250 before 3D and pictures), and the pictures on and near a page's first screen are at most 232 KB (the budget is 400). Nothing jumps as a page loads. Lighthouse on a phone, for Home, Pave the Pavilion, Double your support and Events: 98 to 100 for performance and 100 for accessibility. Again on 24 December with the 3D in place, for Home, Pave the Pavilion, Our Sporting Story, Honours and awards, PSA support and Future projects: 98 or more for performance, 100 for accessibility, best practice and search, and nothing moves as a page loads.
 
-**What differs from the design, and why.** The top of the home page is an evening view of the fields in place of the old appeal poster, which is not to be used. The brief had the 3D story there. It is one band down instead, because the words it tells are the cards of what has been funded, and so that the first screen is there at once on any phone. The space for a film or photograph under "Sport is not an extra here" is closed up until there is one. The Instagram pictures come with phase 4. On About, the committee is left out until there are names to show. The privacy page says exactly what the site does today, and grows with it.
+**What differs from the design, and why.** The top of the home page is an evening view of the fields in place of the old appeal poster, which is not to be used. The brief had the 3D story there. It is one band down instead, because the words it tells are the cards of what has been funded, and so that the first screen is there at once on any phone. The space for a film or photograph under "Sport is not an extra here" is closed up until there is one. The Instagram pictures come with phase 4. On About, the committee is left out until there are names to show, and on Pave the Pavilion so are the kinds of slab until one has a price. The privacy page says exactly what the site does today, and grows with it.
 
 On the pages of phase 2, as they are at first:
 
@@ -145,6 +160,8 @@ The pavilion itself, which the model in `assets/3d/things.py` follows and the te
 
 - The Railway steps above.
 - **The site's email,** which can be done at any time after the service exists. In Resend: verify a domain (a part of one John already runs in Cloudflare will do until the PSA has its own, and Resend adds the records to Cloudflare by itself when asked), then make a key that may only send. In Railway: `RESEND_API_KEY`, `MAIL_FROM` (an address at that domain) and `FORMS_TO` (the PSA's inbox). A free Resend account sends 100 emails a day.
+- **The awards file.** John loads it himself in the admin, under Award winners, once the service is up. Two of its winners are written with more of a surname than an initial, and it will say which.
+- **The people who will look after the site:** who is an owner, and who is an editor.
 - Which photograph shows the pavilion as it stands today, and whether both may be shown on the site.
 - **More photographs to work from,** which John has offered: the hockey pitch and the netball court, each from a corner, with a goal and a post straight on, and the ground close up. They would give two of the pages still to come an evening view of their own. A photograph of the real Colours tie would put its true stripes on the one in the picture, which are imagined.
 - Whether the repository should be made private before the hidden pages' words are committed. It is public today, so their words could be read by anyone from the day they are pushed, whatever the site itself shows.

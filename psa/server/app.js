@@ -4,11 +4,13 @@
 //   /assets, /brand      the built files and the PSA's logo, kept for a year
 //   /pictures            and the site's own pictures
 //   /robots.txt
+//   /admin               the admin, which has a lock of its own (admin/)
 //   the lock             everything below asks for the password until launch
 //   /sitemap.xml         the pages that are open
 //   /give, /give/<fund>  counts the tap and sends the visitor to JustGiving
 //   the pages            each that is built and published (server/pages.js),
-//                        and what is sent from the form on it, if it has one
+//                        and what is sent from the form on it, if it has one.
+//                        Someone signed in to the admin sees a hidden one too
 //   /news/<story>        a story with words of its own, while News is open
 //   anything else        not found
 
@@ -23,7 +25,9 @@ import { createPreview, safeNext } from './preview.js'
 import { readBuilt, readBrand, readPictures } from './assets.js'
 import { smallest, squeeze } from './small.js'
 import { FORMS, createForms } from './forms.js'
+import { createAdmin } from './admin/index.js'
 import { RENDER } from './render/index.js'
+import { hiddenBar } from './render/admin/bar.js'
 import { renderNewsStory } from './render/news.js'
 import { renderNotFound, renderAway, renderUnread, renderLock } from './render/plain.js'
 
@@ -53,7 +57,8 @@ export function createApp({ db, origin = 'http://localhost:3000', production = f
   const forms = createForms({ mail, to: formsTo, secret, origin, behind: production, now })
   const rules = pageRules({ production })
   // What every page is drawn from (server/render/layout.js).
-  const base = { assets, origin, locked: Boolean(preview), forms: Boolean(forms), page: null, form: null }
+  const base = { assets, origin, locked: Boolean(preview), forms: Boolean(forms), mails: Boolean(mail), page: null, form: null }
+  const admin = createAdmin({ db, origin, production, secret, mail, now, log, base, content, send })
 
   app.use(securityHeaders({ production, locked: Boolean(preview) }))
 
@@ -117,7 +122,10 @@ export function createApp({ db, origin = 'http://localhost:3000', production = f
     res.send(preview ? 'User-agent: *\nDisallow: /\n' : `User-agent: *\nDisallow: /admin\nDisallow: /give$\nDisallow: /give/\n\nSitemap: ${origin}/sitemap.xml\n`)
   })
 
-  // Until launch, nothing below this is seen without the password.
+  app.use('/admin', admin.router)
+
+  // Until launch, nothing below this is seen without the password, but by
+  // someone signed in to the admin.
   if (preview) {
     app.post('/preview', express.urlencoded({ extended: false, limit: '4kb', parameterLimit: 5 }), async (req, res) => {
       const next = safeNext(req.body?.next)
@@ -127,7 +135,7 @@ export function createApp({ db, origin = 'http://localhost:3000', production = f
       res.redirect(303, next)
     })
     app.use(async (req, res, next) => {
-      if (preview.isOpenTo(req)) return next()
+      if (preview.isOpenTo(req) || await admin.whoIs(req)) return next()
       await send(req, res, renderLock(base, { next: safeNext(req.path) }), { status: 403 })
     })
   }
@@ -162,8 +170,10 @@ export function createApp({ db, origin = 'http://localhost:3000', production = f
     const hasForm = Boolean(forms && FORMS[page.key])
     app.get(page.path, async (req, res, next) => {
       const site = await content.get()
-      if (!site.isOpen(page.key)) return next()
-      await send(req, res, RENDER.get(page.key)({ ...base, content: site, page, form: hasForm ? forms.fresh(page.key, site) : null }))
+      const hidden = !site.isOpen(page.key)
+      if (hidden && !(content.isWritten(page.key) && await admin.whoIs(req))) return next()
+      const shown = RENDER.get(page.key)({ ...base, content: site, page, form: hasForm && !hidden ? forms.fresh(page.key, site) : null, bar: hidden && hiddenBar })
+      await send(req, res, shown, hidden ? { keepOut: true, kept: false } : {})
     })
     if (!hasForm) continue
     app.post(page.path, asForm, async (req, res, next) => {

@@ -78,8 +78,12 @@ test('the site starts with its sports, its alumni, its events and its first stor
   assert.deepEqual((await db.rows('select name, team_count from sports order by position')).map(s => [s.name, s.team_count]), [['Rugby', 12], ['Football', 19], ['Cricket', 13], ['Netball', 11], ['Hockey', 8], ['Athletics', null], ['Tennis', 4]])
   assert.equal((await db.rows('select title from stories order by published_at desc'))[0].title, 'Sports fund appeal: helping fund the next chapter')
   // No winner, quote, member of the committee or supporter: those are for
-  // the PSA to enter, and there are no invented ones to start with.
-  for (const table of ['awards', 'quotes', 'committee', 'supporters', 'slab_levels', 'texts']) assert.equal(await count(table), 0, table)
+  // the PSA to enter, and there are no invented ones to start with. Nor is
+  // anyone let into the admin until the settings say who.
+  for (const table of ['awards', 'quotes', 'committee', 'supporters', 'texts', 'admins', 'audit_log']) assert.equal(await count(table), 0, table)
+  // The kinds of slab are the brief's, and none has a price until the PSA
+  // has agreed one.
+  assert.deepEqual((await db.rows('select name, price_pence from slab_levels order by position')).map(l => [l.name, l.price_pence]), [['Supporter slab', null], ['Family slab', null], ['Gold slab', null], ['Team or House slab', null], ['Business slab', null]])
   // The terrace is six rows of ten, and not one of them is sold or named.
   assert.deepEqual(await db.one("select count(*) as n, max(row_number) as rows, max(column_number) as columns, count(*) filter (where paid or shown_name <> '') as taken from slabs"), { n: 60, rows: 6, columns: 10, taken: 0 })
   // An event with no date of its own says when it is some other way.

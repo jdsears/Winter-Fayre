@@ -26,10 +26,11 @@ export function renderNotFound(view) {
 
 // A page that stands by itself: a card, like an invitation, over the
 // College fields in the evening. Nothing in it is asked of the database.
-const alone = (view, { title, heading, inside }) => document({
+export const alone = (view, { title, heading, inside, desk = false }) => document({
   view,
   title,
   bare: true,
+  desk,
   body: html`<section class="lock">
   ${dusk(view, 'fields', { cls: 'lock-picture', alt: 'An artist\'s impression of the College fields on a summer evening, with the cricket pavilion under its trees.' })}
   <div class="wrap">

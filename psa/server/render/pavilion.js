@@ -10,6 +10,7 @@
 // (client/terrace/index.js).
 
 import { html } from '../html.js'
+import { pounds } from '../figures.js'
 import { COLLEGE_PSA_PAGE } from '../site.js'
 import { formBand } from './form.js'
 import { document, titled } from './layout.js'
@@ -51,6 +52,17 @@ function terrace({ content }) {
 </section>`
 }
 
+// The kinds of slab there are to be, once the PSA has agreed what each
+// will cost.
+const kinds = ({ content }) => content.levels.length > 0 && html`<section class="band band-white" aria-labelledby="levels">
+  <div class="wrap halves halves-roomy">
+    ${bandHead('levels', { over: 'Kinds of slab', title: 'Choose your mark', words: html`<p>What each slab will cost, and how whoever buys it is thanked.</p>` })}
+    <ul class="prices">${content.levels.map(l => html`
+      <li class="price"><span class="price-name">${l.name}${l.recognition && html` <span class="place">${l.recognition}</span>`}</span> <span class="price-sum">${pounds(l.price)}</span></li>`)}
+    </ul>
+  </div>
+</section>`
+
 function mark({ content }) {
   const roll = content.slabs.filter(s => s.gold && s.name)
   return html`<section class="band band-cream" aria-labelledby="mark">
@@ -77,6 +89,7 @@ export function renderPavilion(view) {
       more: html`<p class="soft hero-text">The paving outside the cricket pavilion, divided into slabs. Every slab bought turns gold, here and on Instagram, until the whole terrace is complete. Leaving the shirt in a better place, one slab at a time.</p>`,
     })}
 ${terrace(view)}
+${kinds(view)}
 ${mark(view)}
 ${formBand(view, {
       title: 'Be the first to hear',

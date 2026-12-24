@@ -27,19 +27,21 @@ const plain = (s) => s.replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&
 
 // What is in the boxes of the form on a page, to the letter. Those that
 // are ticked are a list.
-export function boxesOf(page) {
-  const form = page.match(/<form class="form"[\s\S]*?<\/form>/)?.[0]
-  if (!form) return null
+//   which   the start of the one that is meant, if it is not the first
+export function boxesOf(page, which = '<form class="form') {
+  const from = page.indexOf(which)
+  if (from < 0) return null
+  const form = page.slice(from, page.indexOf('</form>', from))
   const boxes = {}
   for (const [tag] of form.matchAll(/<input\b[^>]*>/g)) {
     const [name, value] = [/ name="([^"]*)"/, / value="([^"]*)"/].map(r => plain(tag.match(r)?.[1] ?? ''))
-    if (!/ type="checkbox"/.test(tag)) boxes[name] = value
+    if (/ type="radio"/.test(tag)) { if (/ checked/.test(tag)) boxes[name] = value } else if (!/ type="checkbox"/.test(tag)) boxes[name] = value
     else boxes[name] = [...boxes[name] || [], ...(/ checked/.test(tag) ? [value] : [])]
   }
   for (const [, name, words] of form.matchAll(/<textarea\b[^>]* name="([^"]*)"[^>]*>([\s\S]*?)<\/textarea>/g)) boxes[name] = plain(words)
   for (const [, name, inside] of form.matchAll(/<select\b[^>]* name="([^"]*)"[^>]*>([\s\S]*?)<\/select>/g)) {
     const options = [...inside.matchAll(/<option value="([^"]*)"( selected)?>/g)]
-    boxes[name] = plain((options.find(o => o[2]) || options[0])[1])
+    boxes[name] = plain((options.find(o => o[2]) || options[0])?.[1] ?? '')
   }
   return boxes
 }

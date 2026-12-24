@@ -1,0 +1,185 @@
+// The admin: its way in, and what every screen of it asks first.
+//
+//   /admin            its first screen, or signing in
+//   /admin/sign-in    asks for a link by email
+//   /admin/enter      what the link opens: a page with a button, since
+//                     programs that check emails open every link in them
+//   /admin/sign-out
+//   /admin/log        who changed what and when, for owners
+//   and the rest      routes/: totals, passages, pages, slabs, people,
+//                     awards, and last every list in lists.js
+//
+// It has a lock of its own, so it stands outside the preview password.
+// Every answer is kept from search engines and never kept by a browser.
+// Nothing is changed but by a form from one of these pages, sent by
+// someone signed in and carrying the token only their session has.
+
+import crypto from 'node:crypto'
+import express from 'express'
+import { connectionOf, createLimit, fromHere, KEEP_OUT } from '../security.js'
+import { cookieIn } from '../preview.js'
+import { createPeople, emailFrom, KEY_LIKE, SESSION_LASTS_MS } from './people.js'
+import { invitation, signInLink } from './letters.js'
+import { latest } from './log.js'
+import { LISTS } from './lists.js'
+import { pageByKey } from '../pages.js'
+import { whatIsMissing } from './missing.js'
+import { renderSignIn, renderSent, renderEnter } from '../render/admin/signin.js'
+import { renderDesk, renderLog, renderPlain } from '../render/admin/desk.js'
+import { totalRoutes } from './routes/totals.js'
+import { wordRoutes } from './routes/words.js'
+import { pageRoutes } from './routes/pages.js'
+import { slabRoutes } from './routes/slabs.js'
+import { peopleRoutes } from './routes/people.js'
+import { awardRoutes } from './routes/awards.js'
+import { listRoutes } from './routes/lists.js'
+
+const digest = (text) => crypto.createHash('sha256').update(String(text ?? '')).digest()
+const same = (a, b) => crypto.timingSafeEqual(digest(a), digest(b))
+// The number in an address, or null for anything that is not one.
+export const idOf = (text) => (/^[1-9]\d{0,14}$/.test(String(text)) ? Number(text) : null)
+
+// The first part of every address that is an owner's alone.
+const OWNERS_ONLY = ['totals', 'words', 'pages', 'slabs', 'people', 'log', ...[...LISTS].filter(([, list]) => list.owners).map(([key]) => key)]
+
+// db, origin, production, secret, mail, now, log   as in ../app.js
+// base      what every page is drawn from
+// content   the site as visitors have it, to be read again after a change
+// send      puts a page on its way
+export function createAdmin({ db, origin, production, secret, mail, now, log, base, content, send }) {
+  const people = createPeople({ db, now })
+  const COOKIE = production ? '__Host-psa_admin' : 'psa_admin'
+  const cookie = (value, forMs) => `${COOKIE}=${value}; Path=/; Max-Age=${Math.floor(forMs / 1000)}; HttpOnly; SameSite=Lax${production ? '; Secure' : ''}`
+  const tokenFor = (who) => crypto.createHmac('sha256', secret).update(`admin form ${who.mark}`).digest('base64url')
+  // Ten tries in ten minutes from one connection, and five links in an
+  // hour to one address.
+  const tries = createLimit({ tries: 10, within: 10 * 60 * 1000, now })
+  const links = createLimit({ tries: 5, within: 60 * 60 * 1000, now })
+  const mayTry = (req) => tries.take(connectionOf(req, { behind: production }))
+
+  // Who has sent a request, or null. A visitor's browser has no such
+  // cookie, and then nothing is asked of the database.
+  const whoIs = async (req) => {
+    const key = cookieIn(req.headers.cookie, COOKIE)
+    return key ? people.whoHas(key) : null
+  }
+
+  // A link for someone, on its way to them.
+  async function sendLink(who, invitedBy = null) {
+    if (!mail) return false
+    const link = `${origin}/admin/enter#${await people.linkFor(who.id)}`
+    const letter = invitedBy ? invitation({ who, link, origin, by: invitedBy }) : signInLink({ who, link, origin })
+    return mail.send({ id: crypto.randomUUID(), to: [who.email], ...letter })
+  }
+
+  // What the screens in routes/ are given to work with.
+  const desk = {
+    db,
+    now,
+    content,
+    people,
+    sendLink,
+    hasMail: Boolean(mail),
+    view: (req, more = {}) => ({ ...base, page: null, form: null, who: req.who, token: req.who && tokenFor(req.who), now: now(), ...more }),
+    show: (req, res, page, status = 200) => send(req, res, page, { status, keepOut: true, kept: false }),
+    say: (req, res, status, words) => desk.show(req, res, renderPlain(desk.view(req), words), status),
+    go: (res, to) => res.redirect(303, to),
+    // Whether what was sent came from a page of this session's own.
+    ours: (req) => fromHere(req) && same(req.body?.token, tokenFor(req.who)),
+    // Changes something, all of it or none, and shows visitors at once.
+    async change(work) {
+      const out = await db.together(work)
+      content.forget()
+      return out
+    },
+    // What is said of something saved that is on one page: it is on the
+    // site only while that page is.
+    async saved(page, words) {
+      const { isOpen } = await content.get()
+      return isOpen(page) ? words : `Saved. The page ${pageByKey(page).label} is hidden, so it is not on the site.`
+    },
+    gone: (req, res, back) => desk.say(req, res, 404, { title: 'That is not here any more', words: 'Someone may have deleted it while you had it open.', back }),
+    // For a button by itself, where there is nothing typed to be lost.
+    button: (work) => async (req, res, next) => {
+      if (desk.ours(req)) return work(req, res, next)
+      return desk.say(req, res, 403, { title: 'Please try that once more', words: 'That page had been open since before you signed in, so nothing has been changed. Go back to it from here and press the button again.', back: ['/admin', 'Admin'] })
+    },
+  }
+  const owners = (req, res, next) => (req.who.role === 'owner' ? next() : desk.say(req, res, 403, { title: 'That is for owners', words: 'An owner of the site can change it, or can make you one.', back: ['/admin', 'Admin'] }))
+
+  const router = express.Router()
+  router.use((req, res, next) => {
+    res.set('Cache-Control', 'private, no-store').set('X-Robots-Tag', KEEP_OUT).set('Referrer-Policy', 'same-origin')
+    next()
+  })
+  router.use(express.urlencoded({ extended: false, limit: '1mb', parameterLimit: 1000 }))
+  router.use(async (req, res, next) => { req.who = await whoIs(req); next() })
+
+  // The link someone was sent, or the end of it, however it was pasted.
+  router.get('/enter', (req, res) => desk.show(req, res, renderEnter(desk.view(req))))
+  router.post('/enter', async (req, res) => {
+    const view = desk.view(req)
+    if (!fromHere(req)) return desk.show(req, res, renderEnter(view, 'elsewhere'), 403)
+    if (!mayTry(req)) return desk.show(req, res, renderEnter(view, 'wait'), 429)
+    const link = String(req.body?.link || '').trim().split('#').at(-1)
+    const key = KEY_LIKE.test(link) && await people.begin(link)
+    if (!key) return desk.show(req, res, renderSignIn(view, { said: 'spent', hasMail: desk.hasMail }), 422)
+    res.set('Set-Cookie', cookie(key, SESSION_LASTS_MS))
+    desk.go(res, '/admin')
+  })
+
+  // The answer is the same whoever is asking, and is on its way before
+  // anyone has been looked for, so that neither the words nor the time
+  // they take says whether an address is known.
+  router.post('/sign-in', async (req, res) => {
+    const view = desk.view(req)
+    if (!fromHere(req)) return desk.show(req, res, renderSignIn(view, { said: 'elsewhere', hasMail: desk.hasMail }), 403)
+    const email = emailFrom(req.body?.email)
+    if (!email) return desk.show(req, res, renderSignIn(view, { said: 'address', typed: String(req.body?.email || '').slice(0, 254), hasMail: desk.hasMail }), 422)
+    if (!mayTry(req)) return desk.show(req, res, renderSignIn(view, { said: 'wait', typed: email, hasMail: desk.hasMail }), 429)
+    await desk.show(req, res, renderSent(view))
+    if (!links.take(email)) return
+    try {
+      const who = await people.byEmail(email)
+      if (who) await sendLink(who)
+    } catch (err) {
+      log.error?.(`A link to sign in could not be made: ${err.code || err.name}`)
+    }
+  })
+
+  // Nobody goes further without being signed in. Something being saved is
+  // still in the page before, which the browser's own Back button returns
+  // to.
+  router.use((req, res, next) => {
+    if (req.who) return next()
+    if (req.method === 'GET' && req.path !== '/') return desk.go(res, '/admin')
+    return desk.show(req, res, renderSignIn(desk.view(req), { said: req.method === 'GET' ? null : 'ended', hasMail: desk.hasMail }), req.method === 'GET' ? 200 : 403)
+  })
+
+  router.post('/sign-out', desk.button(async (req, res) => {
+    await people.end(req.who.mark)
+    res.set('Set-Cookie', cookie('', 0))
+    desk.go(res, '/admin')
+  }))
+
+  // The one gate to all that is an owner's.
+  for (const theirs of OWNERS_ONLY) router.use(`/${theirs}`, owners)
+
+  router.get('/', async (req, res) => {
+    const owner = req.who.role === 'owner'
+    const [missing, changes] = await Promise.all([
+      whatIsMissing(db, { owner, who: req.who, now: now(), locked: base.locked, forms: base.forms }),
+      latest(db, { owner }),
+    ])
+    await desk.show(req, res, renderDesk(desk.view(req), { missing, changes, owner }))
+  })
+  router.get('/log', async (req, res) => {
+    const before = idOf(req.query.before)
+    await desk.show(req, res, renderLog(desk.view(req), { changes: await latest(db, { owner: true, most: 50, before }), before }))
+  })
+
+  for (const add of [totalRoutes, wordRoutes, pageRoutes, slabRoutes, peopleRoutes, awardRoutes, listRoutes]) add(router, desk)
+  router.use((req, res) => desk.say(req, res, 404, { title: 'There is nothing at this address', words: 'It may have a slip in it. Everything here starts from the first screen.', back: ['/admin', 'Admin'] }))
+
+  return { router, whoIs }
+}

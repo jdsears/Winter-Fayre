@@ -135,13 +135,13 @@ export const TRAP = 'leave_empty'
 // Letters that cannot be seen, some of which turn the words round them
 // about. Tabs and new lines are kept.
 const UNSEEN = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u200b\u202a-\u202e\u2060-\u2069\ufeff]/g
-function tidy(value, kind) {
+export function tidy(value, kind) {
   const words = (typeof value === 'string' ? value : '').normalize('NFC').replace(/\r\n?|[\u2028\u2029]/g, '\n').replace(UNSEEN, '')
   return kind === 'words' ? words.trim() : words.replace(/\s+/g, ' ').trim()
 }
 
 // One address and never two, in the letters a browser allows.
-const EMAIL_LIKE = /^[\w!#$%&'*+/=?^`{|}~-]+(?:\.[\w!#$%&'*+/=?^`{|}~-]+)*@(?:[a-z\d](?:[a-z\d-]{0,61}[a-z\d])?\.)+[a-z][a-z\d-]{0,61}[a-z\d]$/i
+export const EMAIL_LIKE = /^[\w!#$%&'*+/=?^`{|}~-]+(?:\.[\w!#$%&'*+/=?^`{|}~-]+)*@(?:[a-z\d](?:[a-z\d-]{0,61}[a-z\d])?\.)+[a-z][a-z\d-]{0,61}[a-z\d]$/i
 
 function wrongWith(f, value) {
   if (f.kind === 'ticks') return null

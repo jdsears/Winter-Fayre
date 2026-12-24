@@ -1,7 +1,7 @@
-// The page script and the stylesheet, with its fonts, built into
-// dist/assets under names that change when they do. The server reads
-// Vite's manifest for them (server/assets.js). Pages are drawn on the
-// server and are whole without the script.
+// The page script and the stylesheet, with its fonts, and the admin's own
+// of each, built into dist/assets under names that change when they do.
+// The server reads Vite's manifest for them (server/assets.js). Pages are
+// drawn on the server and are whole without the script.
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -42,7 +42,10 @@ export default defineConfig({
     // a visitor nears it.
     chunkSizeWarningLimit: 700,
     rollupOptions: {
-      input: { site: fileURLToPath(new URL('./client/main.js', import.meta.url)) },
+      input: {
+        site: fileURLToPath(new URL('./client/main.js', import.meta.url)),
+        admin: fileURLToPath(new URL('./client/admin.js', import.meta.url)),
+      },
     },
   },
   test: {

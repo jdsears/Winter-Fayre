@@ -156,3 +156,14 @@ export const STORIES = [
   { slug: 'safer-rugby-pitches', label: 'Thank you', title: 'Safer rugby pitches', leadsTo: 'support', summary: 'Post protectors for safer, better presented fixtures.' },
   { slug: 'pave-the-pavilion', label: 'First named campaign', title: 'Pave the Pavilion', leadsTo: 'pavilion', summary: 'Slabs outside the cricket pavilion, each one turned gold as it is bought. You can register your interest now.' },
 ]
+
+// The kinds of slab on the pavilion's terrace, and how whoever buys one is
+// thanked. The amounts beside them in the design were only suggestions,
+// so there are none here.
+export const LEVELS = [
+  ['Supporter slab', 'Name on the website roll of honour'],
+  ['Family slab', 'Family name on website and plaque'],
+  ['Gold slab', 'Prominent plaque recognition'],
+  ['Team or House slab', 'Team or House name on plaque'],
+  ['Business slab', 'Business name and sponsor recognition'],
+]
