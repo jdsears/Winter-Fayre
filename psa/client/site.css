@@ -349,6 +349,9 @@ h3 { font-family: var(--display); font-weight: 700; font-size: 24px; line-height
 .walking .case-sum { font-size: clamp(64px, 8vw, 116px); line-height: .9 }
 .walking .case-name { font-size: clamp(34px, 4vw, 54px) }
 .walking .case .give { justify-items: start }
+/* The studio is far off to the left of all the rest. More of the page goes by
+ * on the way there and back, so that there is time to see where it goes. */
+.walking [data-stop="tables"] { margin-block: 22vh }
 
 /* The same for one thing by itself: words to one side, and it to the
  * other. In a list they take turns. */
@@ -751,6 +754,7 @@ h3 { font-family: var(--display); font-weight: 700; font-size: 24px; line-height
   .walk-line { left: 36%; width: 64% }
   .walking .wrap { position: relative; z-index: 3 }
   .walking .split-side, .walking .case { width: min(440px, 33vw); min-height: 84vh }
+  .walking [data-stop="tables"] { margin-block: 42vh }
   /* Pinned no longer. It is let go this way, and not by its position, since
    * a browser would count that as the page having jumped. */
   .walking .split-side { top: -300vh; min-height: 100vh }

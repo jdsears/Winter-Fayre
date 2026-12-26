@@ -5,8 +5,8 @@
 #   python web.py out=things.glb
 #
 # What is left out here, the page draws for itself: the squares of the
-# nets, the water, and the light. Lettering is one small picture, laid on
-# the pads and the covers.
+# nets, the water, and the light. The design on the rugby posts' protectors
+# is a small picture of its own (skins.py paints it), laid on them there.
 
 import os
 import sys
@@ -56,29 +56,14 @@ def netting(panels, r, p, parent):
             uv.data[loop.index].uv = (i / a * across, j / b * up)
 
 
-LETTER = 9.2  # how many times as long as it is high the lettering is
+padded = T.protector
 
 
-def lettering(long, at, turn, parent):
-    """The College's name on a flat piece of its own, for its picture."""
-    w, h = long / 2, long / LETTER / 2
-    o = kit.mesh('name', [(-w, -h, 0), (w, -h, 0), (w, h, 0), (-w, h, 0)], [(0, 1, 2, 3)], parent, mat('name', '#ffffff', 0.7))
-    uv = o.data.uv_layers.new(name='letters')
-    for loop, at_ in zip(o.data.loops, ((0, 0), (1, 0), (1, 1), (0, 1))):
-        uv.data[loop.index].uv = at_
-    o.location, o.rotation_euler = at, turn
-    return o
+def protector(at, parent=None, **_):
+    return padded(at, parent, steps=2, printed=mat('pad', '#ffffff', 0.5))
 
 
-def words(text, size, material=None, parent=None, at=(0, 0, 0), turn=(0, 0, 0), font=None, depth=0.002, spacing=1.0, align='CENTER'):
-    return lettering(size * 7.4, at, turn, parent)
-
-
-def fit(o, long):
-    o.scale = (long / (0.215 * 7.4),) * 3
-
-
-for name, light in (('drum', drum), ('box', box), ('tube', tube), ('turned', turned), ('netting', netting), ('words', words), ('fit', fit), ('lines', lambda *a, **k: None)):
+for name, light in (('drum', drum), ('box', box), ('tube', tube), ('turned', turned), ('netting', netting), ('protector', protector), ('words', lambda *a, **k: None), ('lines', lambda *a, **k: None)):
     setattr(T, name, light)
 
 # ---------------------------------------------------------------- the things
@@ -105,19 +90,11 @@ def goals():
     T.goal_nine((-7.6, 3.4, 0), 0.42, parent=nine)
 
 
-def tables():
-    g = piece('tables')
-    T.table_tennis((-1.95, -0.25, 0), math.radians(8), g, play=False)
-    T.table_tennis((1.95, 0.45, 0), math.radians(8), g, play=False)
-    for at, turn, colour in (((-2.75, -0.70, 0.767), 0.55, '#a50f1c'), ((-1.15, 0.06, 0.767), 2.6, '#1d1b22')):
-        # Bats, lying where the last game left them.
-        h = empty('bat', at, turn, g)
-        half = lambda y: 0.0755 * math.sqrt(max(0.0, 1 - (y / 0.08) ** 2))
-        shape = [(half(y), y) for y in np.linspace(-0.062, 0.079, 12)]
-        shape = shape + [(-x, y) for x, y in reversed(shape)]
-        kit.mesh('rubber', [(x, y, 0.014) for x, y in shape], [tuple(range(len(shape)))], h, mat('rubber ' + colour, colour, 0.6))
-        kit.mesh('under', [(x, y, 0.002) for x, y in shape], [tuple(reversed(range(len(shape))))], h, p['wood'])
-        kit.box((0.028, 0.105, 0.022), (0, -0.112, 0.008), p['wood'], h, soft=0)
+def table():
+    """One table and the net's own frame, for the tennis studio: the page
+    lays that room's painting on them (studio.py, laid.py)."""
+    T.table_tennis(parent=piece('table'), play=False, net=False)
+    T.table_net(piece('table net'), cloth=False)
 
 
 def posts():
@@ -148,7 +125,7 @@ def stumps():
     T.wicket(parent=g)
 
 
-for make in (goals, tables, posts, water, covers, stumps):
+for make in (goals, table, posts, water, covers, stumps):
     make()
 ball('football', 0.11, '#f3e23c')
 ball('rugby ball', 0.0945, '#f4f1ec', 0.1425)

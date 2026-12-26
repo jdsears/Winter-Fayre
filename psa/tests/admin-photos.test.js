@@ -265,9 +265,9 @@ test('one that is only on something hidden is given to nobody but those signed i
   }
   // The foot of a page speaks of photographs only once there is one to see,
   // whether it was added here or is the site's own.
-  assert.match(wordsOf(await site.page('/')), /Apart from the photographs, the pictures of the fields and equipment are illustrations\./)
+  assert.match(wordsOf(await site.page('/')), /Apart from the photographs, the pictures of the College and its equipment are illustrations\./)
   await set("update pages set published = false where key in ('alumni', 'pavilion')")
-  assert.match(wordsOf(await site.page('/')), /(?<!the photographs, )the pictures of the fields and equipment are illustrations\./i)
+  assert.match(wordsOf(await site.page('/')), /(?<!the photographs, )the pictures of the College and its equipment are illustrations\./i)
   await set("update pages set published = true where key = 'story'")
   assert.deepEqual([await site.statusOf(place.file), await site.statusOf(quote.file)], [200, 404])
   await set("update quotes set published = true")
@@ -276,7 +276,7 @@ test('one that is only on something hidden is given to nobody but those signed i
   // One that is to go up tomorrow is not to be had today.
   await set("update stories set published_at = now() + interval '1 day' where slug = 'an-invented-story'")
   assert.deepEqual([await site.statusOf(head.file), await site.statusOf(between.file)], [404, 404])
-  assert.match(wordsOf(await site.page('/')), /Apart from the photographs, the pictures of the fields and equipment are illustrations\./)
+  assert.match(wordsOf(await site.page('/')), /Apart from the photographs, the pictures of the College and its equipment are illustrations\./)
 })
 
 test('the picture of a project is given only while a page that shows it can be opened', async (t) => {

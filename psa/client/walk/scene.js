@@ -3,30 +3,36 @@
 // evening.js has the light and what is far off, ground.js draws the turf,
 // and index.js runs it).
 //
-// What is near is drawn for real: the goals, the tables, the posts, the
-// water and the covers, from the same models as the site's pictures
-// (assets/3d).
+// What is near is drawn for real: the goals, the posts, the water and the
+// covers, from the same models as the site's pictures (assets/3d). The
+// tables are indoors, in a picture of its own (studio.js), and the walk
+// goes to the building they are in (hall.js) and in at the window.
 //
 // Nobody is in it. Nothing is asked of the visitor and nothing is sent.
 
 import {
-  AdditiveBlending, CanvasTexture, Color, DoubleSide, EdgesGeometry, FrontSide, Group, InstancedBufferGeometry, BufferAttribute,
-  LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, MeshLambertMaterial, MeshStandardMaterial, PlaneGeometry, ShaderMaterial,
-  SphereGeometry, SRGBColorSpace, Vector3,
+  AdditiveBlending, Color, DoubleSide, EdgesGeometry, FrontSide, InstancedBufferGeometry, BufferAttribute,
+  LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, ShaderMaterial,
+  SRGBColorSpace, TextureLoader, Vector3,
 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { PLACES, rad, viewAt, nearness } from './plan.js'
+import { PLACES, indoors, viewAt, nearness } from './plan.js'
 import { createEvening, clamp, dot, load, motes, spot, TO_SUN } from './evening.js'
 import { createGround, castShadows } from './ground.js'
+import { createHall, hallPictures } from './hall.js'
+import { createStudio, studioPictures } from './studio.js'
 import thingsAt from '../../assets/walk/things.glb?url'
+import padAt from '../../assets/walk/pad.webp?url'
 
 const GOLD = new Color('#d6b36a')
 
-export async function createWalk({ canvas, win, small = false, name = 'WYMONDHAM COLLEGE' }) {
-  const [gltf, evening] = await Promise.all([
+export async function createWalk({ canvas, win, small = false }) {
+  const [gltf, printed, pictures, fronts, evening] = await Promise.all([
     load(new GLTFLoader(), thingsAt),
+    load(new TextureLoader(), padAt),
+    studioPictures(small),
+    hallPictures(small),
     createEvening({ canvas, win, small }),
-    win.document.fonts?.load?.('800 80px "Barlow Condensed"').catch(() => null),
   ])
   const { doc, renderer, scene, camera, time, sharp, pavilion, paving } = evening
 
@@ -34,13 +40,15 @@ export async function createWalk({ canvas, win, small = false, name = 'WYMONDHAM
   const part = (n) => models.getObjectByName(n)
   // Every colour in the models, as light falls on it. The names are the
   // models' own (assets/3d/web.py).
-  const lettering = nameOf(doc, name, sharp)
+  printed.colorSpace = SRGBColorSpace
+  printed.anisotropy = sharp
+  printed.flipY = false // as the models have it
   const dull = { 'white paint': 0.42 }
   const own = {
     net: () => netting(time, TO_SUN),
-    // A low sun would turn a polished table white, and theirs are blue.
-    'table top': (from) => new MeshLambertMaterial({ name: 'table top', color: from.color }),
-    name: () => new MeshStandardMaterial({ map: lettering, transparent: true, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, depthWrite: false }),
+    // The design on the rugby posts' protectors. The side that is seen has
+    // its back to the sun, and is lit a little, to be read.
+    pad: () => new MeshStandardMaterial({ name: 'pad', map: printed, roughness: 0.55, emissive: '#ffffff', emissiveMap: printed, emissiveIntensity: 0.10 }),
   }
   const made = new Map()
   const dress = (from) => {
@@ -63,24 +71,26 @@ export async function createWalk({ canvas, win, small = false, name = 'WYMONDHAM
   far.rotation.y = Math.PI
   scene.add(things.stumps, far)
 
-  for (const it of [things.goals, things.tables, things.posts, things.water, things.stumps, far]) {
+  for (const it of [things.goals, things.posts, things.water, things.stumps, far]) {
     it.traverse((o) => {
       if (!o.isMesh) return
       o.material = dress(o.material)
       if (o.material.name === 'net') o.renderOrder = 4
-      if (o.material === own.name) o.renderOrder = 5
     })
   }
+  // The building the studio is in, far off to the left.
+  const hall = createHall({ doc, sharp, pictures: fronts })
+  scene.add(hall.group)
   const covers = ghost(things.covers, time, dot(doc, 'rgba(255,186,84,', 1))
 
   // --------------------------------------------------------- the ground
   scene.updateMatrixWorld(true)
-  const casting = { goals: [things.goals], tables: [things.tables], posts: [things.posts], stumps: [things.stumps], far: [far], water: [things.water] }
+  const casting = { goals: [things.goals], posts: [things.posts], tables: hall.solid, stumps: [things.stumps], far: [far], water: [things.water] }
   const shade = castShadows(renderer, function* casters(key) {
     for (const top of casting[key] || []) {
       const all = []
-      top.traverse((o) => { if (o.isMesh && o.material.name !== 'name' && !/^name/.test(o.material.name)) all.push(o) })
-      for (const o of all) yield [o, o.material.isShaderMaterial ? 0.22 : 1]
+      top.traverse((o) => { if (o.isMesh) all.push(o) })
+      for (const o of all) yield [o, o.material.name === 'net' ? 0.22 : 1]
     }
   })
   const field = createGround({ renderer, shade, paving, small, doc })
@@ -97,12 +107,6 @@ export async function createWalk({ canvas, win, small = false, name = 'WYMONDHAM
   }
   things.goals.add(balls.football)
   things.posts.add(balls['rugby ball'])
-  const pingpong = new Mesh(new SphereGeometry(0.02, 12, 8), new MeshStandardMaterial({ color: '#fff4e0', emissive: '#ffb45a', emissiveIntensity: 0.5 }))
-  const table = new Group()
-  table.position.set(-1.95, 0, 0.25)
-  table.rotation.y = rad(8)
-  table.add(pingpong)
-  things.tables.add(table)
   const under = new Mesh(new PlaneGeometry(0.6, 0.6), new MeshBasicMaterial({ map: dot(doc, 'rgba(8,4,0,', 0.75), transparent: true, depthWrite: false, toneMapped: false, color: '#000000' }))
   under.rotation.x = -Math.PI / 2
   things.goals.add(under)
@@ -151,30 +155,35 @@ export async function createWalk({ canvas, win, small = false, name = 'WYMONDHAM
     const R = 7.2, r = (now + 2.2) % R, up = clamp(r / 2.3, 0, 1)
     const k = balls['rugby ball']
     k.visible = r < 2.3
-    k.position.set(-1.7 + 2.0 * up, 0.15 + 26 * up * (1 - up) * 0.92 + 0.6 * up, 13.5 - 30 * up)
+    k.position.set(-1.7 + 2.0 * up, 0.15 + 16.5 * up * (1 - up) + 0.6 * up, 13.5 - 30 * up)
     k.rotation.set(-r * 13, 0.2, 0.12)
-
-    // And a rally on one of the tables, with a bounce on each side.
-    const C = 0.78, c = now / C, leg = Math.floor(c), q = c - leg
-    const way = leg % 2 ? -1 : 1
-    const ends = 1.52, bounce = 0.74, atq = (-ends + 2 * ends * q)
-    const cross = Math.sin(leg * 2.4) * 0.34 * (1 - q) + Math.sin((leg + 1) * 2.4) * 0.34 * q
-    const h = q < bounce
-      ? 0.98 + (0.78 - 0.98) * (q / bounce) + 1.05 * (q / bounce) * (1 - q / bounce) * 0.42
-      : 0.78 + (0.98 - 0.78) * ((q - bounce) / (1 - bounce)) + 0.5 * ((q - bounce) / (1 - bounce)) * (1 - (q - bounce) / (1 - bounce)) * 0.35
-    pingpong.position.set(cross, h, atq * way)
   }
 
-  await evening.ready([lettering])
+  // ------------------------------------------------------- the studio
+  const studio = createStudio({ doc, time, small, sharp, pictures, table: things.table, net: things['table net'] })
+  // The dark between the fields and there, over whichever is drawn.
+  const night = [scene, studio.scene].map((of) => { const v = veil(); of.add(v); return v })
+  await evening.ready([printed, ...hall.pictures, ...studio.pictures], [studio])
 
   const head = part('head')
   return {
     // Asked for when it is being drawn too slowly (index.js).
     easeOff() { if (!evening.coarser()) field.bare() },
-    resize: evening.resize,
+    resize(...size) {
+      evening.resize(...size)
+      studio.resize(...size)
+    },
     // t     how far along the stops the walk is
     // now   the time, in seconds
     render(t, now, stops) {
+      const { within, dark, by } = indoors(t, stops)
+      for (const v of night) { v.visible = dark > 0; v.material.uniforms.uMuch.value = dark }
+      if (within) {
+        time.value = now
+        studio.look(by, now)
+        renderer.render(studio.scene, studio.camera)
+        return
+      }
       const v = viewAt(t, stops, camera.aspect)
       const { pos, pixel } = evening.look(v, now)
       field.lay(pos, v.look, pixel, now)
@@ -187,6 +196,8 @@ export async function createWalk({ canvas, win, small = false, name = 'WYMONDHAM
     },
     dispose() {
       field.dispose()
+      for (const t of hall.pictures) t.dispose()
+      studio.dispose()
       evening.dispose()
     },
   }
@@ -194,23 +205,23 @@ export async function createWalk({ canvas, win, small = false, name = 'WYMONDHAM
 
 // ------------------------------------------------------------- small makings
 
-// The College's name as it is on the posts, in the site's own letters.
-function nameOf(doc, words, sharp) {
-  const c = doc.createElement('canvas')
-  c.width = 1024
-  c.height = Math.round(1024 / 9.2)
-  const g = c.getContext('2d')
-  g.fillStyle = '#ffffff'
-  g.textAlign = 'center'
-  g.textBaseline = 'middle'
-  g.font = '800 104px "Barlow Condensed", "Arial Narrow", sans-serif'
-  const wide = g.measureText(words).width
-  g.setTransform(Math.min(1.25, 990 / wide), 0, 0, 1, 512, c.height / 2 + 6)
-  g.fillText(words, 0, 0)
-  const t = new CanvasTexture(c)
-  t.colorSpace = SRGBColorSpace
-  t.anisotropy = sharp
-  return t
+// The dark that falls between one place and another: the page's own plum,
+// over everything.
+function veil() {
+  const m = new Mesh(new PlaneGeometry(2, 2), new ShaderMaterial({
+    uniforms: { uMuch: { value: 0 }, uPlum: { value: new Color('#36152d') } },
+    transparent: true, depthTest: false, depthWrite: false, toneMapped: false,
+    vertexShader: 'void main() { gl_Position = vec4(position.xy, 0., 1.); }',
+    fragmentShader: `uniform float uMuch; uniform vec3 uPlum;
+void main() {
+  gl_FragColor = vec4(uPlum, uMuch);
+  #include <colorspace_fragment>
+}`,
+  }))
+  m.frustumCulled = false
+  m.renderOrder = 100
+  m.visible = false
+  return m
 }
 
 // The nets. Their squares are drawn here, always as fine as the screen
@@ -273,7 +284,6 @@ void main() {
   top.traverse((o) => {
     if (!o.isMesh) return
     if (/seam/.test(o.material.name)) { o.visible = false; return }
-    if (o.material.name === 'name') { o.visible = false; return }
     add.push([o, new LineSegments(new EdgesGeometry(o.geometry, 32), lines)])
     o.renderOrder = o.material.name === 'cover' ? 7 : 6
     o.material = o.material.name === 'cover' ? sheet : frame

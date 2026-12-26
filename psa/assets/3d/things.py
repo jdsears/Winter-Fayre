@@ -11,8 +11,8 @@ BOLD = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'cli
 
 # The colours of the real things.
 WHITE = '#f6f6f8'
-TABLE = '#1f4d8c'
-PAD = '#22408f'
+TABLE = '#123a96'
+
 COVER = '#27489f'
 STUMP = '#1e3a86'
 # The site's own.
@@ -158,29 +158,60 @@ def football(at, r=0.11, parent=None, turn=(0, 0, 0)):
 
 # -------------------------------------------------------------------- rugby
 
-def rugby_posts(at=(0, 0, 0), turn=0.0, parent=None, high=10.0, thick=1.0, words_=True, half=2.8):
-    """White posts, each foot in a square protector: white above, blue
-    below, with the College's name up the blue."""
+def protector(at, parent=None, wide=0.46, high=1.84, steps=6, printed=None):
+    """The pad round the foot of a rugby post, with the design that is on the
+    College's own on each of its four sides. skins.py paints it."""
+    r, half = 0.045, wide / 2
+    # Round it, from the middle of one corner to the middle of the next: so
+    # that each side has the whole of the picture across it.
+    around, u = [], []
+    bend = [PI / 4 * k / steps for k in range(steps + 1)]
+    for side in range(4):
+        turn = PI / 2 * side
+        line = [(-half + r - r * math.sin(PI / 4 - b), -half + r - r * math.cos(PI / 4 - b)) for b in bend]
+        line += [(-x, y) for x, y in reversed(line)]
+        for x, y in line:
+            around.append((x * math.cos(turn) - y * math.sin(turn), x * math.sin(turn) + y * math.cos(turn)))
+            u.append(x / wide + 0.5)
+    n, each = len(around), len(around) // 4
+    # Up it: the foam is a little soft along its top and bottom edges.
+    ups = [(0.0, 0.93), (0.006, 0.965), (0.020, 0.992), (0.045, 1.0), (high - 0.060, 1.0), (high - 0.026, 0.985), (high - 0.007, 0.945), (high, 0.90)]
+    if steps < 4:
+        ups = [(0.0, 0.96), (0.03, 1.0), (high - 0.04, 1.0), (high, 0.93)]
+    v = [(x * k, y * k, z) for z, k in ups for x, y in around]
+    f, uv = [], []
+    for j in range(len(ups) - 1):
+        for side in range(4):
+            for i in range(each - 1):
+                a, b = side * each + i, side * each + i + 1
+                f.append((j * n + a, j * n + b, (j + 1) * n + b, (j + 1) * n + a))
+                uv += [(u[a], ups[j][0] / high), (u[b], ups[j][0] / high), (u[b], ups[j + 1][0] / high), (u[a], ups[j + 1][0] / high)]
+        for side in range(4):  # where two sides meet, at the corner
+            a, b = side * each + each - 1, (side + 1) % 4 * each
+            f.append((j * n + a, j * n + b, (j + 1) * n + b, (j + 1) * n + a))
+            uv += [(0.999, ups[j][0] / high), (0.999, ups[j][0] / high), (0.999, ups[j + 1][0] / high), (0.999, ups[j + 1][0] / high)]
+    top = len(ups) - 1
+    f.append(tuple(top * n + i for i in range(n)))
+    uv += [(0.02, 0.995)] * n
+    f.append(tuple(reversed(range(n))))
+    uv += [(0.02, 0.004)] * n
+    o = mesh('pad', v, f, parent, printed or skin('pad', 0.40, coat=0.30, depth=0.004, spec=0.4), smooth=True)
+    layer = o.data.uv_layers.new(name='skin')
+    layer.data.foreach_set('uv', np.array(uv, np.float32).ravel())
+    o.location = at
+    return o
+
+
+def rugby_posts(at=(0, 0, 0), turn=0.0, parent=None, high=10.0, thick=1.0, half=2.8):
+    """White posts, each foot in one of the College's own protectors."""
     p = paint()
-    blue = mat('pad blue', PAD, 0.42, coat=0.35)
-    pale = mat('pad white', '#f4f5f8', 0.42, coat=0.35)
     g = empty('posts', at, turn, parent)
     r = 0.06 * thick
-    WIDE, TALL, SPLIT = 0.56, 1.95, 0.62
     for sx in (-1, 1):
         x = sx * half
         tube([(x, 0, 0), (x, 0, high)], r, p['white'], g, sides=10)
         drum(r * 1.1, 0.05, (x, 0, high), 'Z', p['white'], g, soft=0.015)
-        low = TALL * SPLIT
-        box((WIDE, WIDE, low), (x, 0, low / 2), blue, g, soft=0.05, segments=5)
-        box((WIDE, WIDE, TALL - low), (x, 0, low + (TALL - low) / 2), pale, g, soft=0.05, segments=5)
-        if words_:
-            for turn_, (dx, dy) in ((0, (0, -1)), (PI / 2, (1, 0)), (-PI / 2, (-1, 0)), (PI, (0, 1))):
-                w = words('WYMONDHAM COLLEGE', 0.215, p['white'], g, (x + dx * (WIDE / 2 + 0.002), dy * (WIDE / 2 + 0.002), low / 2), (PI / 2, 0, turn_), BOLD, 0.0015, 1.04)
-                w.rotation_mode = 'XYZ'
-                # Up the pad, to be read with the head tilted.
-                w.rotation_euler = (PI / 2, -PI / 2, turn_)
-                fit(w, low * 0.86)
+        protector((x, 0, 0), g)
     tube([(-half, 0, 3.0), (half, 0, 3.0)], r, p['white'], g, sides=10)
     return g
 
@@ -664,10 +695,10 @@ def plate(r, at, parent):
 
 # ---------------------------------------------------------------- the trees
 
-def crown(high, wide, boughs, sprays, leaves, size, material, seed, low=0.2, broad=0.42, droop=0.1, name='leaves', bare=0.0):
+def crown(high, wide, boughs, sprays, leaves, size, material, seed, low=0.2, broad=0.42, droop=0.1, name='leaves', bare=0.0, hem=0.0):
     """A tree's leaves, and where its boughs end. Boughs reach out from
     the trunk to the edge of the crown, and each carries flat sprays of
-    leaves, one above another."""
+    leaves, one above another. hem is how unevenly its foot hangs."""
     rng = np.random.default_rng(seed)
     ends, spread = [], []
     for i in range(boughs):
@@ -692,7 +723,11 @@ def crown(high, wide, boughs, sprays, leaves, size, material, seed, low=0.2, bro
     broad_ = spread[who] * rng.uniform(0.22, 0.46, len(who))
     pick = rng.integers(0, len(who), leaves)
     c = middle[pick] + rng.normal(size=(leaves, 3)) * broad_[pick][:, None] * np.array([0.62, 0.62, 0.26])
-    c = c[c[:, 2] > low * high * 0.55]
+    foot = 0.55
+    if hem:
+        t, r = np.arctan2(c[:, 1], c[:, 0]), np.hypot(c[:, 0], c[:, 1])
+        foot = 0.55 + hem * (1.0 + 0.55 * np.sin(5 * t + 1.3) + 0.45 * np.sin(11 * t + 0.9 * r) + 0.35 * np.sin(23 * t - 1.7 * r) + rng.uniform(-0.25, 0.25, leaves))
+    c = c[c[:, 2] > low * high * foot]
     n = len(c)
     u = rng.normal(size=(n, 3)) * np.array([1, 1, 0.55])
     u /= np.linalg.norm(u, axis=1)[:, None]
@@ -742,45 +777,88 @@ def tree(at, crown_, bark, turn=0.0, scale=1.0, limbs=0, seed=1, name='tree'):
 
 # ------------------------------------------------------------- table tennis
 
-def table_tennis(at=(0, 0, 0), turn=0.0, parent=None, play=True):
-    """A table: a deep blue top with white lines, on a white frame with a
-    trolley of small wheels under its middle, and a dark net."""
+def table_net(parent=None, high=0.76, wide=1.525, cloth=True):
+    """The net across a table, held by a clamp at each side."""
     p = paint()
-    top = mat('table top', TABLE, 0.36, coat=0.12)
-    dark = mat('net cloth', '#141a30', 0.8)
+    g = empty('table net', parent=parent)
+    span, step = wide / 2 + 0.1525, 0.022
+    if cloth:
+        many = [[(0, -span + 2 * span * i / 82, high + 0.006), (0, -span + 2 * span * i / 82, high + 0.148)] for i in range(83)]
+        many += [[(0, -span, high + 0.008 + step * k), (0, span, high + 0.008 + step * k)] for k in range(7)]
+        lines(many, 0.0011, mat('net cloth', '#101014', 0.8), g)
+    box((0.008, 2 * span, 0.015), (0, 0, high + 0.1525 - 0.0075), p['chalk'], g, soft=0.002)
+    for sy in (-1, 1):
+        tube([(0, sy * span, high - 0.05), (0, sy * span, high + 0.155)], 0.008, p['black'], g)
+        box((0.05, 0.10, 0.02), (0, sy * (span - 0.05), high - 0.075), p['black'], g, soft=0.004)
+        box((0.05, 0.02, 0.07), (0, sy * (wide / 2 + 0.012), high - 0.045), p['black'], g, soft=0.004)
+    return g
+
+
+def table_tennis(at=(0, 0, 0), turn=0.0, parent=None, play=True, net=True):
+    """A table as the College's own are: a deep blue top with white lines and
+    a black rim, a pink cap on each corner, and under it a white frame with
+    arched rails, square legs and a trolley of castors."""
+    p = paint()
+    top = mat('table top', TABLE, 0.40, spec=0.24)
+    rim = mat('table rim', '#141417', 0.42)
+    cap = mat('table corner', '#e8397c', 0.45)
+    grey = mat('castor', '#9a9da3', 0.35, 0.8)
+    white = mat('table frame', '#f2efe8', 0.32, coat=0.4)
     g = empty('table', at, turn, parent)
-    LONG, WIDE, HIGH = 2.74, 1.525, 0.76
-    for sx in (-1, 1):  # two halves, with the hair's breadth between them
-        box((LONG / 2 - 0.004, WIDE, 0.025), (sx * LONG / 4, 0, HIGH - 0.0125), top, g, soft=0.004)
-        # The lines, 20 millimetres round the edge.
+    LONG, WIDE, HIGH, GAP, DEEP = 2.74, 1.525, 0.76, 0.012, 0.052
+    half = LONG / 2 - GAP / 2
+    for sx in (-1, 1):  # two halves, folding up from the middle
+        mid = sx * (GAP / 2 + half / 2)
+        box((half, WIDE, 0.022), (mid, 0, HIGH - 0.011), top, g, soft=0.0015)
+        # The lines: 20 millimetres round the edge, and three down the middle.
         for sy in (-1, 1):
-            box((LONG / 2 - 0.004, 0.02, 0.0012), (sx * LONG / 4, sy * (WIDE / 2 - 0.010), HIGH + 0.0006), p['chalk'], g, soft=0)
+            box((half, 0.02, 0.0012), (mid, sy * (WIDE / 2 - 0.010), HIGH + 0.0006), p['chalk'], g, soft=0)
         box((0.02, WIDE, 0.0012), (sx * (LONG / 2 - 0.010), 0, HIGH + 0.0007), p['chalk'], g, soft=0)
-        box((LONG / 2 - 0.004, 0.004, 0.0012), (sx * LONG / 4, 0, HIGH + 0.0006), p['chalk'], g, soft=0)
-        # The rail under each half, and its legs.
+        box((half, 0.004, 0.0012), (mid, 0, HIGH + 0.0006), p['chalk'], g, soft=0)
+        # The rim, a little proud of the top's edge and just below its face.
         for sy in (-1, 1):
-            box((LONG / 2 - 0.10, 0.025, 0.05), (sx * (LONG / 4 + 0.01), sy * (WIDE / 2 - 0.045), HIGH - 0.05), p['white'], g, soft=0.006)
-            tube([(sx * (LONG / 2 - 0.24), sy * (WIDE / 2 - 0.12), HIGH - 0.05), (sx * (LONG / 2 - 0.24), sy * (WIDE / 2 - 0.12), 0.03)], 0.02, p['white'], g)
-            drum(0.026, 0.03, (sx * (LONG / 2 - 0.24), sy * (WIDE / 2 - 0.12), 0.015), 'Z', p['black'], g, soft=0.006)
-        box((0.025, WIDE - 0.09, 0.05), (sx * (LONG / 2 - 0.045), 0, HIGH - 0.05), p['white'], g, soft=0.006)
-        tube([(sx * (LONG / 2 - 0.24), -(WIDE / 2 - 0.12), 0.22), (sx * (LONG / 2 - 0.24), WIDE / 2 - 0.12, 0.22)], 0.015, p['white'], g)
-    # The trolley.
+            box((half, 0.016, DEEP), (mid, sy * (WIDE / 2 - 0.007), HIGH - 0.004 - DEEP / 2), rim, g, soft=0.002)
+        box((0.016, WIDE, DEEP), (sx * (LONG / 2 - 0.007), 0, HIGH - 0.004 - DEEP / 2), rim, g, soft=0.002)
+        for sy in (-1, 1):
+            x, y = sx * (LONG / 2 + 0.0015), sy * (WIDE / 2 + 0.0015)
+            box((0.040, 0.004, DEEP + 0.004), (x - sx * 0.020, y, HIGH - 0.004 - DEEP / 2), cap, g, soft=0.0015)
+            box((0.004, 0.040, DEEP + 0.004), (x, y - sy * 0.020, HIGH - 0.004 - DEEP / 2), cap, g, soft=0.0015)
+        # The arched rails, deep at the legs and slight at the middle.
+        under = HIGH - 0.004 - DEEP
+        for sy in (-1, 1):
+            y, n = sy * (WIDE / 2 - 0.040), 16
+            v, f = [], []
+            for i in range(n + 1):
+                k = i / n
+                x = sx * (0.03 + (1.235 - 0.03) * k)
+                low = under - 0.022 - 0.150 * k ** 2.2
+                for yy in (y - 0.016, y + 0.016):
+                    v += [(x, yy, under + 0.012), (x, yy, low)]
+            for i in range(n):
+                a, b = 4 * i, 4 * (i + 1)
+                f += [(a, b, b + 1, a + 1), (a + 2, a + 3, b + 3, b + 2), (a + 1, b + 1, b + 3, a + 3), (a, a + 2, b + 2, b)]
+            f += [(0, 1, 3, 2), (4 * n, 4 * n + 2, 4 * n + 3, 4 * n + 1)]
+            mesh('arch', v, f, g, white)
+            # The leg at the end, on a black foot, and the one with a castor.
+            box((0.074, 0.070, under - 0.035), (sx * 1.19, y, (under + 0.035) / 2), white, g, soft=0.006)
+            box((0.078, 0.074, 0.036), (sx * 1.19, y, 0.018), rim, g, soft=0.006)
+            box((0.062, 0.058, under - 0.135), (sx * 0.64, y, 0.135 + (under - 0.135) / 2), white, g, soft=0.006)
+            box((0.50, 0.032, 0.055), (sx * 0.915, y, 0.50), white, g, soft=0.005)
+            box((0.060, 0.044, 0.020), (sx * 0.64, y, 0.128), grey, g, soft=0.003)
+            for s in (-1, 1):
+                box((0.052, 0.005, 0.085), (sx * 0.665, y + s * 0.022, 0.088), grey, g, soft=0)
+            drum(0.062, 0.032, (sx * 0.675, y, 0.062), 'Y', p['black'], g, soft=0.008)
+            drum(0.028, 0.038, (sx * 0.675, y, 0.062), 'Y', grey, g, soft=0.004)
+            # From the foot of the trolley up to the middle.
+            tube([(sx * 0.62, y, 0.17), (sx * 0.10, y, 0.42)], 0.017, white, g)
+        box((0.045, WIDE - 0.13, 0.055), (sx * 1.19, 0, under - 0.05), white, g, soft=0.005)
+        box((0.045, WIDE - 0.13, 0.045), (sx * 0.64, 0, 0.17), white, g, soft=0.005)
+    # What the halves fold about.
     for sy in (-1, 1):
-        box((0.62, 0.05, 0.05), (0, sy * (WIDE / 2 - 0.16), 0.15), p['white'], g, soft=0.01)
-        for sx in (-1, 1):
-            tube([(sx * 0.22, sy * (WIDE / 2 - 0.16), 0.15), (sx * 0.05, sy * (WIDE / 2 - 0.16), HIGH - 0.05)], 0.018, p['white'], g)
-            wheel((sx * 0.26, sy * (WIDE / 2 - 0.16), 0.062), 0.062, 0.03, p, g)
-    box((0.05, WIDE - 0.32, 0.05), (0, 0, 0.15), p['white'], g, soft=0.01)
-    # The net, held by a clamp at each side.
-    SPAN = WIDE / 2 + 0.1525
-    step = 0.022
-    many = [[(0, -SPAN + 2 * SPAN * i / 82, HIGH + 0.006), (0, -SPAN + 2 * SPAN * i / 82, HIGH + 0.148)] for i in range(83)]
-    many += [[(0, -SPAN, HIGH + 0.008 + step * k), (0, SPAN, HIGH + 0.008 + step * k)] for k in range(7)]
-    lines(many, 0.0011, dark, g)
-    box((0.008, 2 * SPAN, 0.015), (0, 0, HIGH + 0.1525 - 0.0075), p['chalk'], g, soft=0.002)
-    for sy in (-1, 1):
-        tube([(0, sy * SPAN, HIGH - 0.05), (0, sy * SPAN, HIGH + 0.155)], 0.008, p['black'], g)
-        box((0.05, 0.10, 0.02), (0, sy * (SPAN - 0.05), HIGH - 0.035), p['black'], g, soft=0.004)
+        box((0.26, 0.030, 0.10), (0, sy * (WIDE / 2 - 0.055), 0.44), white, g, soft=0.02)
+        box((0.045, 0.028, 0.30), (0, sy * (WIDE / 2 - 0.055), HIGH - 0.20), white, g, soft=0.005)
+    if net:
+        table_net(g, HIGH, WIDE)
     if play:
         bat((-0.86, -0.40, HIGH + 0.004), (0, 0, 0.55), g)
         bat((0.72, 0.30, HIGH + 0.004), (0, 0, 2.6), g, '#1d1b22')

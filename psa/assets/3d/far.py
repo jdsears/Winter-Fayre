@@ -102,21 +102,23 @@ if WHAT == 'belt':
 
 if WHAT in ('great', 'beech'):
     sky(SUN)
-    haze = hazed(420)
+    haze = hazed(2600)
     bark = haze(mat('bark', '#2a1c1c', 0.9))
     if WHAT == 'great':
         leaf = haze(blade_material('leaf', '#33491c', '#a7ab48', 0.62))
-        crown_ = crown(25.5, 29, 64, 16, many(1_500_000), 0.09, leaf, 21, low=0.10, broad=0.40)
+        crown_ = crown(25.5, 29, 64, 16, many(830_000), 0.09, leaf, 21, low=0.10, broad=0.40, hem=0.50)
         tree((0, 0, 0), crown_, bark, turn=2.1, limbs=60, seed=4)
         flat_on((0, 0, 14.4), 86, 40)
     else:
         copper = haze(blade_material('copper', '#5a2030', '#c25a50', 0.66))
-        crown_ = crown(20, 21.5, 58, 16, many(1_200_000), 0.08, copper, 11, low=0.10, broad=0.36, droop=0.05)
+        crown_ = crown(20, 21.5, 58, 16, many(660_000), 0.08, copper, 11, low=0.10, broad=0.36, droop=0.05, hem=0.55)
         tree((0, 0, 0), crown_, bark, turn=0.8, limbs=60, seed=2)
         flat_on((0, 0, 11.4), 74, 31)
     sun(SUN_WAY, SUN_UP, '#ffb562', 9.0, 0.9)
     sun(200, 70, '#b58fb0', 0.42, 120)
-    sun(238, 24, '#ffd9c4', 0.35, 40)
+    # The dusk above and behind, from one side, so that each bough stands
+    # out from the hollow under it when the camera comes near.
+    sun(300, 48, '#d8a3b4', 5.2, 16)
     s = bpy.context.scene
     render(to(WHAT), size(1024, 880), N_, bounces=5)
 

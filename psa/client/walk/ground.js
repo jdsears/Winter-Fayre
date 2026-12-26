@@ -11,7 +11,7 @@ import {
   UnsignedByteType, Vector2, Vector4, WebGLRenderTarget, SRGBColorSpace,
 } from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { PLACES, SUN_WAY, LIGHT_UP, rad } from './plan.js'
+import { PATH, PLACES, SUN_WAY, LIGHT_UP, rad } from './plan.js'
 
 // Along the ground, towards the sun.
 export const SUNWARD = new Vector2(Math.cos(rad(SUN_WAY)), Math.sin(rad(SUN_WAY)))
@@ -21,8 +21,8 @@ export const SUNWARD = new Vector2(Math.cos(rad(SUN_WAY)), Math.sin(rad(SUN_WAY)
 const towards = (at, far, half) => ({ x: at.x - SUNWARD.x * far, y: at.y - SUNWARD.y * far, half })
 export const SPOTS = {
   goals: towards(PLACES.goals, 5, 11.5),
-  tables: towards(PLACES.tables, 1.6, 5.4),
   posts: towards(PLACES.posts, 13, 17),
+  tables: towards(PLACES.tables, 8, 27),
   stumps: towards({ x: 0, y: 0 }, 1.6, 2.6),
   far: towards({ x: 0, y: 20.12 }, 1.6, 2.6),
   water: towards(PLACES.water, 2.2, 3.4),
@@ -58,6 +58,7 @@ float letIn(vec2 p) {
   k += exp(-dot(p - vec2(${PLACES.goals.x.toFixed(1)}, ${PLACES.goals.y - 3}.), p - vec2(${PLACES.goals.x.toFixed(1)}, ${PLACES.goals.y - 3}.)) / 170.);
   k += exp(-dot(p - vec2(${PLACES.posts.x.toFixed(1)}, ${PLACES.posts.y - 5}.), p - vec2(${PLACES.posts.x.toFixed(1)}, ${PLACES.posts.y - 5}.)) / 210.);
   k += exp(-dot(p - vec2(.5, 3.), p - vec2(.5, 3.)) / 60.);
+  k += exp(-dot(p - vec2(${(PLACES.tables.x + 22).toFixed(1)}, ${(PLACES.tables.y - 3).toFixed(1)}), p - vec2(${(PLACES.tables.x + 22).toFixed(1)}, ${(PLACES.tables.y - 3).toFixed(1)})) / 420.);
   // The covers are kept in the shade, where their gold shows.
   k -= 2.2 * exp(-dot((p - vec2(${PLACES.covers.x.toFixed(1)}, ${(PLACES.covers.y - 1).toFixed(1)})) * vec2(1., .55), (p - vec2(${PLACES.covers.x.toFixed(1)}, ${(PLACES.covers.y - 1).toFixed(1)})) * vec2(1., .55)) / 26.);
   return max(k, -1.2);
@@ -241,11 +242,13 @@ uniform vec3 uToSun;
 const vec3 DARK = vec3(.012, .034, .008);
 const vec3 PALE = vec3(.078, .152, .034);
 const vec3 STRAW = vec3(.235, .172, .080);
+// The stripes it is mown in, light and dark, as far as the cricket goes.
+// Out beyond that, on the way to the studio, there are none.
 float bandAt(vec2 p) {
   float w = p.x / 2.6;
   float d = abs(fract(w) - .5);
   float soft = max(fwidth(w), .012);
-  return smoothstep(.25 - soft, .25 + soft, d);
+  return mix(.98, mix(.78, 1.20, smoothstep(.25 - soft, .25 + soft, d)), smoothstep(-48., -32., p.x));
 }
 // The two strips cut for cricket, which are near enough bare.
 float stripAt(vec2 p, float rough) {
@@ -259,7 +262,9 @@ float stripAt(vec2 p, float rough) {
 // where no grass stands because of it (q is from the pavilion), and how
 // much of the windows' light falls on it. The pitches are marked out
 // round it.
-const PAVED = { deep: 8.2, bare: 'abs(q.x) < 10.4 && q.y > -12.4 && q.y < 4.', lit: 1, pitches: true }
+const { x: X, y: Y, turn: TURN } = PLACES.tables
+const BY_THE_STUDIO = `dot(p - vec2(${X.toFixed(1)}, ${Y.toFixed(1)}), vec2(${Math.cos(TURN).toFixed(4)}, ${Math.sin(TURN).toFixed(4)})) < ${(PATH + 0.04).toFixed(2)}`
+const PAVED = { deep: 8.2, bare: `(abs(q.x) < 10.4 && q.y > -12.4 && q.y < 4.) || ${BY_THE_STUDIO}`, lit: 1, pitches: true }
 
 export function createGround({ renderer, shade, paving, small, doc, paved = PAVED }) {
   const sharp = Math.min(8, renderer.capabilities.getMaxAnisotropy())
@@ -300,7 +305,7 @@ void main() {
   // Light seen through the blades, looking towards the sun.
   float through = pow(max(dot(to, uToSun), 0.), 5.);
   vec3 col = mix(DARK, PALE, clamp((grain - .28) * 1.55 + (patchy - .5) * .30, 0., 1.));
-  col *= mix(.78, 1.20, band);
+  col *= band;
   col *= 1. + through * vec3(1.25, .70, .20);
   vec3 straw = STRAW * (.62 + .55 * grain + .38 * (wear - .5));
   col = mix(col, straw, bare * .92);
@@ -401,7 +406,7 @@ void main() {
   vec3 to = normalize(at - cameraPosition);
   float through = pow(max(dot(to, uToSun), 0.), 5.);
   float band = bandAt(p);
-  vec3 col = mix(DARK * 1.4, PALE * 1.22, clamp(position.y * .72 + root.w * .34 - .06, 0., 1.)) * mix(.78, 1.20, band);
+  vec3 col = mix(DARK * 1.4, PALE * 1.22, clamp(position.y * .72 + root.w * .34 - .06, 0., 1.)) * band;
   col = mix(col, STRAW * .9, bare);
   col *= 1. + through * position.y * vec3(2.5, 1.45, .35);
   col *= lightAt(p);

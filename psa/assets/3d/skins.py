@@ -1,10 +1,11 @@
-# What is printed on the balls and the hockey stick, and the feel of them:
+# What is printed on the balls, the hockey stick and the rugby posts'
+# protectors, and the feel of them:
 # a colour and a height for each, painted here and wrapped round them in
 # things.py. In the College's colours, with its shield and its name where a
 # maker's would be. The shield is the PSA's own, cut from its logo as it
 # was supplied, white on its own purple: nothing in it is redrawn.
 #
-#   python skins.py [netball football hockey rugby stick]
+#   python skins.py [netball football hockey rugby stick pad]
 #
 # It needs numpy and Pillow, and writes into skins/.
 
@@ -378,7 +379,58 @@ def stick(wide=6144, high=768, long=1.03, girth=0.13):
     save('stick', colour, None)
 
 
+# --------------------------------------------------- a rugby post's protector
+#
+# One side of it, laid out as it is on the College's own: white at the head
+# with the PSA's shield and what it funded in slate, blue below with the
+# College's name and shield turned to read up it.
+
+PAD, SLATE, PALE = '#4c6485', '#575263', '#f0f1f5'
+PAD_WIDE, PAD_HIGH = 0.46, 1.84
+
+
+def broad(text, face, by):
+    """Lettering drawn a little wider than the letter is."""
+    ink = Image.fromarray(np.uint8(lettering(text, 220, face, 0.02) * 255))
+    return np.asarray(ink.resize((round(ink.width * by), ink.height), Image.LANCZOS)).astype(np.float32) / 255
+
+
+def pad(per=2200):
+    wide, high = round(PAD_WIDE * per), round(PAD_HIGH * per)
+    x, y = np.meshgrid((np.arange(wide) + 0.5) / wide - 0.5, (np.arange(high) + 0.5) / high)
+    x, y, edge = (x * PAD_WIDE).astype(np.float32), (y * PAD_HIGH).astype(np.float32), 1.2 / per
+    colour = np.broadcast_to(rgb(PAD), (high, wide, 3)).astype(np.float32)
+    colour = over(colour, PALE, soft(y - 0.223 * PAD_HIGH, edge))
+    at = lambda k: y - k * PAD_HIGH  # down from this far down
+    # At the head: the shield, and who paid for it.
+    mark = shield()
+    colour = over(colour, SLATE, stamp(mark, x, -at(0.091), 0.206) * 0.92)
+    colour = over(colour, SLATE, stamp(broad('WYMONDHAM COLLEGE', 'barlow-400.woff2', 1.12), x, -at(0.151), 0.330) * 0.86)
+    colour = over(colour, SLATE, stamp(broad('PARENT STAFF ASSOCIATION', 'barlow-700.woff2', 1.05), x, -at(0.1690), 0.300))
+    colour = over(colour, SLATE, stamp(broad('FUNDED', 'barlow-500.woff2', 1.05), x, -at(0.1845), 0.084))
+    # Up the blue, to be read with the head on one side: along is how far up
+    # the pad a place is, and down how far across it from the left.
+    along, down = PAD_HIGH - y, x
+    WHITE_ = '#f7f8fb'
+    first, second = broad('WYMONDHAM', 'barlow-400.woff2', 1.20), broad('COLLEGE', 'barlow-400.woff2', 1.20)
+    long = 0.344 * PAD_HIGH
+    k = long / first.shape[1]  # metres to each dot of the letters
+    end = 0.687 * PAD_HIGH
+    for ink, off in ((first, -0.058), (second, 0.054)):
+        n = ink.shape[1] * k
+        colour = over(colour, WHITE_, stamp(ink, along - (end - n / 2), -(down - off), n))
+    colour = over(colour, WHITE_, stamp(mark, along - 0.222 * PAD_HIGH, -(down - 0.004), 0.400))
+    # The cloth of it: drawn a little tight between the seams at its edges.
+    rng = np.random.default_rng(3)
+    drawn = np.zeros((high, wide), np.float32)
+    for _ in range(26):
+        cx, cy, lx, ly, turn = rng.uniform(-0.25, 0.25), rng.uniform(0, PAD_HIGH), rng.uniform(0.008, 0.02), rng.uniform(0.10, 0.32), rng.uniform(-0.5, 0.5)
+        a, b = (x - cx) * np.cos(turn) - (y - cy) * np.sin(turn), (x - cx) * np.sin(turn) + (y - cy) * np.cos(turn)
+        drawn += rng.choice((-1, 1)) * np.exp(-(a / lx) ** 2 - (b / ly) ** 2) * rng.uniform(0.3, 1.0)
+    save('pad', colour, 0.5 + 0.12 * drawn)
+
+
 if __name__ == '__main__':
-    kinds = {'netball': netball, 'football': football, 'hockey': hockey, 'rugby': rugby, 'stick': stick}
+    kinds = {'netball': netball, 'football': football, 'hockey': hockey, 'rugby': rugby, 'stick': stick, 'pad': pad}
     for name in sys.argv[1:] or kinds:
         kinds[name]()
