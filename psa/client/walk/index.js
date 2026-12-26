@@ -16,8 +16,8 @@
 //
 // It began as the arcade's story (its client/story/index.js).
 
-import { beginBelow, follow, isBeside, openStage } from '../stage.js'
-import { progressAt } from './plan.js'
+import { beginBelow, isBeside, openStage } from '../stage.js'
+import { keepUp, progressAt } from './plan.js'
 
 // Where on the screen the words are being read: a little above the middle
 // of the room under the stage, or of the whole screen where the stage is
@@ -55,7 +55,7 @@ function begin(root, stage, stops, { win, bring }) {
     sized: (r) => (isBeside(r, win.innerWidth) ? 0.08 : 0),
     draw(scene, now, dt) {
       const to = target()
-      shown = shown === null || !dt ? shown ?? to : follow(shown, to, dt)
+      shown = shown === null || !dt ? shown ?? to : keepUp(shown, to, dt, names)
       scene.render(shown, now, names)
       line.style.transform = `scaleX(${(shown / (names.length - 1)).toFixed(4)})`
     },

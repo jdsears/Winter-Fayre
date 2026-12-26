@@ -291,7 +291,7 @@ for i in range(80):
     tree((x, 168 + rnd.uniform(-2, 5), -0.4), rnd.choice(bush), None, rnd.uniform(0, 6), rnd.uniform(0.6, 1.15), name='far bush')
 # The rugby posts, far off beyond the pavilion to the right.
 if VIEW == 'wide':
-    rugby_posts((57.5, 96, 0), math.radians(-24), high=11, thick=1.8, words_=False).name = 'far posts'
+    rugby_posts((57.5, 96, 0), math.radians(-24), high=11, thick=1.8).name = 'far posts'
     haze(bpy.data.materials['pad blue'])
     haze(bpy.data.materials['pad white'])
 # A post and rail fence along the back of the field.

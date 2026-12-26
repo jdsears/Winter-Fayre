@@ -104,7 +104,7 @@ test('a view of the College fields says what it shows, and that an artist imagin
   assert.ok(views.length >= 3)
   for (const i of views) assert.match(i, / alt="An artist(?:'|\u2019|&#39;)s impression of [^"]{30,200}"/)
   // The rest sit beside words that say the same, and a reader is not told twice.
-  for (const page of pages.values()) assert.match(page, /Apart from the photographs, the pictures of the fields and equipment are illustrations\./)
+  for (const page of pages.values()) assert.match(page, /Apart from the photographs, the pictures of the College and its equipment are illustrations\./)
 })
 
 test("the site's own photographs have nothing in them but the picture, and say what they show and when it was", () => {

@@ -36,7 +36,7 @@ All on 23 December 2026, in his brief.
 11. Things are shown at their true size beside each other. A ball beside a full-sized goal looks small.
 12. The balls and the hockey stick are to look real. They carry the PSA's shield and the College's name, and no maker's name.
 
-Those four, and the lie of the land in the evening views, came from John as he saw the pictures being made. What must stay true of them is in `assets/3d/README.md`.
+Those four, and the lie of the land in the evening views, came from John as he saw the pictures being made. So did two more on 26 December 2026, each with a photograph to work from: the table tennis tables are shown in the College's own studio, and the rugby posts in the protectors the PSA paid for, as they really are. What must stay true of them all is in `assets/3d/README.md`.
 
 On 24 December 2026, asked, he said yes to all of these:
 
@@ -94,18 +94,22 @@ And in his own words, the same day:
 - **Figures are in gold leaf,** headings are larger, and pages fade from one to the next where a browser can and movement is welcome.
 - Colours are set once at the top of the stylesheet and a test refuses one written anywhere else, and any style that no page uses. While the fonts load, one the phone already has is shown at the same width, so nothing jumps. The pages can be printed.
 
-**The walk round the fields** (`client/walk/`): the 3D story John asked for, on the home page, just under its first screen. The cards of what the PSA has funded become a walk across the College fields on a summer evening. The fields stay in view, at the top of a phone or beside the words on a wide screen, and the camera goes to each thing as a visitor scrolls to its words: a ball struck into the full-sized goals, a rally on the terrace, a kick over the rugby posts, water on the cricket square with the sun behind it. It ends at what is being raised for now, the wicket covers, drawn in gold light on an empty strip, with the button to give to them.
+**The walk round the fields** (`client/walk/`): the 3D story John asked for, on the home page, just under its first screen. The cards of what the PSA has funded become a walk across the College fields on a summer evening. The fields stay in view, at the top of a phone or beside the words on a wide screen, and the camera goes to each thing as a visitor scrolls to its words: a ball struck into the full-sized goals, a rally in the table tennis studio, far off across the fields, a kick over the rugby posts, water on the cricket square with the sun behind it. It ends at what is being raised for now, the wicket covers, drawn in gold light on an empty strip, with the button to give to them.
 
 - **It takes nothing over.** It moves only as the page is scrolled, and the words are the cards' own, from the database.
 - **It is an addition.** Someone who has asked for less movement or is saving data, whose phone would draw it slowly, or whose screen is under 480 high sees the cards with their pictures. So does anyone if it stops working part of the way.
-- **It is light.** 456 KB in all, of which the page fetches nothing until someone begins to scroll. The budget was 1.5 MB. A slow phone is given a softer picture, and then plainer grass, so that it keeps moving.
+- **It is light.** 645 KB in all on a phone and 820 KB on a wide screen, of which the page fetches nothing until someone begins to scroll. The budget was 1.5 MB. A slow phone is given a softer picture, and then plainer grass, so that it keeps moving.
+- **The tables are in the College's own table tennis studio, and the camera travels to it.** John asked for both on 26 December 2026: he sent a photograph of the studio to work from, and said that it is in a building "way to the far left of the pavilion" and that he would like the camera to go there quickly. So from the goals it swings round to the left and crosses the fields, past the row of poplars, to a long low building with its lights on, and in at a window (`client/walk/hall.js`). Indoors (`client/walk/studio.js`) are six blue tables in a row, a grey floor, the stone wall and the whiteboard at the far end, and a wall of windows with the evening coming in low across the floor. Then it comes back, close by the front of the pavilion, to the rugby posts. The way there takes about a second and a half after one flick of a finger, and the page has a little more room on either side of the tables' words, so that it can be seen.
+- **The studio's building is ours from the outside,** but for what can be seen of it from within: the wall of windows, the white frames and posts, the path and the grass. Nobody has sent a photograph of it. If John or the Director of Sport has one, it can be matched (`assets/3d/hall.py`).
+- **What John's photograph of the studio has in it that is not the room is left out:** a member of staff, the stacked desks, the boxes and the maker's name.
+- **The rugby posts wear the College's own protectors,** drawn after John's photograph of them (26 December 2026): blue with a white head, the College's name and shield turned to read up them, and the PSA's shield over "Parent Staff Association funded" at the top. The maker's name is left off.
 - **The sun is a little out.** It sets behind the pavilion here because that is the best light. Nobody has said where it does set.
 
 **The terrace in 3D** (`client/terrace/`): on Pave the Pavilion, the same evening from in front of the pavilion, with every slab the page has laid before it in stone. Press one, in the picture or in the grid under it, and it is lifted, turned over and set down gold, with the lit windows shining in it, and the camera comes in to see. One that has been bought turns over by itself as the terrace is first seen, and says whose it is.
 
 - **The grid of buttons is still the terrace.** It is what a keyboard or a screen reader uses, it is all there is where 3D would not be welcome or will not run, and the picture only ever presses its buttons.
 - **It follows the database.** Any number of slabs, in any number of rows, is laid on the same piece of ground. While none is paid for, every one is stone.
-- **It is light.** 375 KB, of a budget of 1 MB, and fetched as the walk is: nothing until someone begins to scroll. Someone who has been on the walk has most of it already.
+- **It is light.** 417 KB, of a budget of 1 MB, and fetched as the walk is: nothing until someone begins to scroll. Someone who has been on the walk has most of it already.
 
 **The admin** (`/admin`, `server/admin/`): how the PSA keeps the site up to date, made for volunteers with a phone in one hand. There is one thing to do on a screen, and it says what it is.
 
@@ -191,7 +195,7 @@ Dealt with as each page was built.
 
 ## The fields and the pavilion, from John's photographs
 
-John sent photographs on 23 December 2026: two of the cricket pavilion with no one in them, one of the fields from further out, one of the goals, and one each of a netball, a rugby ball, a hockey stick and a football. **The two of the pavilion are on the site,** because John has said that they may be (24 December 2026). The one that shows it in timber, as it is today, is on Pave the Pavilion, beside the words about a plaque there. The one that shows it in brick is on Old Wymondhamians, and says under it that it is from when its walls were brick. They were cut to their places and hold nothing but the picture (`assets/photographs/`). The others are to work from, and are not in this repository or on the site: the one of the fields has pupils in it, and those of the equipment have makers' marks. Any more reach the site through the admin and its bucket.
+John sent photographs on 23 December 2026: two of the cricket pavilion with no one in them, one of the fields from further out, one of the goals, and one each of a netball, a rugby ball, a hockey stick and a football. **The two of the pavilion are on the site,** because John has said that they may be (24 December 2026). The one that shows it in timber, as it is today, is on Pave the Pavilion, beside the words about a plaque there. The one that shows it in brick is on Old Wymondhamians, and says under it that it is from when its walls were brick. They were cut to their places and hold nothing but the picture (`assets/photographs/`). The others are to work from, and are not in this repository or on the site: the one of the fields has pupils in it, and those of the equipment have makers' marks. The same goes for the two he sent on 26 December, of the table tennis studio and of the rugby protectors: each has a member of staff and a maker's name in it. Any more reach the site through the admin and its bucket.
 
 The lie of the land, looking across the cricket square at the pavilion: a great green tree stands behind the pavilion and a copper beech to its right; a line of tall poplars is far off to the left, and woodland to the right. In season there is a football pitch to the right of the cricket strip. The rugby pitches are far right, beyond the pavilion.
 
@@ -240,6 +244,7 @@ For John, with whoever is named:
 | A test enquiry from every form, seen in the PSA's inbox and not in its spam folder | The PSA |
 | What the table tennis tables and the post protectors cost. The arcade and this site say different sums, and one of the two is to be put right | The treasurer |
 | Photographs, a portrait for beside the welcome, film of a match, the captains' words, and the original of the values banner | The Director of Sport, who is finding a portrait and having the pitch, the court and the tie photographed |
+| A photograph of the table tennis studio's building from outside, with nobody in it, if there is one. The walk's is drawn from what can be seen from within | John, or the Director of Sport |
 | Whether the partner rugby club may be named | The Director of Sport, who will settle it early in January 2027 |
 | That the College agrees to three years of pupils' awards being on a public website. Its photo consent is about photographs, and this is names | The Director of Sport, who is asking |
 | The Instagram account connected to Behold | The PE Department |

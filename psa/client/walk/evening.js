@@ -1,7 +1,7 @@
 // The evening on the College fields, as the site's two 3D pictures share
 // it: the walk on the home page (scene.js) and the terrace on Pave the
 // Pavilion (../terrace/scene.js). It is the light, and what is far off:
-// the sky, the woods, two great trees and the pavilion, painted once by
+// the sky, the woods, the great trees and the pavilion, painted once by
 // the light of the evening views (assets/3d/far.py) and laid on plain
 // shapes. That is what lets a phone draw it.
 //
@@ -14,7 +14,7 @@ import {
   TextureLoader, Vector3, WebGLRenderer, ACESFilmicToneMapping,
 } from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { PLACES, SUN_WAY, SUN_UP, LIGHT_UP, rad } from './plan.js'
+import { PLACES, TREES, SUN_WAY, SUN_UP, LIGHT_UP, rad } from './plan.js'
 import skyAt from '../../assets/walk/sky.webp?url'
 import beltAt from '../../assets/walk/belt.webp?url'
 import greatAt from '../../assets/walk/great.webp?url'
@@ -33,13 +33,6 @@ const HALF = rad(115)
 const SKY = [rad(-4), rad(50)]
 const BELT = [rad(-1.2), rad(11.3)]
 const MIDDLE = spot(15, 35, 2)
-const TREES = [
-  // which, where, how wide the picture is, how high up its middle is, turned about
-  ['great', 3.5, 82, 40, 14.4, false],
-  ['beech', 37, 84, 31, 11.4, false],
-  ['great', 74, 118, 36, 13.0, true],
-  ['beech', -24, 92, 29, 10.7, true],
-]
 export const PAVILION = { wide: 20.6, high: 20.6 / 4, middle: 2.42 }
 
 // The painted sky as it is seen in a direction, with the sun's own light
@@ -53,6 +46,8 @@ export const SKY_SEEN = /* glsl */`${AROUND}
 uniform sampler2D uSkyMap; uniform vec3 uTo;
 vec3 skySeen(vec3 d) {
   vec2 uv = vec2(.5 - way(d) / ${(2 * HALF).toFixed(5)}, (up(d) - (${SKY[0].toFixed(5)})) / ${(SKY[1] - SKY[0]).toFixed(5)});
+  // Past the ends of what was painted, it goes back the other way.
+  uv.x = abs(uv.x); uv.x = uv.x > 1. ? 2. - uv.x : uv.x;
   vec3 col = textureLod(uSkyMap, clamp(uv, vec2(.002, .004), vec2(.998, .996)), 0.).rgb;
   float near_ = max(dot(d, uTo), 0.);
   return col + vec3(1., .62, .30) * (pow(near_, 900.) * .9 + pow(near_, 60.) * .16);
@@ -122,13 +117,12 @@ void main() {
   scene.add(woods)
 
   // The great trees. Each is a picture that turns to face the camera.
-  const trees = TREES.map(([kind, x, y, wide, middle, about]) => {
+  const trees = TREES.map(({ kind, x, y, wide, middle, about }) => {
     const map = kind === 'great' ? great : beech
     const g = new PlaneGeometry(wide, wide * map.image.height / map.image.width)
     if (about) { const uv = g.getAttribute('uv'); for (let i = 0; i < uv.count; i++) uv.setX(i, 1 - uv.getX(i)) }
     const m = new Mesh(g, new MeshBasicMaterial({ map, transparent: true, depthWrite: false, toneMapped: false, alphaTest: 0.02 }))
     m.position.copy(spot(x, y, middle))
-    m.renderOrder = -8 + (200 - y) * -0.001
     scene.add(m)
     return m
   })
@@ -190,10 +184,12 @@ void main() {
 
     // Everything is made ready before it is seen, so that nothing stutters
     // as it comes into view.
-    async ready(more = []) {
+    async ready(more = [], rooms = []) {
       for (const t of [sky, belt, great, beech, front, paving, ...more]) renderer.initTexture(t)
-      if (renderer.extensions.has('KHR_parallel_shader_compile')) await renderer.compileAsync(scene, camera)
-      else renderer.compile(scene, camera)
+      for (const it of [{ scene, camera }, ...rooms]) {
+        if (renderer.extensions.has('KHR_parallel_shader_compile')) await renderer.compileAsync(it.scene, it.camera)
+        else renderer.compile(it.scene, it.camera)
+      }
     },
     // Fewer of the screen's pixels, for a phone that finds it too much.
     // Says whether there were any to spare.
@@ -224,7 +220,12 @@ void main() {
       camera.lookAt(see)
       if (Math.abs(camera.fov - v.fov) > 0.001) { camera.fov = v.fov; camera.updateProjectionMatrix() }
       time.value = now
-      for (const tree of trees) tree.rotation.y = Math.atan2(camera.position.x - tree.position.x, camera.position.z - tree.position.z)
+// Each tree is turned to the camera, and the nearest is drawn last.
+      for (const tree of trees) {
+        const x = camera.position.x - tree.position.x, z = camera.position.z - tree.position.z
+        tree.rotation.y = Math.atan2(x, z)
+        tree.renderOrder = -8 - Math.min(0.9, Math.hypot(x, z) / 1000)
+      }
       air.position.copy(camera.position).addScaledVector(ahead.copy(see).sub(camera.position).setY(0).normalize(), 7).setY(2.1)
       glare.position.copy(camera.position).addScaledVector(TO_SUN, 200)
       // The sun's glow is less when one of the great trees is in front of it.
@@ -253,6 +254,33 @@ export function dot(doc, colour, much) {
   const t = new CanvasTexture(c)
   t.colorSpace = SRGBColorSpace
   return t
+}
+
+// Plain shapes, gathered into one, for a painting to be laid on. from says
+// where a place is, as x to the right, y away and z up.
+export function shapes(from = (x, y, z) => [x, y, z]) {
+  const parts = []
+  return {
+    box(wide, deep, tall, x, y, z) {
+      const g = new BoxGeometry(wide, tall, deep), at = spot(...from(x, y, z))
+      g.translate(at.x, at.y, at.z)
+      parts.push(g)
+    },
+    // A flat piece, with its four corners in order.
+    sheet(...corners) {
+      const g = new BufferGeometry()
+      g.setAttribute('position', new BufferAttribute(new Float32Array(corners.flatMap(c => spot(...from(...c)).toArray())), 3))
+      g.setAttribute('normal', new BufferAttribute(new Float32Array(12), 3))
+      g.setAttribute('uv', new BufferAttribute(new Float32Array(8), 2))
+      g.setIndex([0, 1, 2, 0, 2, 3])
+      parts.push(g)
+    },
+    whole() {
+      const one = mergeGeometries(parts)
+      parts.forEach(g => g.dispose())
+      return one
+    },
+  }
 }
 
 // The pavilion, from the measurements its models were built to
@@ -286,6 +314,19 @@ function pavilionOf(map, sharp) {
   face([[-3.3, -3.94, 2.21], [-3.3, -3.6, 2.21], [0, -0.86, 4.0], [0, -3.94, 4.0]], slate)
   face([[3.3, -3.6, 2.21], [3.3, -3.94, 2.21], [0, -3.94, 4.0], [0, -0.86, 4.0]], slate)
   face([[-3.33, -3.95, 2.16], [3.33, -3.95, 2.16], [0, -3.95, 4.04]])
+  // Its two ends and the back of its roof, which the walk goes by on the way
+  // to the studio. They were not painted, and are boarded like the open
+  // corners beside them.
+  const END = 9.5, BACK = 3.68
+  for (const s of [-1, 1]) {
+    const board = (across, z) => [s * (7.75 + 1.45 * across), z]
+    face([[s * END, -1.2, 0], [s * END, -F, 0], [s * END, -F, EAVES], [s * END, -1.2, EAVES]], [board(1, 0.05), board(0, 0.05), board(0, 2.5), board(1, 2.5)])
+    face([[s * END, F, EAVES], [s * END, -F, EAVES], [s * END, 0, RIDGE - 0.1]], [board(1, 0.35), board(0, 0.35), board(0.5, 2.25)])
+    for (const to of [-BACK, BACK]) {
+      face([[s * 9.87, to, DROP - 0.24], [s * 9.87, to, DROP - 0.06], [s * 9.87, 0, RIDGE + 0.07], [s * 9.87, 0, RIDGE - 0.12]], [board(0.9, 1.0), board(0.9, 1.1), board(0.8, 1.1), board(0.8, 1.0)])
+    }
+  }
+  face([[9.88, BACK, DROP - 0.09], [-9.88, BACK, DROP - 0.09], [-9.88, 0, RIDGE + 0.06], [9.88, 0, RIDGE + 0.06]], [[-9.6, 2.4], [-3.6, 2.4], [-3.6, 4.4], [-9.6, 4.4]])
   const g = new BufferGeometry()
   g.setAttribute('position', new BufferAttribute(new Float32Array(at), 3))
   g.setAttribute('uv', new BufferAttribute(new Float32Array(on), 2))
@@ -309,6 +350,8 @@ function pavilionOf(map, sharp) {
 }
 
 // Specks that drift up through the light: over the covers, and in the air.
+// sunward is for the ones that go along with the camera, and are seen only
+// against the sun.
 export function motes({ time, many, size, box, rise, colour, sunward = false }) {
   const g = new BufferGeometry()
   const at = new Float32Array(many * 3)

@@ -55,7 +55,7 @@ for n in names:
     if n not in PIECES and n not in VIEWS:
         sys.exit(f'There is no picture called {n}. There are: {", ".join([*PIECES, *VIEWS])}.')
 os.makedirs(DRAFTS, exist_ok=True)
-if not os.path.exists(os.path.join(HERE, 'skins', 'stick-colour.png')):
+if not all(os.path.exists(os.path.join(HERE, 'skins', f'{k}-colour.png')) for k in ('stick', 'pad')):
     run('skins.py')
 for n in names:
     (view if n in VIEWS else piece)(n, draft)

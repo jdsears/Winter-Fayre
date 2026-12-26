@@ -110,19 +110,22 @@ def goals_nine():
 
 
 def tables():
-    s = on_base(2.05, boards(), turn=0.10)
+    # On the floor of the College's own table tennis studio.
+    from studio import planks
+    k, turn = 2.05, 0.10
+    s = on_base(k, planks(k=k, turn=turn), turn=turn)
     table_tennis((-0.35, -0.83, 0), parent=s)
-    table_tennis((0.46, 1.02, 0), parent=s, play=False)
+    table_tennis((0.46, 1.02, 0), parent=s)
 
 
 def posts():
-    s = on_base(1.28)
-    y = 0.42
+    s = on_base(1.5)
+    y = 0.36
     paint_line(s, [(-across(s, y), y), (across(s, y), y)], 0.10)
     rugby_posts((0, y, 0), parent=s, high=8.4, thick=1.25)
     # A ball on its tee, ready to be kicked.
-    turned([(0, 0.02), (0.07, 0.02), (0.062, 0.05), (0.045, 0.085), (0.052, 0.10), (0, 0.095)], mat('tee', '#d9a441', 0.5), s, 40, (0.30, -2.15, 0))
-    rugby_ball((0.30, -2.15, 0.225), turn=(0.16, -0.10, 0), parent=s)
+    turned([(0, 0.02), (0.07, 0.02), (0.062, 0.05), (0.045, 0.085), (0.052, 0.10), (0, 0.095)], mat('tee', '#d9a441', 0.5), s, 40, (0.30, -1.85, 0))
+    rugby_ball((0.30, -1.85, 0.225), turn=(0.16, -0.10, 0), parent=s)
 
 
 def water():
